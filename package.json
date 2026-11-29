@@ -1,6 +1,6 @@
 {
   "name": "opencode-anti-slop",
-  "version": "0.4.6",
+  "version": "0.4.7",
   "description": "OpenCode enforcement kit: agent skills plus deterministic gates that keep AI-generated React and Node code modular, DRY, and documented",
   "license": "MIT",
   "type": "module",
@@ -41,7 +41,7 @@
     "test": "node --test scripts/anti-slop/test-manifest.test.mjs scripts/anti-slop/package-files.test.mjs scripts/anti-slop/lib.test.mjs scripts/anti-slop/cli.test.mjs scripts/anti-slop/check-imports.test.mjs scripts/anti-slop/run-project-checks.test.mjs scripts/anti-slop/check-docs-links.test.mjs scripts/anti-slop/check-encoding.test.mjs scripts/anti-slop/check-modularity.test.mjs scripts/anti-slop/check-duplicates.test.mjs scripts/anti-slop/check-class-literals.test.mjs scripts/anti-slop/check-surfaces.test.mjs scripts/anti-slop/find-reuse.test.mjs scripts/anti-slop/reuse-scope.test.mjs scripts/anti-slop/review-scope.test.mjs scripts/anti-slop/check-docs.test.mjs scripts/anti-slop/generate-component-index.test.mjs presets/presets.test.mjs",
     "gates": "node scripts/anti-slop/check-modularity.mjs --src scripts/anti-slop && node scripts/anti-slop/check-imports.mjs --src scripts && node scripts/anti-slop/check-docs.mjs --src scripts/anti-slop && node scripts/anti-slop/check-duplicates.mjs --src scripts && node scripts/anti-slop/check-encoding.mjs && node scripts/anti-slop/check-docs-links.mjs && node scripts/anti-slop/check-class-literals.mjs && node scripts/anti-slop/check-surfaces.mjs",
     "index": "node scripts/anti-slop/generate-component-index.mjs --src scripts",
-  "reuse": "node scripts/anti-slop/find-reuse.mjs",
-  "reuse:scope": "node scripts/anti-slop/reuse-scope.mjs"
+    "reuse": "node scripts/anti-slop/find-reuse.mjs",
+    "reuse:scope": "node scripts/anti-slop/reuse-scope.mjs"
   }
 }
