@@ -117,6 +117,7 @@ non-zero — so this kit pairs model-level skills with deterministic gates:
 | Monolithic files, god classes, oversized functions | modularity gate (size budgets) |
 | Splits that redistribute slop under new file names | `deslopping` skill: band map + redistribution test |
 | Undocumented shared exports, stale component inventory | docs gate + index generator |
+| Two user-facing entry points for one job (a second "new chat" beside "new session") | surface gate (one capability, one surface) |
 | Load-bearing domain rules buried in UI components | `abstraction-review` skill (post-refactor) |
 
 A blocked commit looks like this:
@@ -340,6 +341,10 @@ scripts/anti-slop/
   check-class-literals.mjs      Design-system drift: normalised className
                                 literals repeated 4+ times (the layout skeleton
                                 the 50-token clone window cannot see).
+  check-surfaces.mjs            Product-surface gate: every dialog/view/pane/
+                                sheet declares one capability, and no two
+                                surfaces do the same job. `--find` ranks the
+                                catalog before a new surface is built.
   check-modularity.mjs          Monolith gate: file >500 / function >80 lines,
                                 class >10 methods. Per-file mode for git hooks.
   check-imports.mjs             Import-boundary gate: circular dependencies
@@ -360,8 +365,8 @@ scripts/anti-slop/
                                 Advice only — never a gate.
   install-hooks.mjs             Installs pre-commit (staged files: modularity +
                                 docs, blocking) and pre-push (duplicate, import,
-                                encoding + docs-link gates, project checks)
-                                git hooks.
+                                encoding + docs-link gates, surface gate,
+                                project checks) git hooks.
 
 presets/                        Framework presets: <name>/manifest.json +
                                 optional preset-local skills. See
@@ -432,6 +437,10 @@ your tuning. Editor autocomplete:
   },
   "imports": {
     "deny": [{ "from": "src/app/**", "forbid": "src/collections/**" }]
+  },
+  "surfaces": {
+    "src": "src",
+    "reportPath": "docs/SURFACES.md"
   }
 }
 ```
@@ -448,6 +457,16 @@ your tuning. Editor autocomplete:
   `*.test.*`/`*.spec.*` files — copy-pasted test scaffolding is logic that
   drifts, but intentional fixture/table-test similarity adds noise, so it is
   opt-in. Exclusions are printed on every run.
+- **`surfaces`** — `src`: directory scanned for `*Dialog`/`*View`/`*Pane`/
+  `*Sheet` exports; `reportPath`: where `--write` puts the generated catalog
+  (default `docs/SURFACES.md`). Every surface declares
+  `@surface <capability> - <summary>`, or `@primitive <reason>` for a shared
+  building block. A capability owns exactly one surface; renaming to dodge the
+  collision is the lazy fix — fold one into the other. On an existing repo,
+  adopt with `--update-baseline`: untagged legacy surfaces are recorded once and
+  the gate fails only on **new** ones, so enabling it does not require tagging
+  everything first. Collisions are never baselined. Tag a surface as you touch
+  it and re-run `--update-baseline` to shrink the snapshot.
 - **`classLiterals`** — `minOccurrences` (default 4): how often a normalised
   `className` literal may repeat before the gate flags it; `allow`: globs for
   design-system modules that legitimately own a literal (printed like every
@@ -509,7 +528,13 @@ debt once, and gates fail only on violations **newer** than the snapshot.
 node scripts/anti-slop/check-modularity.mjs --update-baseline
 node scripts/anti-slop/check-duplicates.mjs --update-baseline
 node scripts/anti-slop/check-docs.mjs --update-baseline
+node scripts/anti-slop/check-surfaces.mjs --update-baseline
 ```
+
+`check-surfaces` baselines only **missing declarations**: an existing dialog may
+stay untagged until you choose its capability, but a new untagged surface fails,
+and two surfaces claiming one capability always fail. That is what makes the
+gate safe to enable on a repo whose dialogs predate it.
 
 Commit the baseline file. From then on the gates pass while the tree is no
 worse than the snapshot, and fail the moment anyone adds new debt. After

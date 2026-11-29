@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 15 files, 55 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 16 files, 58 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (55)
+## Modules (58)
 
 | File | Export | When to use |
 |---|---|---|
@@ -32,6 +32,9 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/check-imports.mjs` | `resolveSpecifier` | Resolve a relative specifier to a file inside `root`; null for packages/misses. |
 | `anti-slop/check-imports.mjs` | `buildImportGraph` | Build the internal import graph: relFile -> Set<relFile> (relative imports only). |
 | `anti-slop/check-imports.mjs` | `findCycles` | Find circular dependencies. Returns each cycle once, as a chain |
+| `anti-slop/check-surfaces.mjs` | `extractSurfaces` | Every surface declaration in one file. |
+| `anti-slop/check-surfaces.mjs` | `jobTokens` | Lowercase word tokens, minus stopwords. |
+| `anti-slop/check-surfaces.mjs` | `rankSurfaces` | Rank declared surfaces against a plain-language job description. |
 | `anti-slop/cli.mjs` | `parseFlags` | Parse CLI flags uniformly across gate scripts. |
 | `anti-slop/cli.mjs` | `bootstrapGate` | Common gate bootstrap: handle -h/--help with `usage`, parse flags per `spec`, |
 | `anti-slop/cli.mjs` | `collectPathFiles` | Resolve explicit path arguments (files or directories) into { full, rel } |

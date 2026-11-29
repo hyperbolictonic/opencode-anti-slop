@@ -119,6 +119,15 @@
           }
         }
       }
+    },
+    "surfaces": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Product-surface gate: every *Dialog/*View/*Pane/*Sheet declares @surface <capability> - <summary> (or @primitive <reason>), and one capability owns exactly one surface.",
+      "properties": {
+        "src": { "type": "string", "default": "src", "description": "directory scanned for .tsx surface declarations" },
+        "reportPath": { "type": "string", "default": "docs/SURFACES.md", "description": "generated catalog written by --write" }
+      }
     }
   }
 }
