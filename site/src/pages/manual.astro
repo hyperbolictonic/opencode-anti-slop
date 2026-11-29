@@ -14,6 +14,7 @@ import InstallCommand from '../components/InstallCommand.astro';
 <a href="#baseline">03 Legacy debt</a>
 <a href="#reuse">04 Reuse check</a>
 <a href="#scope">05 Scope</a>
+<a href="#upgrading">06 Upgrading</a>
 </aside>
 <article>
 <section id="start">
@@ -51,6 +52,18 @@ import InstallCommand from '../components/InstallCommand.astro';
 <h2>05 / Scope</h2>
 <p>Skills are prompt-level guidance; gates are heuristic checks, not compilers. Read the upstream documentation for configuration and limitations.</p>
 <a href="https://github.com/hyperbolictonic/opencode-anti-slop#readme">Complete README ↗</a>
+</section>
+<section id="upgrading">
+<h2>06 / Upgrading</h2>
+<p>Run the upgrade check, then reinstall the pinned version. The installer updates scripts, skills, commands and agents; it does not touch <code>AGENTS.md</code>, the hooks, or your config.</p>
+<div class="terminal">
+<pre>
+<code>node scripts/anti-slop/upgrade-check.mjs
+npx opencode-anti-slop@latest --for default --hooks</code>
+</pre>
+</div>
+<p>Then add the before-you-build block to <code>AGENTS.md</code>, baseline untagged legacy surfaces once with approval, and verify the gates. <code>/upgrade</code> runs this checklist.</p>
+<p><a href="https://github.com/hyperbolictonic/opencode-anti-slop/blob/master/UPGRADING.md">UPGRADING.md ↗</a></p>
 </section>
 <p><a href={sitePath("field-notes/")}>Field notes / Markdown example →</a></p>
 </article>

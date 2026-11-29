@@ -173,6 +173,15 @@ const scriptsDest = path.join(target, 'scripts', 'anti-slop');
 mkdirSync(path.dirname(scriptsDest), { recursive: true });
 copyOverwrite(scriptsSrc, scriptsDest);
 
+// Record what was installed so /upgrade can tell whether the repo is behind.
+// The kit's own scripts directory never carries this file.
+const kitPackage = JSON.parse(readFileSync(path.join(kitRoot, 'package.json'), 'utf8'));
+writeFileSync(
+  path.join(scriptsDest, 'kit-version.json'),
+  `${JSON.stringify({ version: kitPackage.version }, null, 2)}\n`,
+);
+console.log(`[ok] kit ${kitPackage.version} installed (scripts/anti-slop/kit-version.json)`);
+
 // --- CI workflow template -----------------------------------------------------
 const templateSrc = path.join(kitRoot, 'templates', 'anti-slop-ci.yml');
 const templateDest = path.join(target, '.github', 'workflows', 'anti-slop.yml');

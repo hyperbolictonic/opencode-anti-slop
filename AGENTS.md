@@ -13,7 +13,8 @@ it is not itself an app. See `README.md` for the full picture and install flow.
 - **Commands** (`.opencode/commands/`): `/audit-ui` refactor-plan generator built
   on the deterministic checks; `/deslop` (band map + acceptance table);
   `/review` (launches the reviewer) with `/review-deslop` as the refactor alias;
-  `/reuse` (experimental: find-reuse + the reuse guru).
+  `/reuse` (experimental: find-reuse + the reuse guru); `/upgrade` (vendor update
+  plus the manual steps).
 - **Agents** (`.opencode/agents/`): `code-reviewer` (optional read-only review)
   and `reuse-guru` (experimental read-only reuse verifier). Dormant until
   invoked, so they cost tokens only on demand.
@@ -23,7 +24,9 @@ it is not itself an app. See `README.md` for the full picture and install flow.
   `check-imports.mjs` (cycle + layer gate), `check-docs.mjs` (JSDoc gate),
   `check-encoding.mjs` (mojibake/BOM guard), `run-project-checks.mjs`
   (pre-push project checks with package-manager detection),
-  `install-hooks.mjs` (git pre-commit/pre-push). Shared helpers:
+  `install-hooks.mjs` (git pre-commit/pre-push), `find-reuse.mjs` (reuse
+  registry + experimental decision pass), `reuse-scope.mjs` (free reuse
+  trigger), `upgrade-check.mjs` (installed vs latest). Shared helpers:
   `lib.mjs` (scanning), `cli.mjs` (CLI plumbing), `config.mjs` (per-repo config
   load + validation), `baseline.mjs` (ratchet).
   Zero-dependency Node ≥ 18 ESM — do not add

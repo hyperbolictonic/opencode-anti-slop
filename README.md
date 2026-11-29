@@ -38,6 +38,7 @@ agent-agnostic.
 - [The component index](#the-component-index)
 - [Tuning per repo](#tuning-per-repo-anti-slopconfigjson)
 - [Baseline mode](#adopting-a-repo-with-legacy-debt-baseline-mode)
+- [Upgrading](UPGRADING.md)
 - [What counts as duplication](#what-counts-as-duplication--and-what-doesnt)
 - [Proven on a real codebase](#proven-on-a-real-codebase)
 - [Tests and self-enforcement](#tests-and-self-enforcement)
@@ -320,6 +321,9 @@ cannot claim.
                                 the reuse-guru verifies the winner and names the
                                 extend path. Configurable model chain, falls back
                                 to the session model.
+  upgrade.md                    /upgrade — compare the vendored kit with npm,
+                                reinstall it, then apply the parts the installer
+                                cannot: AGENTS.md protocol, surface baseline, hooks.
 
 .opencode/agents/
   code-reviewer.md              Optional read-only subagent: verdict + ranked
@@ -363,6 +367,9 @@ scripts/anti-slop/
   reuse-scope.mjs               Free diff trigger: flags a new surface file, a
                                 newly declared @surface or a rename, and prints
                                 the closest existing entries. Advisory; no model.
+  upgrade-check.mjs             Read-only upgrade advisor: installed vs latest,
+                                hooks current, AGENTS.md protocol present. Points
+                                at UPGRADING.md; never installs anything.
   check-modularity.mjs          Monolith gate: file >500 / function >80 lines,
                                 class >10 methods. Per-file mode for git hooks.
   check-imports.mjs             Import-boundary gate: circular dependencies

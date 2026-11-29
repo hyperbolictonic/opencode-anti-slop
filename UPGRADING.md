@@ -1,0 +1,120 @@
+# Upgrading the kit
+
+The kit is vendored into a repo (scripts, skills, commands, agents). Upgrading is
+two parts: **install** the new files, then **apply the changes an installer
+cannot make**.
+
+`/upgrade` runs this checklist. This file is the same checklist for humans and
+for agents that do not have the command.
+
+## Quick path
+
+```sh
+node scripts/anti-slop/upgrade-check.mjs
+npx opencode-anti-slop@<version> --for default --hooks
+node scripts/anti-slop/check-surfaces.mjs
+npm run gates
+```
+
+Pin the version (`@0.4.8`), or use `@latest` deliberately. `--hooks` installs the
+current pre-commit/pre-push gates.
+
+## What updates itself
+
+Re-running the installer overwrites kit-owned files:
+
+- `scripts/anti-slop/*` (including `find-reuse`, `reuse-scope`, the split modules
+  and `kit-version.json`, which records what was installed);
+- `.opencode/skills/*`, `.opencode/commands/*`, `.opencode/agents/*` (the old
+  `deslop-reviewer` is retired);
+- the CI workflow template, when it is installed.
+
+It does **not** rewrite `anti-slop.config.json`, `AGENTS.md`, or `.git/hooks`.
+
+## What you must do by hand
+
+### 1. AGENTS.md — the before-you-build protocol
+
+The installer only prints this block. Add it to the target repo's `AGENTS.md`:
+
+```markdown
+## Before creating anything
+State the job in user terms — not the component name — and run:
+`node scripts/anti-slop/find-reuse.mjs "<job>"`
+- reuse / ambiguous → read the candidate; extend it or say why it is not the same job.
+- new → name the capability and why nothing covers it.
+- New dialog/view/pane/sheet also needs `@surface <capability> - <summary>`.
+After the gates: `node scripts/anti-slop/reuse-scope.mjs --base <base>`.
+```
+
+Without it the gates still work; the habit does not.
+
+### 2. Surface gate on an existing repo
+
+The surface gate is in the hooks and CI template. The first run on a legacy repo
+fails on untagged dialogs/views. Snapshot once, with approval:
+
+```sh
+node scripts/anti-slop/check-surfaces.mjs --update-baseline
+```
+
+Then tag surfaces as you touch them. Collisions are never baselined — two entry
+points for one job must be folded together.
+
+### 3. Hooks
+
+If `upgrade-check` reports them missing or outdated:
+
+```sh
+node scripts/anti-slop/install-hooks.mjs
+```
+
+The pre-commit hook runs the blocking gates plus the free reuse trigger; the
+pre-push hook runs the full tree. Neither calls a model.
+
+### 4. Config and keys
+
+Defaults work. Add a `reuse` section only when tuning:
+
+```jsonc
+"reuse": {
+  "src": "src",
+  "enabled": true,
+  "autonomy": "ask",
+  "decisionModels": ["jev-1.13-free", "jev-1.14"],
+  "guruModels": ["opencode/deepseek-v4.1-flash-free", "opencode-go/claude-haiku-5-5"]
+}
+```
+
+Keys belong in `anti-slop.local.json` (gitignored) or an env var, never in the
+committed config:
+
+```jsonc
+{ "reuse": { "apiKey": "..." } }
+```
+
+`decisionModels` falls through on unavailable/rate-limited/transport failures;
+`guruModels` does the same and finally inherits the session model. Free models
+being unavailable is normal, not an error.
+
+## Verify
+
+```sh
+node scripts/anti-slop/upgrade-check.mjs
+node scripts/anti-slop/find-reuse.mjs --list
+node scripts/anti-slop/reuse-scope.mjs --base HEAD
+npm run gates
+```
+
+## If something goes wrong
+
+- **“Model is unavailable”** — expected for a free model; the chain should fall
+  through. If every model fails, `find-reuse` falls back to lexical and prints a
+  note.
+- **Surface gate fails on first run** — baseline once, with approval. Do not
+  raise the repetition threshold or tag a component with a made-up capability.
+- **Installer prompts** — with no TTY it does not; a prompted installation is
+  interactive by design.
+- **Rollback** — the upgrade is a file overwrite, so `git diff` shows everything.
+  `git checkout -- scripts/anti-slop .opencode` restores the previous files; the
+  config and hooks were never touched by the installer.
