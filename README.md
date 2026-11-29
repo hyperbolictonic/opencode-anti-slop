@@ -458,15 +458,16 @@ your tuning. Editor autocomplete:
   drifts, but intentional fixture/table-test similarity adds noise, so it is
   opt-in. Exclusions are printed on every run.
 - **`surfaces`** — `src`: directory scanned for `*Dialog`/`*View`/`*Pane`/
-  `*Sheet` exports; `reportPath`: where `--write` puts the generated catalog
-  (default `docs/SURFACES.md`). Every surface declares
-  `@surface <capability> - <summary>`, or `@primitive <reason>` for a shared
-  building block. A capability owns exactly one surface; renaming to dodge the
-  collision is the lazy fix — fold one into the other. On an existing repo,
-  adopt with `--update-baseline`: untagged legacy surfaces are recorded once and
-  the gate fails only on **new** ones, so enabling it does not require tagging
-  everything first. Collisions are never baselined. Tag a surface as you touch
-  it and re-run `--update-baseline` to shrink the snapshot.
+  `*Sheet` exports in `.tsx` and `.jsx` (both `export function` and
+  `export default function`/`export const` declarations count); `reportPath`:
+  where `--write` puts the generated catalog (default `docs/SURFACES.md`). Every
+  surface declares `@surface <capability> - <summary>`, or `@primitive <reason>`
+  for a shared building block. A capability owns exactly one surface; renaming to
+  dodge the collision is the lazy fix — fold one into the other. On an existing
+  repo, adopt with `--update-baseline`: untagged legacy surfaces are recorded once
+  and the gate fails only on **new** ones, so enabling it does not require tagging
+  everything first. Collisions are never baselined. Tag a surface as you touch it
+  and re-run `--update-baseline` to shrink the snapshot.
 - **`classLiterals`** — `minOccurrences` (default 4): how often a normalised
   `className` literal may repeat before the gate flags it; `allow`: globs for
   design-system modules that legitimately own a literal (printed like every

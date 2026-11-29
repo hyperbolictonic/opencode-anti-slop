@@ -21,10 +21,10 @@ In order:
 2. **Check the surface catalog.** Before adding or reshaping a dialog, view,
    pane, or sheet, run
    `node scripts/anti-slop/check-surfaces.mjs --find "<job>"`.
-   It ranks `docs/SURFACES.md` by a plain-language description of the job. If a
-   surface already covers it, extend that surface; if nothing does, name the new
-   capability you are adding and say why nothing existing covers it. Two entry
-   points for one job is the failure this catches.
+   It ranks every declared surface against a plain-language description of the
+   job. If a surface already covers it, extend that surface; if nothing does,
+   name the new capability you are adding and say why nothing existing covers
+   it. Two entry points for one job is the failure this catches.
 3. **Search the tree.** Grep/glob the source directories for anything that already
    solves the problem: components, layouts, hooks, utils, services, constants.
    Search by concept ("format date", "modal", "auth guard"), not just by exact name.
