@@ -78,6 +78,16 @@
         }
       }
     },
+    "reuse": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Reuse finder (find-reuse.mjs): one registry over surfaces, documented exports and dependencies, ranked by a plain-language job. Advisory only.",
+      "properties": {
+        "src": { "type": "string", "default": "src", "description": "directory scanned for surfaces and documented exports" },
+        "candidates": { "type": "integer", "default": 12, "minimum": 1, "maximum": 40, "description": "how many ranked entries the semantic pass sends to the decision model" },
+        "model": { "type": "string", "default": "jev-1.14", "description": "decision model id on the local OpenCode server (opencode/<id>)" }
+      }
+    },
     "scan": {
       "type": "object",
       "additionalProperties": false,

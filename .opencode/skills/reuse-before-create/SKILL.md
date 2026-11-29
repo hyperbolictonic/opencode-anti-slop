@@ -18,13 +18,16 @@ In order:
    neither exists, generate them first:
    `node scripts/anti-slop/generate-component-index.mjs`
    (paths are relative to the repo root; adjust only if the repo uses different locations).
-2. **Check the surface catalog.** Before adding or reshaping a dialog, view,
-   pane, or sheet, run
-   `node scripts/anti-slop/check-surfaces.mjs --find "<job>"`.
-   It ranks every declared surface against a plain-language description of the
-   job. If a surface already covers it, extend that surface; if nothing does,
-   name the new capability you are adding and say why nothing existing covers
+2. **Check the reuse registry.** Before adding a surface, export or dependency,
+   run
+   `node scripts/anti-slop/find-reuse.mjs "<job>"`.
+   It ranks declared surfaces, documented exports and installed dependencies by
+   a plain-language description of the job. If one covers it, extend that entry;
+   if nothing does, name the new capability and say why nothing existing covers
    it. Two entry points for one job is the failure this catches.
+   Add `--semantic` when the local OpenCode decision model is available: it
+   settles "is this the same job?" and prints reuse / ambiguous / new. Lexical
+   always works offline; a missing model or server falls back with a note.
 3. **Search the tree.** Grep/glob the source directories for anything that already
    solves the problem: components, layouts, hooks, utils, services, constants.
    Search by concept ("format date", "modal", "auth guard"), not just by exact name.

@@ -1,0 +1,342 @@
+#!/usr/bin/env node
+/**
+ * find-reuse.mjs
+ *
+ * "Am I reinventing the wheel, and if so which wheel should I use?"
+ * One registry over three sources - user-facing surfaces, shared exports and
+ * installed dependencies - ranked by a plain-language job description.
+ *
+ * The lexical pass is always available and offline. `--semantic` adds a single
+ * TypeSafe/System One request through the local OpenCode server (`opencode api`),
+ * so there is no API key and no extra dependency; if that is unavailable the
+ * lexical answer stands and the reason is printed.
+ *
+ * Advisory only: exit 0. The deterministic gates still decide what fails.
+ *
+ * Usage:
+ *   node find-reuse.mjs "start a chat with an agent"
+ *   node find-reuse.mjs --semantic "start a chat with an agent"
+ *   node find-reuse.mjs --list [--kind surface|export|dependency]
+ *   node find-reuse.mjs --json "export a PDF"
+ * Config: anti-slop.config.json "reuse" section (src, candidates, model).
+ */
+
+import { existsSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+import { walk, extractExports } from './lib.mjs';
+import { loadConfig } from './config.mjs';
+import { bootstrapGate } from './cli.mjs';
+import { collectSurfaces, rankSurfaces } from './check-surfaces.mjs';
+
+const EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.mts'];
+const KIND_WEIGHT = { surface: 0, export: 1, dependency: 2 };
+
+/** Every registry entry: surfaces, documented exports and installed dependencies. */
+export function buildRegistry(root, cfg = {}) {
+  const entries = [];
+  const srcDir = path.resolve(root, cfg.src ?? 'src');
+
+  if (existsSync(srcDir)) {
+    const { surfaces } = collectSurfaces(srcDir);
+    const surfaceSites = new Set();
+    for (const surface of surfaces) {
+      surfaceSites.add(`${surface.file}:${surface.line}`);
+      entries.push({
+        kind: 'surface',
+        id: `surface:${surface.capability}`,
+        capability: surface.capability,
+        name: surface.name,
+        summary: surface.summary,
+        file: surface.file,
+        line: surface.line,
+      });
+    }
+
+    for (const file of walk(srcDir, srcDir, { extensions: EXTENSIONS })) {
+      const source = readFileSync(file.full, 'utf8');
+      for (const exp of extractExports(source)) {
+        if (!exp.desc || exp.kind === 'type' || exp.kind === 'default') continue;
+        const line = source.slice(0, exp.index).split('\n').length;
+        // A declared surface is its own entry; do not list the same component
+        // twice and split the model's probability between two identical options.
+        if (surfaceSites.has(`${file.rel}:${line}`)) continue;
+        entries.push({
+          kind: 'export',
+          id: `export:${file.rel}#${exp.name}`,
+          capability: exp.name,
+          name: exp.name,
+          summary: exp.desc,
+          file: file.rel,
+          line,
+        });
+      }
+    }
+  }
+
+  const pkgFile = path.resolve(root, 'package.json');
+  if (existsSync(pkgFile)) {
+    let pkg = {};
+    try {
+      pkg = JSON.parse(readFileSync(pkgFile, 'utf8'));
+    } catch {
+      pkg = {};
+    }
+    const deps = { ...(pkg.dependencies ?? {}), ...(pkg.devDependencies ?? {}) };
+    for (const name of Object.keys(deps)) {
+      entries.push({
+        kind: 'dependency',
+        id: `dependency:${name}`,
+        capability: name.replace(/^@[^/]+\//, ''),
+        name,
+        summary: dependencySummary(root, name),
+        file: 'package.json',
+      });
+    }
+  }
+
+  return entries.sort((a, b) => KIND_WEIGHT[a.kind] - KIND_WEIGHT[b.kind] || a.id.localeCompare(b.id));
+}
+
+/** The installed package's own description, when node_modules is present. */
+function dependencySummary(root, name) {
+  const file = path.resolve(root, 'node_modules', name, 'package.json');
+  if (!existsSync(file)) return `installed package ${name}`;
+  try {
+    return JSON.parse(readFileSync(file, 'utf8')).description || `installed package ${name}`;
+  } catch {
+    return `installed package ${name}`;
+  }
+}
+
+/** Rank entries lexically; reuses the surface ranker so both stay in step. */
+export function rankReuse(entries, job, limit = 10) {
+  return rankSurfaces(entries, job).slice(0, limit);
+}
+
+/** Resolve a runnable `opencode` (Node cannot spawn the Windows .cmd shims). */
+export function resolveOpencode() {
+  const probe = (cmd, prefix = []) => {
+    const r = spawnSync(cmd, [...prefix, '--version'], { encoding: 'utf8', timeout: 15000 });
+    return !r.error && r.status === 0 ? { cmd, prefix } : null;
+  };
+  if (process.env.OPENCODE_BIN) {
+    const hit = probe(process.env.OPENCODE_BIN);
+    if (hit) return hit;
+  }
+  if (process.platform === 'win32') {
+    const where = spawnSync('where.exe', ['opencode.cmd'], { encoding: 'utf8' });
+    for (const shim of (where.stdout ?? '').split(/\r?\n/).filter(Boolean)) {
+      let text;
+      try {
+        text = readFileSync(shim, 'utf8');
+      } catch {
+        continue;
+      }
+      const target = text.match(/"([^"]+\.(?:exe|js|mjs|cjs))"/i)?.[1];
+      if (!target) continue;
+      // pnpm/npm shims point at a path relative to the shim: `%~dp0\..\...`.
+      const resolved = target.replace(/%~dp0/gi, `${path.dirname(shim)}${path.sep}`);
+      const hit = /\.exe$/i.test(resolved) ? probe(resolved) : probe(process.execPath, [resolved]);
+      if (hit) return hit;
+    }
+  }
+  return probe('opencode');
+}
+
+/** One System One choice over the candidates, plus an explicit "none". */
+export function buildDecisionBody(job, candidates, model) {
+  return {
+    model: { providerID: 'opencode', id: model },
+    input: [
+      { type: 'json', value: { job } },
+      {
+        type: 'text',
+        text:
+          'A developer is deciding whether to add a new user-facing surface, helper or dependency, or reuse an existing one. ' +
+          'Judge the user job a person is trying to do, not the implementation or the words used.',
+      },
+    ],
+    questions: [
+      {
+        type: 'choice',
+        name: 'match',
+        instructions: 'Which existing entry already does this user-facing job?',
+        choices: [
+          ...candidates.map((entry) => ({
+            value: entry.id,
+            description: `${entry.kind} ${entry.name}: ${entry.summary}`,
+          })),
+          {
+            value: 'none_of_these',
+            description: 'None of the listed entries does this job; it is genuinely new.',
+          },
+        ],
+      },
+    ],
+  };
+}
+
+/** Ask the local OpenCode server; throws with a message safe to print. */
+export function askOpencode(body, { runner = resolveOpencode(), timeout = 30000 } = {}) {
+  if (!runner) throw new Error('opencode CLI not found (set OPENCODE_BIN or install OpenCode)');
+  const args = [
+    ...runner.prefix,
+    'api',
+    '-d',
+    JSON.stringify(body),
+    'post',
+    '/api/experimental/generate/decisions',
+  ];
+  const r = spawnSync(runner.cmd, args, { encoding: 'utf8', timeout });
+  if (r.error) throw new Error(r.error.message);
+  if (r.status !== 0) {
+    const out = (r.stdout || r.stderr || '').trim();
+    throw new Error(out.startsWith('{') ? JSON.parse(out).message ?? out.slice(0, 200) : out.slice(0, 200));
+  }
+  return JSON.parse(r.stdout).data;
+}
+
+/** Normalise the choice answer into { chosen, probability, probabilities }. */
+export function parseDecision(data) {
+  const answer = (data.answers ?? []).find((a) => a.name === 'match');
+  if (!answer || answer.type !== 'choice') throw new Error('unexpected decision response');
+  const probabilities = Object.fromEntries(
+    (answer.probabilities ?? []).map((p) => [p.value, p.probability]),
+  );
+  return {
+    chosen: answer.choice,
+    probability: probabilities[answer.choice] ?? answer.confidence ?? 0,
+    probabilities,
+    cost: data.cost ?? 0,
+  };
+}
+
+/** Map a decision onto advice; thresholds are deliberately conservative. */
+export function advise(decision, candidates) {
+  const chosen = decision?.chosen;
+  if (!chosen || chosen === 'none_of_these') {
+    return { verdict: 'new', reason: 'no listed entry does this job' };
+  }
+  const entry = candidates.find((c) => c.id === chosen);
+  if (!entry) return { verdict: 'new', reason: `model chose unknown entry ${chosen}` };
+  if (decision.probability >= 0.7) {
+    return { verdict: 'reuse', entry, probability: decision.probability };
+  }
+  if (decision.probability >= 0.35) {
+    return { verdict: 'ambiguous', entry, probability: decision.probability };
+  }
+  return { verdict: 'new', entry, probability: decision.probability };
+}
+
+/** One short line describing where an entry lives. */
+function location(entry) {
+  return entry.file ? `${entry.file}${entry.line ? `:${entry.line}` : ''}` : '-';
+}
+
+/** Human-readable result for one job. */
+function printResult(job, ranked, decision, mode) {
+  console.log(`Reuse check for "${job}" (${mode})`);
+  if (ranked.length === 0) {
+    console.log('\n  Nothing in the registry resembles that job. That is the signal it is new.');
+  } else {
+    console.log('');
+    for (const entry of ranked) {
+      const p = decision?.probabilities?.[entry.id];
+      const prob = p === undefined ? '' : ` p=${p.toFixed(2)}`;
+      console.log(`  ${entry.kind.padEnd(10)} ${entry.id}${prob}`);
+      console.log(`             ${entry.summary}`);
+      console.log(`             ${location(entry)}`);
+    }
+  }
+  if (!decision) return;
+  if (decision.chosen === 'none_of_these') {
+    console.log('\n  decision: looks new — none of these does the job.');
+    return;
+  }
+  const recommendation = advise(decision, ranked);
+  if (recommendation.verdict === 'reuse') {
+    console.log(
+      `\n  decision: reuse ${recommendation.entry.name} (${(recommendation.probability * 100).toFixed(0)}%) at ${location(recommendation.entry)}.`,
+    );
+  } else if (recommendation.verdict === 'ambiguous') {
+    console.log(
+      `\n  decision: ambiguous — ${recommendation.entry.name} at ${location(recommendation.entry)} is the closest, but not clearly the same job. Inspect it before creating anything.`,
+    );
+  } else {
+    console.log('\n  decision: looks new — the closest match is not the same job.');
+  }
+}
+
+function main() {
+  const cfg = loadConfig().reuse ?? {};
+  const { args, positionals } = bootstrapGate(process.argv.slice(2), {
+    usage:
+      'Usage: node find-reuse.mjs "<job>" [--semantic] [--json] [--kind surface|export|dependency]\n' +
+      '       node find-reuse.mjs --list [--kind ...]\n' +
+      'Config: anti-slop.config.json "reuse" section (src, candidates, model).\n' +
+      'Ranks surfaces, shared exports and installed dependencies against a plain-language job.\n' +
+      '--semantic asks the local OpenCode decision model (opencode api); no key, and a\n' +
+      'missing model or server falls back to the lexical answer. Advisory only: exit 0.',
+    spec: {
+      '--semantic': 'flag',
+      '--json': 'flag',
+      '--list': 'flag',
+      '--kind': 'string',
+      '--src': 'string',
+      '--candidates': 'number',
+      '--model': 'string',
+    },
+    defaults: {
+      src: cfg.src ?? 'src',
+      candidates: Number(cfg.candidates ?? 12),
+      model: cfg.model ?? 'jev-1.14',
+    },
+  });
+
+  const job = positionals.join(' ').trim();
+  if (!job && !args.list) {
+    console.error('Give a job description, e.g. node find-reuse.mjs "start a chat with an agent"');
+    process.exit(1);
+  }
+
+  const registry = buildRegistry(process.cwd(), { src: args.src });
+  const filtered = args.kind ? registry.filter((e) => e.kind === args.kind) : registry;
+
+  if (args.list) {
+    for (const entry of filtered) {
+      console.log(`${entry.kind}\t${entry.id}\t${entry.summary}`);
+    }
+    console.log(`(${filtered.length} entries${args.kind ? ` of kind ${args.kind}` : ''})`);
+    process.exit(0);
+  }
+
+  const ranked = rankReuse(filtered, job, args.candidates);
+  let decision = null;
+  let mode = 'lexical';
+
+  if (args.semantic && ranked.length > 0) {
+    try {
+      const data = askOpencode(buildDecisionBody(job, ranked, args.model));
+      decision = parseDecision(data);
+      mode = `semantic: ${args.model}`;
+    } catch (err) {
+      mode = 'lexical (semantic unavailable)';
+      console.error(`[note] semantic pass skipped: ${err.message}`);
+    }
+  }
+
+  if (args.json) {
+    console.log(JSON.stringify({ job, mode, candidates: ranked, decision }, null, 2));
+    process.exit(0);
+  }
+
+  printResult(job, ranked, decision, mode);
+  process.exit(0);
+}
+
+const isMain =
+  process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+if (isMain) main();
