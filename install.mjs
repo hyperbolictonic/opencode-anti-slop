@@ -248,6 +248,7 @@ if (wantReviewer) {
       console.log('[ok] code-reviewer installed (model: inherited from the session)');
     }
     console.log('    Invoke it deliberately with /review — it costs tokens only when used.');
+    console.log('    reuse-guru is installed too (experimental); /reuse uses the reuse.guruModels chain.');
   }
 } else {
   console.log('[skip] optional code reviewer — review.enabled will be false in the starter config');

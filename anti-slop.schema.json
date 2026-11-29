@@ -91,6 +91,12 @@
           "default": ["jev-1.13-free", "jev-1.14"],
           "description": "tried in order; free models first, paid fallback on any failure (unavailable, rate limit, transport)"
         },
+        "guruModels": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": ["opencode/deepseek-v4.1-flash-free", "opencode/glm-5.3-flash-free", "opencode-go/claude-haiku-5-5"],
+          "description": "EXPERIMENTAL chat-model chain for @reuse-guru: free models first, then the paid fallback, then the session default. Any unavailable model falls through to the next. Provider/model refs, e.g. opencode/glm-5.3-flash-free"
+        },
         "endpoint": { "type": "string", "default": "https://opencode.ai/inference/go/systemone/v1/systemone", "description": "direct System One endpoint used when no local OpenCode CLI is available or a CLI model fails" },
         "apiKeyEnv": { "type": "string", "default": "OPENCODE_API_KEY", "description": "environment variable holding the key for the direct endpoint" },
         "apiKey": { "type": "string", "description": "direct key. Strongly discouraged in the committed config: put it in anti-slop.local.json (gitignored) or apiKeyEnv" },

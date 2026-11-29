@@ -12,9 +12,11 @@ it is not itself an app. See `README.md` for the full picture and install flow.
   `verify-clean-code`, `verify-claims`.
 - **Commands** (`.opencode/commands/`): `/audit-ui` refactor-plan generator built
   on the deterministic checks; `/deslop` (band map + acceptance table);
-  `/review` (launches the reviewer) with `/review-deslop` as the refactor alias.
-- **Agent** (`.opencode/agents/code-reviewer.md`): optional read-only review
-  subagent. Dormant until invoked, so it costs tokens only on demand.
+  `/review` (launches the reviewer) with `/review-deslop` as the refactor alias;
+  `/reuse` (experimental: find-reuse + the reuse guru).
+- **Agents** (`.opencode/agents/`): `code-reviewer` (optional read-only review)
+  and `reuse-guru` (experimental read-only reuse verifier). Dormant until
+  invoked, so they cost tokens only on demand.
 - **Scripts** (`scripts/anti-slop/`): `generate-component-index.mjs` (builds
   `docs/COMPONENT_INDEX.md` from JSDoc descriptions), `check-duplicates.mjs`
   (built-in clone detector), `check-modularity.mjs` (size-budget gate),

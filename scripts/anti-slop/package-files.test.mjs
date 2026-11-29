@@ -27,6 +27,7 @@ const RUNTIME_FILES = [
   '.opencode/skills/modular-architecture/SKILL.md',
   '.opencode/commands/deslop.md',
   '.opencode/agents/code-reviewer.md',
+  '.opencode/agents/reuse-guru.md',
   'scripts/anti-slop/config.mjs',
 ];
 

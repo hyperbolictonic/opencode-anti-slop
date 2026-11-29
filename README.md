@@ -316,6 +316,10 @@ cannot claim.
                                 security, performance, tests, API surface).
   review-deslop.md              /review-deslop — the same reviewer with a
                                 refactor focus: banding, ledger, moved debt.
+  reuse.md                      /reuse — EXPERIMENTAL: find-reuse candidates, then
+                                the reuse-guru verifies the winner and names the
+                                extend path. Configurable model chain, falls back
+                                to the session model.
 
 .opencode/agents/
   code-reviewer.md              Optional read-only subagent: verdict + ranked
@@ -324,6 +328,10 @@ cannot claim.
                                 only when invoked. The installer asks whether to
                                 install it, pins its model with --review-model,
                                 or skips it with --no-reviewer.
+  reuse-guru.md                 EXPERIMENTAL read-only subagent: reads the
+                                candidate code, confirms the same user job and
+                                returns the extend path. Dormant; /reuse launches
+                                it with the reuse.guruModels chain.
 
 scripts/anti-slop/
   lib.mjs                       Shared scanning helpers (walk, stripNoise,
@@ -482,7 +490,10 @@ your tuning. Editor autocomplete:
   is experimental** (opt-in per run, may change). `src` (default `src`),
   `candidates` (default 12: top exports/dependencies beside every surface),
   `decisionModels` (tried in order, free first: `jev-1.13-free` → `jev-1.14`;
-  falls through on unavailable, rate limit or transport), `endpoint` and
+  falls through on unavailable, rate limit or transport), `guruModels` (the
+  experimental `@reuse-guru` chat chain, default DeepSeek 4.1 Flash free → GLM 5.3
+  Flash free → Haiku 5.5 → session default; a free model can be unavailable, and
+  the chain falls through to the next, then the session model), `endpoint` and
   `apiKeyEnv` for the direct System One endpoint when the OpenCode CLI is not
   available, and `apiKey` only in `anti-slop.local.json` (gitignored) or an env
   var — never in the committed config. The local file overrides only `reuse`

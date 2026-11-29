@@ -28,6 +28,8 @@ In order:
    Add `--semantic` when the local OpenCode decision model is available: it
    settles "is this the same job?" and prints reuse / ambiguous / new. Lexical
    always works offline; a missing model or server falls back with a note.
+   If the verdict is ambiguous, run `/reuse` (experimental): the reuse guru reads
+   the candidates and returns the extend path.
 3. **Search the tree.** Grep/glob the source directories for anything that already
    solves the problem: components, layouts, hooks, utils, services, constants.
    Search by concept ("format date", "modal", "auth guard"), not just by exact name.

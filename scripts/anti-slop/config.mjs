@@ -43,7 +43,7 @@ const KNOWN_SECTION_KEYS = {
   encoding: new Set(['ignorePaths']),
   scan: new Set(['extensions']),
   surfaces: new Set(['src', 'reportPath']),
-  reuse: new Set(['src', 'candidates', 'decisionModels', 'endpoint', 'apiKeyEnv', 'apiKey', 'enabled', 'autonomy']),
+  reuse: new Set(['src', 'candidates', 'decisionModels', 'guruModels', 'endpoint', 'apiKeyEnv', 'apiKey', 'enabled', 'autonomy']),
 };
 
 /** Per-file budget overrides are rejected by design — a monolith needs
@@ -114,6 +114,7 @@ function validateConfig(parsed) {
   arr('review', 'riskPaths');
   num('reuse', 'candidates');
   arr('reuse', 'decisionModels');
+  arr('reuse', 'guruModels');
   bool('reuse', 'enabled');
   const reuseAutonomy = parsed.reuse?.autonomy;
   if (reuseAutonomy !== undefined && !['ask', 'auto'].includes(reuseAutonomy)) {
