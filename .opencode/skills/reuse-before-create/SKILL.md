@@ -18,15 +18,22 @@ In order:
    neither exists, generate them first:
    `node scripts/anti-slop/generate-component-index.mjs`
    (paths are relative to the repo root; adjust only if the repo uses different locations).
-2. **Search the tree.** Grep/glob the source directories for anything that already
+2. **Check the surface catalog.** Before adding or reshaping a dialog, view,
+   pane, or sheet, run
+   `node scripts/anti-slop/check-surfaces.mjs --find "<job>"`.
+   It ranks `docs/SURFACES.md` by a plain-language description of the job. If a
+   surface already covers it, extend that surface; if nothing does, name the new
+   capability you are adding and say why nothing existing covers it. Two entry
+   points for one job is the failure this catches.
+3. **Search the tree.** Grep/glob the source directories for anything that already
    solves the problem: components, layouts, hooks, utils, services, constants.
    Search by concept ("format date", "modal", "auth guard"), not just by exact name.
-3. **Check `package.json`.** Before writing any custom utility, check whether an
+4. **Check `package.json`.** Before writing any custom utility, check whether an
    installed library already does it (date formatting, class merging, debounce,
    deep-clone, validation, state management, data fetching). Prefer the installed
    library. Only suggest a new dependency if nothing installed fits, and say so
    explicitly with the reason.
-4. **Check for near-duplicates.** If an existing component solves 80% of the need,
+5. **Check for near-duplicates.** If an existing component solves 80% of the need,
    the answer is to extend it (props, `children`, variants) — never to clone it
    into a new file.
 

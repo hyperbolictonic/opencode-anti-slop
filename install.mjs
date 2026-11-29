@@ -359,7 +359,9 @@ Manual setup in ${target} (one-time):
    ${'```json'}
    "scripts:anti-slop": {
      "index": "node scripts/anti-slop/generate-component-index.mjs",
-     "dupes": "node scripts/anti-slop/check-duplicates.mjs"
+     "dupes": "node scripts/anti-slop/check-duplicates.mjs",
+     "surfaces": "node scripts/anti-slop/check-surfaces.mjs",
+     "find:surface": "node scripts/anti-slop/check-surfaces.mjs --find"
    }
    ${'```'}
    (flatten to plain keys if you prefer: "index:components", "check:dupes")
@@ -371,6 +373,9 @@ Manual setup in ${target} (one-time):
    self-linted by this kit's own CI.
 
 4. Generate the first inventory:  node scripts/anti-slop/generate-component-index.mjs
+   Generate the surface catalog:   node scripts/anti-slop/check-surfaces.mjs --write
+   Existing repo with untagged dialogs? Grandfather them once:
+   node scripts/anti-slop/check-surfaces.mjs --update-baseline
 
 5. Git gates (recommended):  git init && node scripts/anti-slop/install-hooks.mjs
    - pre-commit: modularity + docs on staged files (blocking), duplicate/import reports
