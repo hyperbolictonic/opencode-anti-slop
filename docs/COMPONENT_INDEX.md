@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 17 files, 72 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 18 files, 77 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (72)
+## Modules (77)
 
 | File | Export | When to use |
 |---|---|---|
@@ -77,6 +77,11 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/lib.mjs` | `SOURCE_EXT` | Source file extensions the gates scan. |
 | `anti-slop/lib.mjs` | `TEST_FILE` | Filenames of test/spec files — excluded from gates by default, included when |
 | `anti-slop/lib.mjs` | `LIMIT_NAMES` | Limits a file may declare an exception for, via |
+| `anti-slop/reuse-scope.mjs` | `isSurfacePath` | True when a path names a user-facing surface file. |
+| `anti-slop/reuse-scope.mjs` | `nameStatus` | Changed paths with their status: [{ status, old, path }]. |
+| `anti-slop/reuse-scope.mjs` | `capabilitiesIn` | Every @surface capability in a source string. |
+| `anti-slop/reuse-scope.mjs` | `newCapabilities` | Capabilities declared now but not in the base version of the file. |
+| `anti-slop/reuse-scope.mjs` | `scopeDecision` | Pure decision: which reuse reasons the change produces. |
 | `anti-slop/review-scope.mjs` | `resolveBase` | The merge-base with the mainline, falling back to the parent commit. |
 | `anti-slop/review-scope.mjs` | `changedFiles` | Changed files and line counts between base and the working tree (so |
 | `anti-slop/review-scope.mjs` | `reviewDecision` | Decide whether a review is warranted. Pure: no printing, no exit. |

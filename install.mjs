@@ -353,6 +353,9 @@ Manual setup in ${target} (one-time):
    - Before marking any coding task complete: run the \`verify-clean-code\` checklist.
    - A cited blocker is a claim: reproduce it before acting (\`verify-claims\`) — no
      \`--no-verify\`, no weakened gate, no fix for an unverified "bug".
+   - Before adding a file, export or dependency: state the job in user terms and run
+     \`node scripts/anti-slop/find-reuse.mjs "<job>"\`; extend a match or say why it is new.
+     Every new dialog/view/pane/sheet also needs \`@surface <capability> - <summary>\`.
    ${'```'}
 
 2. package.json scripts:
@@ -362,7 +365,8 @@ Manual setup in ${target} (one-time):
      "dupes": "node scripts/anti-slop/check-duplicates.mjs",
      "surfaces": "node scripts/anti-slop/check-surfaces.mjs",
      "find:surface": "node scripts/anti-slop/check-surfaces.mjs --find",
-     "reuse": "node scripts/anti-slop/find-reuse.mjs"
+     "reuse": "node scripts/anti-slop/find-reuse.mjs",
+     "reuse:scope": "node scripts/anti-slop/reuse-scope.mjs"
    }
    ${'```'}
    (flatten to plain keys if you prefer: "index:components", "check:dupes")

@@ -52,6 +52,25 @@ it is not itself an app. See `README.md` for the full picture and install flow.
   project; `experimental` presets warn on install and may be wrong. The kit
   repo never installs into itself (guarded).
 
+## Before creating anything
+
+State the job in user terms — not the component name you intend to write — and
+run:
+
+```sh
+node scripts/anti-slop/find-reuse.mjs "<job>"
+```
+
+- **reuse / ambiguous** — read the candidate; extend it or say why it is not the
+  same job. `--semantic` (experimental) settles the different-vocabulary cases;
+  `/reuse` verifies with code reading.
+- **new** — name the capability and why nothing existing covers it.
+- Every new dialog/view/pane/sheet also needs `@surface <capability> - <summary>`.
+
+After the gates, `node scripts/anti-slop/reuse-scope.mjs --base <base>` flags a
+new surface, capability or rename and prints the closest entries. It is free and
+offline; it never blocks.
+
 ## Working in this repo
 
 - **Editing a skill**: keep it under ~150 lines, keep the YAML frontmatter

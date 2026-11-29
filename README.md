@@ -352,6 +352,9 @@ scripts/anti-slop/
                                 stable; `--semantic` is experimental: free
                                 decision model first, paid fallback, direct
                                 endpoint when no OpenCode CLI.
+  reuse-scope.mjs               Free diff trigger: flags a new surface file, a
+                                newly declared @surface or a rename, and prints
+                                the closest existing entries. Advisory; no model.
   check-modularity.mjs          Monolith gate: file >500 / function >80 lines,
                                 class >10 methods. Per-file mode for git hooks.
   check-imports.mjs             Import-boundary gate: circular dependencies
@@ -484,11 +487,14 @@ your tuning. Editor autocomplete:
   available, and `apiKey` only in `anti-slop.local.json` (gitignored) or an env
   var — never in the committed config. The local file overrides only `reuse`
   keys, so it cannot weaken a gate. A missing server/model/key falls back to the
-  lexical answer with a printed note. Never runs in hooks or CI. The semantic
-  pass always includes every surface (up to 40) plus the top exports and
-  dependencies, so a paraphrase with no lexical overlap can still match; choosing
-  only the lexical top-N made Jev answer "none" for "rename a chat" because the
-  rename surface never reached it.
+  lexical answer with a printed note. `enabled` (default true) governs
+  `reuse-scope`; `autonomy` is `ask` (propose `/reuse`, then wait) or `auto`
+  (follow the batch cadence). Never runs in hooks or CI as a model call; the
+  pre-commit hook only prints the free trigger. The semantic pass always includes
+  every surface (up to 40) plus the top exports and dependencies, so a paraphrase
+  with no lexical overlap can still match; choosing only the lexical top-N made
+  Jev answer "none" for "rename a chat" because the rename surface never reached
+  it.
 - **`classLiterals`** — `minOccurrences` (default 4): how often a normalised
   `className` literal may repeat before the gate flags it; `allow`: globs for
   design-system modules that legitimately own a literal (printed like every
