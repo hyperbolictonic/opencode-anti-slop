@@ -366,6 +366,9 @@ Manual setup in ${target} (one-time):
    - Before adding a file, export or dependency: state the job in user terms and run
      \`node scripts/anti-slop/find-reuse.mjs "<job>"\`; extend a match or say why it is new.
      Every new dialog/view/pane/sheet also needs \`@surface <capability> - <summary>\`.
+   - When adding or extending a feature: load \`feature-architecture\`; keep it additive
+     (one slice + one registration) and reversible, with characterisation tests for any
+     changed behaviour.
    ${'```'}
 
 2. package.json scripts:

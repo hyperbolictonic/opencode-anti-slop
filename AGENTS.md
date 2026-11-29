@@ -9,7 +9,7 @@ it is not itself an app. See `README.md` for the full picture and install flow.
 - **Skills** (`.opencode/skills/*/SKILL.md`): `reuse-before-create`,
   `layout-composition`, `react-composition-patterns`, `react-state-and-effects`,
   `modular-architecture`, `deslopping`, `abstraction-review`,
-  `verify-clean-code`, `verify-claims`.
+  `verify-clean-code`, `verify-claims`, `feature-architecture`.
 - **Commands** (`.opencode/commands/`): `/audit-ui` refactor-plan generator built
   on the deterministic checks; `/deslop` (band map + acceptance table);
   `/review` (launches the reviewer) with `/review-deslop` as the refactor alias;

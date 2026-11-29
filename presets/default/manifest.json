@@ -11,7 +11,8 @@
     "deslopping",
     "abstraction-review",
     "verify-clean-code",
-    "verify-claims"
+    "verify-claims",
+    "feature-architecture"
   ],
   "extensions": [".ts", ".tsx", ".js", ".jsx", ".mjs", ".mts"],
   "config": {

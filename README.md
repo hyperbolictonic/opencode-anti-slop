@@ -120,6 +120,7 @@ non-zero — so this kit pairs model-level skills with deterministic gates:
 | Undocumented shared exports, stale component inventory | docs gate + index generator |
 | Two user-facing entry points for one job (a second "new chat" beside "new session") | surface gate (one capability, one surface) |
 | Reinventing an existing helper, surface or installed library | `find-reuse` (lexical registry + optional decision model) |
+| Features that require edits across unrelated modules | `feature-architecture` skill (change budget) |
 | Load-bearing domain rules buried in UI components | `abstraction-review` skill (post-refactor) |
 
 A blocked commit looks like this:
@@ -304,6 +305,11 @@ cannot claim.
                                 number or review finding before acting on it;
                                 unverified claims are labelled suspected, never
                                 used to bypass a gate or weaken a threshold.
+  feature-architecture/         New features stay additive and reversible: slice
+                                + contract + one registration, expand/contract,
+                                flags with an expiry, characterisation tests.
+                                Catches a feature that edits five unrelated
+                                modules.
 
 .opencode/commands/
   audit-ui.md                   /audit-ui — prioritized refactor plan built from
