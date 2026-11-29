@@ -22,7 +22,7 @@ import { pathToFileURL } from 'node:url';
 import { loadConfig } from './config.mjs';
 import { extractSurfaces } from './check-surfaces.mjs';
 import { resolveBase } from './review-scope.mjs';
-import { buildRegistry, rankReuse } from './find-reuse.mjs';
+import { buildRegistry, rankReuse } from './reuse-registry.mjs';
 
 const SURFACE_FILE_RE = /(?:Dialog|View|Pane|Sheet)\.[jt]sx$/;
 

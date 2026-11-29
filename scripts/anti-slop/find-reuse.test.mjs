@@ -12,18 +12,16 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+import { advise } from './find-reuse.mjs';
+import { buildRegistry, rankReuse, shortlist } from './reuse-registry.mjs';
 import {
-  advise,
   askDecision,
   askOpencode,
   buildDecisionBody,
   buildHttpBody,
-  buildRegistry,
   loadReuseConfig,
   parseDecision,
-  rankReuse,
-  shortlist,
-} from './find-reuse.mjs';
+} from './reuse-decision.mjs';
 
 const GATE = fileURLToPath(new URL('./find-reuse.mjs', import.meta.url));
 
