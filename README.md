@@ -363,7 +363,14 @@ scripts/anti-slop/
   check-surfaces.mjs            Product-surface gate: every dialog/view/pane/
                                 sheet declares one capability, and no two
                                 surfaces do the same job. `--find` ranks the
-                                catalog before a new surface is built.
+                                catalog before a new surface is built;
+                                `--candidates` lists likely entry points for
+                                .ts/.js/HTML UIs that have no JSX export to match.
+  surface-scan.mjs              Token-level export scan shared by the gate and
+                                the candidate finder (no line regexes).
+  surface-candidates.mjs        Advisory candidate discovery: rendered markup
+                                and <dialog> elements are strong signals, a UI-ish
+                                export name in a non-JSX file is a weak one.
   find-reuse.mjs                "Am I reinventing the wheel?" One registry over
                                 surfaces, documented exports and dependencies,
                                 ranked by a plain-language job. Lexical is
@@ -489,16 +496,24 @@ your tuning. Editor autocomplete:
   drifts, but intentional fixture/table-test similarity adds noise, so it is
   opt-in. Exclusions are printed on every run.
 - **`surfaces`** — `src`: directory scanned for `*Dialog`/`*View`/`*Pane`/
-  `*Sheet` exports in `.tsx` and `.jsx` (both `export function` and
-  `export default function`/`export const` declarations count); `reportPath`:
-  where `--write` puts the generated catalog (default `docs/SURFACES.md`). Every
-  surface declares `@surface <capability> - <summary>`, or `@primitive <reason>`
-  for a shared building block. A capability owns exactly one surface; renaming to
-  dodge the collision is the lazy fix — fold one into the other. On an existing
-  repo, adopt with `--update-baseline`: untagged legacy surfaces are recorded once
-  and the gate fails only on **new** ones, so enabling it does not require tagging
-  everything first. Collisions are never baselined. Tag a surface as you touch it
-  and re-run `--update-baseline` to shrink the snapshot.
+  `*Sheet` exports in `.tsx` and `.jsx`, plus **any export tagged `@surface` or
+  `@primitive` in `.tsx`, `.jsx`, `.ts`, `.js`, `.mjs` or `.cjs`**. Declarations
+  are found from a token scan, so `export default function`, `export async
+  function`, `export class` and `export const` (arrow/typed) all count. Outside
+  JSX only the explicit tag counts: a `.ts` helper named `...View` is not assumed
+  to be a UI entry point. For those repos `--candidates` is the adoption aid: it
+  lists probable entry points from rendered markup (`<section`/`<main`/`<dialog`
+  in a string, `innerHTML`) and real `<dialog>`/`role="dialog"` elements, with a
+  UI-ish export name as a weak last signal. It never gates — review the list,
+  then tag the real ones. `reportPath`: where `--write` puts the generated
+  catalog (default `docs/SURFACES.md`). Every surface declares `@surface
+  <capability> - <summary>`, or `@primitive <reason>` for a shared building
+  block. A capability owns exactly one surface; renaming to dodge the collision
+  is the lazy fix — fold one into the other. On an existing repo, adopt with
+  `--update-baseline`: untagged legacy surfaces are recorded once and the gate
+  fails only on **new** ones, so enabling it does not require tagging everything
+  first. Collisions are never baselined. Tag a surface as you touch it and
+  re-run `--update-baseline` to shrink the snapshot.
 - **`reuse`** — the finder, not a gate. Lexical ranking is stable; **`--semantic`
   is experimental** (opt-in per run, may change). `src` (default `src`),
   `candidates` (default 12: top exports/dependencies beside every surface),

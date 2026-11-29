@@ -61,6 +61,20 @@ node scripts/anti-slop/check-surfaces.mjs --update-baseline
 Then tag surfaces as you touch them. Collisions are never baselined — two entry
 points for one job must be folded together.
 
+A repo whose UI is `.ts`/JS/HTML rather than JSX has no `*Dialog` export to
+detect, so baselining finds nothing and the gate stays inert. Use the advisory
+candidate pass first:
+
+```sh
+node scripts/anti-slop/check-surfaces.mjs --candidates
+```
+
+It lists probable entry points from rendered markup (`<section`/`<main`/
+`<dialog` in a string, `innerHTML`) and real `<dialog>`/`role="dialog"`
+elements, with a UI-ish export name as a weak last signal. Read the list, tag
+the real entry points with `@surface <capability> - <summary>`, and `@primitive`
+the shared blocks. Then run the gate (baseline only for what remains untagged).
+
 ### 3. Hooks
 
 If `upgrade-check` reports them missing or outdated:

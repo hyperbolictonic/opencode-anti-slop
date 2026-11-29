@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 21 files, 80 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 23 files, 85 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (80)
+## Modules (85)
 
 | File | Export | When to use |
 |---|---|---|
@@ -32,7 +32,7 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/check-imports.mjs` | `resolveSpecifier` | Resolve a relative specifier to a file inside `root`; null for packages/misses. |
 | `anti-slop/check-imports.mjs` | `buildImportGraph` | Build the internal import graph: relFile -> Set<relFile> (relative imports only). |
 | `anti-slop/check-imports.mjs` | `findCycles` | Find circular dependencies. Returns each cycle once, as a chain |
-| `anti-slop/check-surfaces.mjs` | `extractSurfaces` | Every surface declaration in one file. |
+| `anti-slop/check-surfaces.mjs` | `extractSurfaces` | Every surface declaration in one file. An explicit `@surface`/`@primitive` |
 | `anti-slop/check-surfaces.mjs` | `jobTokens` | Lowercase word tokens, minus stopwords. |
 | `anti-slop/check-surfaces.mjs` | `rankSurfaces` | Rank declared surfaces against a plain-language job description. |
 | `anti-slop/check-surfaces.mjs` | `collectSurfaces` | Every declared surface, primitive and undeclared surface under `srcAbs`. |
@@ -87,6 +87,11 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/review-scope.mjs` | `reviewDecision` | Decide whether a review is warranted. Pure: no printing, no exit. |
 | `anti-slop/run-project-checks.mjs` | `detectPackageManager` | Detect the package manager from the lockfile present in `dir`. |
 | `anti-slop/run-project-checks.mjs` | `typecheckCommand` | The local-binary execution for `tsc --noEmit`, per package manager. |
+| `anti-slop/surface-candidates.mjs` | `findCandidates` | Candidates in one file. `declarations` comes from `scanDeclarations`, so the |
+| `anti-slop/surface-candidates.mjs` | `collectCandidates` | Every candidate under a scan root, with the number of files read. |
+| `anti-slop/surface-candidates.mjs` | `printCandidates` | Print the candidate list; high confidence first, then by path. |
+| `anti-slop/surface-candidates.mjs` | `CANDIDATE_EXT` | Extensions worth scanning. JSX is excluded: the gate's suffix detection |
+| `anti-slop/surface-scan.mjs` | `scanDeclarations` | Exported declarations at the top level, found from the token stream rather |
 | `anti-slop/upgrade-check.mjs` | `compareVersions` | Numeric semver comparison; pre-release tags are ignored. |
 | `anti-slop/upgrade-check.mjs` | `upgradeState` | Pure upgrade state from the facts the caller gathered. |
 | `anti-slop/upgrade-check.mjs` | `latestVersion` | Latest published version, or null when offline / npm fails. |

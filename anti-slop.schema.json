@@ -151,7 +151,7 @@
       "additionalProperties": false,
       "description": "Product-surface gate: every *Dialog/*View/*Pane/*Sheet declares @surface <capability> - <summary> (or @primitive <reason>), and one capability owns exactly one surface.",
       "properties": {
-        "src": { "type": "string", "default": "src", "description": "directory scanned for .tsx surface declarations" },
+        "src": { "type": "string", "default": "src", "description": "directory scanned for surface declarations. .tsx/.jsx use name suffixes (Dialog/View/Pane/Sheet) or explicit tags; .ts/.js/.mjs/.cjs require an explicit @surface/@primitive tag. The --candidates mode is advisory discovery for non-JSX UIs." },
         "reportPath": { "type": "string", "default": "docs/SURFACES.md", "description": "generated catalog written by --write" }
       }
     }
