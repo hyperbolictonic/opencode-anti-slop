@@ -479,7 +479,11 @@ your tuning. Editor autocomplete:
   decision model), `model` (default `jev-1.14`, resolved by the local OpenCode
   server). `--semantic` is opt-in per run: it calls `opencode api`, needs no key,
   and a missing server or model falls back to the lexical answer with a printed
-  note. The finder never blocks and never runs in hooks or CI.
+  note. The finder never blocks and never runs in hooks or CI. The semantic pass
+  always includes every surface (up to 40) plus the top exports and dependencies,
+  so a paraphrase with no lexical overlap can still match; choosing only the
+  lexical top-N made Jev answer "none" for "rename a chat" because the rename
+  surface never reached it.
 - **`classLiterals`** — `minOccurrences` (default 4): how often a normalised
   `className` literal may repeat before the gate flags it; `allow`: globs for
   design-system modules that legitimately own a literal (printed like every

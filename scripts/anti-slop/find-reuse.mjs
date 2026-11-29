@@ -116,6 +116,22 @@ export function rankReuse(entries, job, limit = 10) {
   return rankSurfaces(entries, job).slice(0, limit);
 }
 
+/**
+ * Candidates for the semantic pass. Every surface is included (lexically ranked
+ * first, then the rest) because a zero-overlap paraphrase must still be visible
+ * to the model; exports and dependencies fill the remaining slots.
+ */
+export function shortlist(entries, job, limit = 12, maxSurfaces = 40) {
+  const ranked = rankSurfaces(entries, job);
+  const rankedIds = new Set(ranked.map((e) => e.id));
+  const surfaces = [
+    ...ranked.filter((e) => e.kind === 'surface'),
+    ...entries.filter((e) => e.kind === 'surface' && !rankedIds.has(e.id)),
+  ].slice(0, maxSurfaces);
+  const others = ranked.filter((e) => e.kind !== 'surface').slice(0, limit);
+  return [...surfaces, ...others];
+}
+
 /** Resolve a runnable `opencode` (Node cannot spawn the Windows .cmd shims). */
 export function resolveOpencode() {
   const probe = (cmd, prefix = []) => {
@@ -156,7 +172,8 @@ export function buildDecisionBody(job, candidates, model) {
         type: 'text',
         text:
           'A developer is deciding whether to add a new user-facing surface, helper or dependency, or reuse an existing one. ' +
-          'Judge the user job a person is trying to do, not the implementation or the words used.',
+          'Judge the user job a person is trying to do, not the implementation or the words used. ' +
+          'Prefer a surface when the job opens a screen, dialog, pane or sheet; choose an export only when no surface does the job.',
       },
     ],
     questions: [
@@ -237,13 +254,13 @@ function location(entry) {
 }
 
 /** Human-readable result for one job. */
-function printResult(job, ranked, decision, mode) {
+function printResult(job, shown, decision, mode, adviceCandidates = shown) {
   console.log(`Reuse check for "${job}" (${mode})`);
-  if (ranked.length === 0) {
+  if (shown.length === 0) {
     console.log('\n  Nothing in the registry resembles that job. That is the signal it is new.');
   } else {
     console.log('');
-    for (const entry of ranked) {
+    for (const entry of shown) {
       const p = decision?.probabilities?.[entry.id];
       const prob = p === undefined ? '' : ` p=${p.toFixed(2)}`;
       console.log(`  ${entry.kind.padEnd(10)} ${entry.id}${prob}`);
@@ -256,7 +273,7 @@ function printResult(job, ranked, decision, mode) {
     console.log('\n  decision: looks new — none of these does the job.');
     return;
   }
-  const recommendation = advise(decision, ranked);
+  const recommendation = advise(decision, adviceCandidates);
   if (recommendation.verdict === 'reuse') {
     console.log(
       `\n  decision: reuse ${recommendation.entry.name} (${(recommendation.probability * 100).toFixed(0)}%) at ${location(recommendation.entry)}.`,
@@ -314,12 +331,13 @@ function main() {
   }
 
   const ranked = rankReuse(filtered, job, args.candidates);
+  const semanticCandidates = args.semantic ? shortlist(filtered, job, args.candidates) : ranked;
   let decision = null;
   let mode = 'lexical';
 
-  if (args.semantic && ranked.length > 0) {
+  if (args.semantic && semanticCandidates.length > 0) {
     try {
-      const data = askOpencode(buildDecisionBody(job, ranked, args.model));
+      const data = askOpencode(buildDecisionBody(job, semanticCandidates, args.model));
       decision = parseDecision(data);
       mode = `semantic: ${args.model}`;
     } catch (err) {
@@ -328,12 +346,22 @@ function main() {
     }
   }
 
+  // Show what the model saw, ordered by its own probabilities when it answered.
+  const shown = decision
+    ? Object.entries(decision.probabilities)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 6)
+        .map(([id]) => semanticCandidates.find((entry) => entry.id === id))
+        .filter(Boolean)
+    : ranked;
+
   if (args.json) {
-    console.log(JSON.stringify({ job, mode, candidates: ranked, decision }, null, 2));
+    const advice = advise(decision, semanticCandidates);
+    console.log(JSON.stringify({ job, mode, candidates: shown, decision, advice }, null, 2));
     process.exit(0);
   }
 
-  printResult(job, ranked, decision, mode);
+  printResult(job, shown, decision, mode, semanticCandidates);
   process.exit(0);
 }
 

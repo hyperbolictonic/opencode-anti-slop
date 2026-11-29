@@ -19,6 +19,7 @@ import {
   buildRegistry,
   parseDecision,
   rankReuse,
+  shortlist,
 } from './find-reuse.mjs';
 
 const GATE = fileURLToPath(new URL('./find-reuse.mjs', import.meta.url));
@@ -75,6 +76,30 @@ test('rankReuse: the described job picks the matching entry', () => {
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('shortlist: every surface survives a zero-overlap paraphrase', () => {
+  const entries = [
+    ...Array.from({ length: 20 }, (_, i) => ({
+      kind: 'export',
+      id: `export:f${i}.ts#helper${i}`,
+      capability: `helper${i}`,
+      name: `helper${i}`,
+      summary: 'A helper that matches the job words exactly.',
+    })),
+    {
+      kind: 'surface',
+      id: 'surface:session.rename',
+      capability: 'session.rename',
+      name: 'SessionRenameDialog',
+      summary: 'Rename a session.',
+    },
+  ];
+  const chosen = shortlist(entries, 'change the title of an old chat');
+  assert.ok(
+    chosen.some((e) => e.id === 'surface:session.rename'),
+    'the model cannot pick a surface that the lexical shortlist dropped',
+  );
 });
 
 test('buildDecisionBody: candidates plus an explicit none, on the opencode provider', () => {
