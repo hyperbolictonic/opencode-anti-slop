@@ -25,7 +25,8 @@
  * Config: anti-slop.config.json "surfaces" section (src, reportPath).
  */
 
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';import path from 'node:path';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { walk } from './lib.mjs';
@@ -35,7 +36,16 @@ import { baselineGate } from './baseline.mjs';
 
 /** Exports that count as a surface. */
 const SURFACE_SUFFIX = /(Dialog|View|Pane|Sheet)$/;
-const DECL_RE = /^export function (?:([A-Z]\w*))[(<]/gm;
+/** Declaration heads that can export a component. Kept line-based on purpose:
+ * both forms start on one line, and a multi-line signature is still the same
+ * declaration start when formatted normally. */
+const DECL_RES = [
+  /^\s*export\s+(?:default\s+)?(?:async\s+)?(?:function|class)\s+([A-Z]\w*)/,
+  /^\s*export\s+const\s+([A-Z]\w*)\s*(?::[^=]+)?=/,
+];
+/** Extensions a surface can live in. .jsx matters: a JS React repo must not
+ * read as "0 surfaces, all declared" while dialogs go unchecked. */
+const SURFACE_EXT = ['.tsx', '.jsx'];
 const SURFACE_RE = /@surface\s+([a-z][a-z0-9-]*(?:\.[a-z0-9-]+)+)\s+-\s+(\S.*)/;
 const PRIMITIVE_RE = /@primitive\s+(\S.*)/;
 
@@ -63,8 +73,7 @@ export function extractSurfaces(source) {
   const lines = source.split(/\r?\n/);
   const found = [];
   for (let index = 0; index < lines.length; index += 1) {
-    const match = DECL_RE.exec(lines[index]);
-    DECL_RE.lastIndex = 0;
+    const match = DECL_RES.map((re) => re.exec(lines[index])).find(Boolean);
     if (!match) continue;
     const name = match[1];
     if (!SURFACE_SUFFIX.test(name)) continue;
@@ -199,15 +208,23 @@ function writeCatalog(target, surfaces) {
   writeFileSync(target, `${lines.join('\n')}\n`, 'utf8');
 }
 
-/** Every declared surface and every surface missing a declaration. */
-function collect(srcAbs) {
-  const files = walk(srcAbs, srcAbs, { extensions: ['.tsx'] });
+/**
+ * Every declared surface, primitive and undeclared surface under `srcAbs`.
+ * Exported so the digest footer counts exactly the set the gate enforces -
+ * a second walk with its own extension list would drift.
+ */
+export function collectSurfaces(srcAbs) {
+  const files = walk(srcAbs, srcAbs, { extensions: SURFACE_EXT });
   const surfaces = [];
+  const primitives = [];
   const missing = [];
   for (const file of files) {
     for (const entry of extractSurfaces(readFileSync(file.full, 'utf8'))) {
       const record = { ...entry, file: file.rel };
-      if (entry.primitive) continue;
+      if (entry.primitive) {
+        primitives.push(record);
+        continue;
+      }
       if (!entry.capability || !entry.summary) {
         missing.push(record);
         continue;
@@ -215,7 +232,7 @@ function collect(srcAbs) {
       surfaces.push(record);
     }
   }
-  return { surfaces, missing };
+  return { surfaces, primitives, missing };
 }
 
 /** Print the ranked catalog for a job description. */
@@ -334,7 +351,7 @@ function main() {
     process.exit(0);
   }
 
-  const { surfaces, missing } = collect(srcAbs);
+  const { surfaces, missing } = collectSurfaces(srcAbs);
 
   if (args.find) {
     emitFind(surfaces, missing, args.find);
@@ -364,7 +381,7 @@ function main() {
   const duplicates = findCollisions(surfaces);
   if (duplicates.length > 0) {
     reportFailures([], duplicates);
-    process.exit(1);
+    process.exit(args.reportOnly ? 0 : 1);
   }
 
   if (missing.length === 0) {

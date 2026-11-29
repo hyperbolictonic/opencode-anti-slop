@@ -25,7 +25,7 @@ import path from 'node:path';
 import { walk, extractExports } from './lib.mjs';
 import { applyIgnorePaths } from './cli.mjs';
 import { loadConfig } from './config.mjs';
-import { extractSurfaces } from './check-surfaces.mjs';
+import { collectSurfaces } from './check-surfaces.mjs';
 
 // --- args -------------------------------------------------------------------
 function parseArgs(argv) {
@@ -183,18 +183,11 @@ digest += `\n> Capped at ${MAX_DIGEST_MODULES} modules so it can be loaded into 
 const surfaceCfg = loadConfig().surfaces ?? {};
 const surfaceDir = path.resolve(args.root, surfaceCfg.src ?? 'src');
 if (existsSync(surfaceDir)) {
-  let surfaces = 0;
-  let primitives = 0;
-  for (const file of walk(surfaceDir, surfaceDir, { extensions: ['.tsx'] })) {
-    for (const entry of extractSurfaces(readFileSync(file.full, 'utf8'))) {
-      if (entry.primitive) primitives += 1;
-      else if (entry.capability) surfaces += 1;
-    }
-  }
-  if (surfaces > 0) {
+  const { surfaces, primitives } = collectSurfaces(surfaceDir);
+  if (surfaces.length > 0) {
     const report = path.resolve(args.root, surfaceCfg.reportPath ?? 'docs/SURFACES.md');
     const link = path.relative(path.dirname(OUT_FILE), report).split(path.sep).join('/');
-    digest += `\n> ${surfaces} user-facing surface(s) (+${primitives} primitive(s)) are catalogued in [${path.basename(report)}](${link}) — one surface per capability; find one before adding one (\`check-surfaces.mjs --find "<job>"\`).\n`;
+    digest += `\n> ${surfaces.length} user-facing surface(s) (+${primitives.length} primitive(s)) are catalogued in [${path.basename(report)}](${link}) — one surface per capability; find one before adding one (\`check-surfaces.mjs --find "<job>"\`).\n`;
   }
 }
 digest = digest.replace(/\n+$/, '\n');

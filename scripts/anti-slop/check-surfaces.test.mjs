@@ -43,6 +43,25 @@ test('extractSurfaces: @primitive marks a shared block, and non-surfaces are ign
   assert.equal(found[0].capability, undefined);
 });
 
+test('extractSurfaces: default, async, const and class components are surfaces too', () => {
+  const source = [
+    '/** @surface chat.start - default export */',
+    'export default function NewChatDialog() { return null }',
+    '/** @surface chat.resume - async export */',
+    'export async function ResumeSheet() { return null }',
+    '/** @surface chat.list - arrow component */',
+    'export const ChatView = () => null',
+    '/** @surface chat.settings - typed arrow component */',
+    'export const SettingsDialog: FC<Props> = () => null',
+    '/** @surface chat.archive - class component */',
+    'export class ArchivePane extends Component {}',
+  ].join('\n');
+  assert.deepEqual(
+    extractSurfaces(source).map((entry) => entry.name),
+    ['NewChatDialog', 'ResumeSheet', 'ChatView', 'SettingsDialog', 'ArchivePane'],
+  );
+});
+
 test('extractSurfaces: a suffixed export without a declaration is reported, not dropped', () => {
   const found = extractSurfaces('export function GhostPane() { return null }');
   assert.equal(found.length, 1);
@@ -122,6 +141,25 @@ test('gate: unique capabilities pass, and an untagged surface fails', () => {
   assert.equal(fail.status, 1);
   assert.match(fail.stdout, /without a declaration/);
   rmSync(bad, { recursive: true, force: true });
+});
+
+test('gate: .jsx surfaces are scanned, not silently skipped', () => {
+  const root = fixture({ 'src/GhostPane.jsx': 'export function GhostPane() { return null }\n' });
+  const result = run(root);
+  assert.equal(result.status, 1, 'a JSX repo must not read as zero surfaces');
+  assert.match(result.stdout, /GhostPane\.jsx/);
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('gate: --report-only exits 0 even on a capability collision', () => {
+  const root = fixture({
+    'src/one.tsx': dialog('OneDialog', 'conversation.start'),
+    'src/two.tsx': dialog('TwoDialog', 'conversation.start'),
+  });
+  const result = run(root, ['--report-only']);
+  assert.equal(result.status, 0, 'report-only never blocks, as on every other gate');
+  assert.match(result.stdout, /capability collision/);
+  rmSync(root, { recursive: true, force: true });
 });
 
 test('baseline: grandfathers existing untagged surfaces, fails new ones', () => {
