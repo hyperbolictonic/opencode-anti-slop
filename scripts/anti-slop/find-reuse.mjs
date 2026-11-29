@@ -33,6 +33,29 @@ import { collectSurfaces, rankSurfaces } from './check-surfaces.mjs';
 
 const EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.mts'];
 const KIND_WEIGHT = { surface: 0, export: 1, dependency: 2 };
+const DEFAULT_DECISION_MODELS = ['jev-1.13-free', 'jev-1.14'];
+const DEFAULT_ENDPOINT = 'https://opencode.ai/inference/go/systemone/v1/systemone';
+const DEFAULT_KEY_ENV = 'OPENCODE_API_KEY';
+
+/**
+ * Reuse config with the local override merged in. `anti-slop.local.json` is for
+ * keys and machine-specific models only; it is deliberately NOT merged into the
+ * gate sections, so a local file can never weaken a gate silently.
+ */
+export function loadReuseConfig(cwd = process.cwd()) {
+  const base = loadConfig().reuse ?? {};
+  const localFile = path.join(cwd, 'anti-slop.local.json');
+  if (!existsSync(localFile)) return base;
+  try {
+    const local = JSON.parse(readFileSync(localFile, 'utf8')).reuse;
+    if (local && typeof local === 'object' && !Array.isArray(local)) {
+      return { ...base, ...local };
+    }
+  } catch (err) {
+    console.error(`[warn] anti-slop.local.json ignored: ${err.message}`);
+  }
+  return base;
+}
 
 /** Every registry entry: surfaces, documented exports and installed dependencies. */
 export function buildRegistry(root, cfg = {}) {
@@ -196,6 +219,32 @@ export function buildDecisionBody(job, candidates, model) {
   };
 }
 
+/** Direct System One request (TypeSafe shape) for keys outside OpenCode Go. */
+export function buildHttpBody(job, candidates, model) {
+  const criteria = {};
+  for (const entry of candidates) {
+    criteria[entry.id] = `${entry.kind} ${entry.name}: ${entry.summary}`;
+  }
+  criteria.none_of_these = 'None of the listed entries does this job; it is genuinely new.';
+  return {
+    model,
+    state: {
+      job,
+      context:
+        'A developer is deciding whether to add a new user-facing surface, helper or dependency, or reuse an existing one. ' +
+        'Judge the user job a person is trying to do, not the implementation or the words used. ' +
+        'Prefer a surface when the job opens a screen, dialog, pane or sheet; choose an export only when no surface does the job.',
+    },
+    questions: {
+      match: {
+        type: 'choice',
+        instructions: 'Which existing entry already does this user-facing job?',
+        criteria,
+      },
+    },
+  };
+}
+
 /** Ask the local OpenCode server; throws with a message safe to print. */
 export function askOpencode(body, { runner = resolveOpencode(), timeout = 30000 } = {}) {
   if (!runner) throw new Error('opencode CLI not found (set OPENCODE_BIN or install OpenCode)');
@@ -216,19 +265,90 @@ export function askOpencode(body, { runner = resolveOpencode(), timeout = 30000 
   return JSON.parse(r.stdout).data;
 }
 
-/** Normalise the choice answer into { chosen, probability, probabilities }. */
+/** Normalise either response shape into { model, chosen, probability, probabilities }. */
 export function parseDecision(data) {
-  const answer = (data.answers ?? []).find((a) => a.name === 'match');
+  const answers = Array.isArray(data.answers)
+    ? data.answers
+    : Object.entries(data.answers ?? {}).map(([name, answer]) => ({ name, ...answer }));
+  const answer = answers.find((a) => a.name === 'match');
   if (!answer || answer.type !== 'choice') throw new Error('unexpected decision response');
-  const probabilities = Object.fromEntries(
-    (answer.probabilities ?? []).map((p) => [p.value, p.probability]),
-  );
+  const probabilities = Array.isArray(answer.probabilities)
+    ? Object.fromEntries(answer.probabilities.map((p) => [p.value, p.probability]))
+    : answer.probabilities ?? {};
   return {
+    model: data.model ?? data.native?.opencode?.model ?? null,
     chosen: answer.choice,
     probability: probabilities[answer.choice] ?? answer.confidence ?? 0,
     probabilities,
     cost: data.cost ?? 0,
   };
+}
+
+/** Direct HTTP call to a System One endpoint (OpenCode Go or TypeSafe). */
+export async function askHttp(body, { endpoint, key, timeout = 30000 } = {}) {
+  if (!endpoint) throw new Error('no decision endpoint configured');
+  if (!key) throw new Error('no decision API key configured');
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(timeout),
+  });
+  const text = await res.text();
+  if (!res.ok) {
+    let detail = text;
+    try {
+      const parsed = JSON.parse(text);
+      detail = parsed.detail ?? parsed.message ?? text;
+    } catch {
+      /* keep the raw text */
+    }
+    throw new Error(`HTTP ${res.status}: ${String(detail).slice(0, 160)}`);
+  }
+  return JSON.parse(text);
+}
+
+/**
+ * Try each configured decision model in order, free first, falling through on
+ * model-unavailable, rate limit or transport errors. CLI first, then the direct
+ * endpoint when a key exists.
+ */
+export async function askDecision(job, candidates, cfg = {}, deps = {}) {
+  const models =
+    deps.models ?? (Array.isArray(cfg.decisionModels) && cfg.decisionModels.length
+      ? cfg.decisionModels
+      : DEFAULT_DECISION_MODELS);
+  const runner = 'runner' in deps ? deps.runner : resolveOpencode();
+  const key = 'key' in deps ? deps.key : readKey(cfg);
+  const cli = deps.cli ?? askOpencode;
+  const http = deps.http ?? askHttp;
+  const endpoint = cfg.endpoint ?? DEFAULT_ENDPOINT;
+  const errors = [];
+
+  for (const model of models) {
+    if (runner) {
+      try {
+        return parseDecision(await cli(buildDecisionBody(job, candidates, model), { runner }));
+      } catch (err) {
+        errors.push(`${model} via cli: ${err.message}`);
+      }
+    }
+    if (key) {
+      try {
+        return parseDecision(await http(buildHttpBody(job, candidates, model), { endpoint, key }));
+      } catch (err) {
+        errors.push(`${model} via http: ${err.message}`);
+      }
+    }
+  }
+
+  throw new Error(errors.length ? errors.join(' | ') : 'no decision provider configured (no opencode CLI, no key)');
+}
+
+/** The direct key from the environment or the local override, never printed. */
+export function readKey(cfg = {}) {
+  const envName = cfg.apiKeyEnv ?? DEFAULT_KEY_ENV;
+  return process.env[envName] || cfg.apiKey || '';
 }
 
 /** Map a decision onto advice; thresholds are deliberately conservative. */
@@ -287,16 +407,18 @@ function printResult(job, shown, decision, mode, adviceCandidates = shown) {
   }
 }
 
-function main() {
-  const cfg = loadConfig().reuse ?? {};
+async function main() {
+  const cfg = loadReuseConfig();
   const { args, positionals } = bootstrapGate(process.argv.slice(2), {
     usage:
       'Usage: node find-reuse.mjs "<job>" [--semantic] [--json] [--kind surface|export|dependency]\n' +
       '       node find-reuse.mjs --list [--kind ...]\n' +
-      'Config: anti-slop.config.json "reuse" section (src, candidates, model).\n' +
+      'Config: anti-slop.config.json "reuse" (decisionModels, endpoint, apiKeyEnv) and\n' +
+      '        anti-slop.local.json for keys (gitignored); env beats local config.\n' +
       'Ranks surfaces, shared exports and installed dependencies against a plain-language job.\n' +
-      '--semantic asks the local OpenCode decision model (opencode api); no key, and a\n' +
-      'missing model or server falls back to the lexical answer. Advisory only: exit 0.',
+      '--semantic is EXPERIMENTAL: it tries decisionModels in order (free first, e.g.\n' +
+      'jev-1.13-free -> jev-1.14), via the local opencode CLI, then the direct endpoint\n' +
+      'when a key is configured. Any failure falls back to the lexical answer. Advisory only: exit 0.',
     spec: {
       '--semantic': 'flag',
       '--json': 'flag',
@@ -309,7 +431,7 @@ function main() {
     defaults: {
       src: cfg.src ?? 'src',
       candidates: Number(cfg.candidates ?? 12),
-      model: cfg.model ?? 'jev-1.14',
+      model: '',
     },
   });
 
@@ -336,10 +458,13 @@ function main() {
   let mode = 'lexical';
 
   if (args.semantic && semanticCandidates.length > 0) {
+    if (cfg.apiKey) {
+      console.error('[warn] reuse.apiKey is in anti-slop.config.json; move it to anti-slop.local.json or an env var.');
+    }
+    const models = args.model ? [args.model] : undefined;
     try {
-      const data = askOpencode(buildDecisionBody(job, semanticCandidates, args.model));
-      decision = parseDecision(data);
-      mode = `semantic: ${args.model}`;
+      decision = await askDecision(job, semanticCandidates, cfg, { models });
+      mode = `semantic: ${decision.model ?? models?.[0] ?? 'decision model'}`;
     } catch (err) {
       mode = 'lexical (semantic unavailable)';
       console.error(`[note] semantic pass skipped: ${err.message}`);
@@ -367,4 +492,4 @@ function main() {
 
 const isMain =
   process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
-if (isMain) main();
+if (isMain) await main();

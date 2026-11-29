@@ -1,6 +1,9 @@
 # MCP server runtime noise (see AGENTS.md)
 data/logs/
 
+# Local anti-slop secrets (reuse.apiKey); never commit
+anti-slop.local.json
+
 # OS / tooling
 Thumbs.db
 Desktop.ini

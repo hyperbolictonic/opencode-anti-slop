@@ -14,9 +14,12 @@ import { fileURLToPath } from 'node:url';
 
 import {
   advise,
+  askDecision,
   askOpencode,
   buildDecisionBody,
+  buildHttpBody,
   buildRegistry,
+  loadReuseConfig,
   parseDecision,
   rankReuse,
   shortlist,
@@ -131,6 +134,86 @@ test('parseDecision: choice, probabilities and cost', () => {
   assert.equal(parsed.chosen, 'surface:a');
   assert.equal(parsed.probability, 0.8);
   assert.equal(parsed.cost, 0.00001);
+});
+
+test('parseDecision: the direct endpoint shape (answers object, probability map)', () => {
+  const parsed = parseDecision({
+    model: 'jev-1.14',
+    answers: {
+      match: {
+        type: 'choice',
+        choice: 'surface:a',
+        confidence: 0.7,
+        probabilities: { 'surface:a': 0.7, none_of_these: 0.3 },
+      },
+    },
+  });
+  assert.equal(parsed.model, 'jev-1.14');
+  assert.equal(parsed.chosen, 'surface:a');
+  assert.equal(parsed.probability, 0.7);
+});
+
+test('buildHttpBody: direct endpoint uses the TypeSafe criteria map', () => {
+  const body = buildHttpBody('do a thing', [
+    { id: 'surface:a', kind: 'surface', name: 'ADialog', summary: 'A thing.' },
+  ], 'jev-1.14');
+  assert.equal(body.model, 'jev-1.14');
+  assert.ok(body.questions.match.criteria['surface:a']);
+  assert.ok(body.questions.match.criteria.none_of_these);
+});
+
+test('askDecision: falls through free -> paid when the first model fails', async () => {
+  const seen = [];
+  const cli = (body) => {
+    seen.push(body.model.id);
+    if (body.model.id === 'jev-1.13-free') throw new Error('rate limited');
+    return {
+      model: 'jev-1.14',
+      answers: [{ type: 'choice', name: 'match', choice: 'surface:a', confidence: 0.9, probabilities: [{ value: 'surface:a', probability: 0.9 }] }],
+    };
+  };
+  const decision = await askDecision(
+    'job',
+    [{ id: 'surface:a', kind: 'surface', name: 'A', summary: 'a' }],
+    { decisionModels: ['jev-1.13-free', 'jev-1.14'] },
+    { runner: { cmd: 'x', prefix: [] }, key: '', cli },
+  );
+  assert.deepEqual(seen, ['jev-1.13-free', 'jev-1.14']);
+  assert.equal(decision.model, 'jev-1.14');
+});
+
+test('askDecision: direct endpoint is the fallback when no CLI exists', async () => {
+  let bodySeen = null;
+  const http = async (body) => {
+    bodySeen = body;
+    return { model: 'jev-1.14', answers: { match: { type: 'choice', choice: 'surface:a', confidence: 0.8, probabilities: { 'surface:a': 0.8 } } } };
+  };
+  const decision = await askDecision(
+    'job',
+    [{ id: 'surface:a', kind: 'surface', name: 'A', summary: 'a' }],
+    { decisionModels: ['jev-1.14'], endpoint: 'https://example.test', apiKeyEnv: 'NOPE' },
+    { runner: null, key: 'k', http },
+  );
+  assert.equal(decision.chosen, 'surface:a');
+  assert.equal(bodySeen.questions.match.type, 'choice');
+});
+
+test('loadReuseConfig: the local file overrides only the reuse section', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'antislop-reuse-cfg-'));
+  const original = process.cwd();
+  try {
+    writeFileSync(path.join(root, 'anti-slop.config.json'), JSON.stringify({ reuse: { src: 'app', candidates: 9 } }));
+    writeFileSync(path.join(root, 'anti-slop.local.json'), JSON.stringify({ reuse: { apiKey: 'k', decisionModels: ['free'] } }));
+    process.chdir(root);
+    const cfg = loadReuseConfig();
+    assert.equal(cfg.src, 'app');
+    assert.equal(cfg.candidates, 9);
+    assert.equal(cfg.apiKey, 'k');
+    assert.deepEqual(cfg.decisionModels, ['free']);
+  } finally {
+    process.chdir(original);
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test('advise: none, confident, ambiguous and weak choices map to different advice', () => {

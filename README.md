@@ -348,9 +348,10 @@ scripts/anti-slop/
                                 catalog before a new surface is built.
   find-reuse.mjs                "Am I reinventing the wheel?" One registry over
                                 surfaces, documented exports and dependencies,
-                                ranked by a plain-language job. `--semantic` asks
-                                the local OpenCode decision model (no key);
-                                advisory only.
+                                ranked by a plain-language job. Lexical is
+                                stable; `--semantic` is experimental: free
+                                decision model first, paid fallback, direct
+                                endpoint when no OpenCode CLI.
   check-modularity.mjs          Monolith gate: file >500 / function >80 lines,
                                 class >10 methods. Per-file mode for git hooks.
   check-imports.mjs             Import-boundary gate: circular dependencies
@@ -474,16 +475,20 @@ your tuning. Editor autocomplete:
   and the gate fails only on **new** ones, so enabling it does not require tagging
   everything first. Collisions are never baselined. Tag a surface as you touch it
   and re-run `--update-baseline` to shrink the snapshot.
-- **`reuse`** — the finder, not a gate: `src` (default `src`), `candidates`
-  (default 12: how many lexically-ranked entries the semantic pass sends to the
-  decision model), `model` (default `jev-1.14`, resolved by the local OpenCode
-  server). `--semantic` is opt-in per run: it calls `opencode api`, needs no key,
-  and a missing server or model falls back to the lexical answer with a printed
-  note. The finder never blocks and never runs in hooks or CI. The semantic pass
-  always includes every surface (up to 40) plus the top exports and dependencies,
-  so a paraphrase with no lexical overlap can still match; choosing only the
-  lexical top-N made Jev answer "none" for "rename a chat" because the rename
-  surface never reached it.
+- **`reuse`** — the finder, not a gate. Lexical ranking is stable; **`--semantic`
+  is experimental** (opt-in per run, may change). `src` (default `src`),
+  `candidates` (default 12: top exports/dependencies beside every surface),
+  `decisionModels` (tried in order, free first: `jev-1.13-free` → `jev-1.14`;
+  falls through on unavailable, rate limit or transport), `endpoint` and
+  `apiKeyEnv` for the direct System One endpoint when the OpenCode CLI is not
+  available, and `apiKey` only in `anti-slop.local.json` (gitignored) or an env
+  var — never in the committed config. The local file overrides only `reuse`
+  keys, so it cannot weaken a gate. A missing server/model/key falls back to the
+  lexical answer with a printed note. Never runs in hooks or CI. The semantic
+  pass always includes every surface (up to 40) plus the top exports and
+  dependencies, so a paraphrase with no lexical overlap can still match; choosing
+  only the lexical top-N made Jev answer "none" for "rename a chat" because the
+  rename surface never reached it.
 - **`classLiterals`** — `minOccurrences` (default 4): how often a normalised
   `className` literal may repeat before the gate flags it; `allow`: globs for
   design-system modules that legitimately own a literal (printed like every

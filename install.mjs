@@ -377,6 +377,9 @@ Manual setup in ${target} (one-time):
    Generate the surface catalog:   node scripts/anti-slop/check-surfaces.mjs --write
    Existing repo with untagged dialogs? Grandfather them once:
    node scripts/anti-slop/check-surfaces.mjs --update-baseline
+   Experimental reuse finder:      node scripts/anti-slop/find-reuse.mjs "<job>"
+   Without OpenCode Go, keys go in anti-slop.local.json (gitignored):
+   { "reuse": { "apiKey": "..." } }
 
 5. Git gates (recommended):  git init && node scripts/anti-slop/install-hooks.mjs
    - pre-commit: modularity + docs on staged files (blocking), duplicate/import reports

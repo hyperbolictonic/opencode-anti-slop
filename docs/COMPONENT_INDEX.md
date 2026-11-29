@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 17 files, 67 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 17 files, 72 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (67)
+## Modules (72)
 
 | File | Export | When to use |
 |---|---|---|
@@ -47,13 +47,18 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/cli.mjs` | `matchesAnyGlob` | True when relPath matches any ignore glob. |
 | `anti-slop/config.mjs` | `scanExtensions` | The scan extension set for a gate run: `config.scan.extensions` (a preset |
 | `anti-slop/config.mjs` | `loadConfig` | Reads `anti-slop.config.json` from process.cwd() (repo root), returning the |
+| `anti-slop/find-reuse.mjs` | `loadReuseConfig` | Reuse config with the local override merged in. `anti-slop.local.json` is for |
 | `anti-slop/find-reuse.mjs` | `buildRegistry` | Every registry entry: surfaces, documented exports and installed dependencies. |
 | `anti-slop/find-reuse.mjs` | `rankReuse` | Rank entries lexically; reuses the surface ranker so both stay in step. |
 | `anti-slop/find-reuse.mjs` | `shortlist` | Candidates for the semantic pass. Every surface is included (lexically ranked |
 | `anti-slop/find-reuse.mjs` | `resolveOpencode` | Resolve a runnable `opencode` (Node cannot spawn the Windows .cmd shims). |
 | `anti-slop/find-reuse.mjs` | `buildDecisionBody` | One System One choice over the candidates, plus an explicit "none". |
+| `anti-slop/find-reuse.mjs` | `buildHttpBody` | Direct System One request (TypeSafe shape) for keys outside OpenCode Go. |
 | `anti-slop/find-reuse.mjs` | `askOpencode` | Ask the local OpenCode server; throws with a message safe to print. |
-| `anti-slop/find-reuse.mjs` | `parseDecision` | Normalise the choice answer into { chosen, probability, probabilities }. |
+| `anti-slop/find-reuse.mjs` | `parseDecision` | Normalise either response shape into { model, chosen, probability, probabilities }. |
+| `anti-slop/find-reuse.mjs` | `askHttp` | Direct HTTP call to a System One endpoint (OpenCode Go or TypeSafe). |
+| `anti-slop/find-reuse.mjs` | `askDecision` | Try each configured decision model in order, free first, falling through on |
+| `anti-slop/find-reuse.mjs` | `readKey` | The direct key from the environment or the local override, never printed. |
 | `anti-slop/find-reuse.mjs` | `advise` | Map a decision onto advice; thresholds are deliberately conservative. |
 | `anti-slop/lib.mjs` | `isGenerated` | True when relPath is a generated artifact (see GENERATED_FILE). |
 | `anti-slop/lib.mjs` | `walk` | Recursively list source files under `dir`, as { full, rel } with '/'-separated rel paths. |
