@@ -361,7 +361,8 @@ Manual setup in ${target} (one-time):
      "index": "node scripts/anti-slop/generate-component-index.mjs",
      "dupes": "node scripts/anti-slop/check-duplicates.mjs",
      "surfaces": "node scripts/anti-slop/check-surfaces.mjs",
-     "find:surface": "node scripts/anti-slop/check-surfaces.mjs --find"
+     "find:surface": "node scripts/anti-slop/check-surfaces.mjs --find",
+     "reuse": "node scripts/anti-slop/find-reuse.mjs"
    }
    ${'```'}
    (flatten to plain keys if you prefer: "index:components", "check:dupes")
