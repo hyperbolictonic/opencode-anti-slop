@@ -12,7 +12,8 @@ import InstallCommand from '../components/InstallCommand.astro';
 <a href="#start">01 Quick start</a>
 <a href="#inventory">02 Inventory</a>
 <a href="#baseline">03 Legacy debt</a>
-<a href="#scope">04 Scope</a>
+<a href="#reuse">04 Reuse check</a>
+<a href="#scope">05 Scope</a>
 </aside>
 <article>
 <section id="start">
@@ -35,8 +36,19 @@ import InstallCommand from '../components/InstallCommand.astro';
 <p>Snapshot accepted existing debt with baseline mode, then prevent new violations. Shrink the baseline as debt is removed; do not use it to absorb new debt.</p>
 <a href="https://github.com/hyperbolictonic/opencode-anti-slop#adopting-a-repo-with-legacy-debt-baseline-mode">Full baseline instructions ↗</a>
 </section>
+<section id="reuse">
+<h2>04 / Reuse check</h2>
+<p>Before adding a component, helper or dependency, state the job in user terms and ask what already exists.</p>
+<div class="terminal">
+<pre>
+<code>node scripts/anti-slop/find-reuse.mjs "start a conversation"</code>
+</pre>
+</div>
+<p>It ranks declared surfaces, documented exports and installed dependencies. <code>--semantic</code> is experimental: free decision models are tried first, then the paid fallback, then the lexical answer if none is available. After a change, <code>reuse-scope</code> flags a new surface or capability; <code>/reuse</code> verifies the closest candidate by reading it.</p>
+<p><a href="https://github.com/hyperbolictonic/opencode-anti-slop#tuning-per-repo-anti-slopconfigjson">Reuse configuration and limits ↗</a></p>
+</section>
 <section id="scope">
-<h2>04 / Scope</h2>
+<h2>05 / Scope</h2>
 <p>Skills are prompt-level guidance; gates are heuristic checks, not compilers. Read the upstream documentation for configuration and limitations.</p>
 <a href="https://github.com/hyperbolictonic/opencode-anti-slop#readme">Complete README ↗</a>
 </section>

@@ -34,6 +34,9 @@ in this repository; `src/styles/global.css` holds the theme tokens, and
 
 - Every claim is traced to the repository README or a release. The field-test
   numbers are README-reported results from one project, not a benchmark.
+- The reuse check is partly experimental: `find-reuse` lexical is stable, but
+  `--semantic`, the free-first decision cascade and `@reuse-guru` may change.
+  Say so; do not present the semantic pass as offline, free or guaranteed.
 - The catalogue lists only what the preset manifests actually contain; do not
   invent cards.
 - Internal links and assets go through `sitePath()` so the project subpath keeps

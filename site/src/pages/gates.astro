@@ -36,9 +36,27 @@ import GateExample from '../components/GateExample.astro';
 <h3>Encoding</h3>
 <p>Mojibake and other encoding corruption.</p>
 </article>
+<article class="rule">
+<h3>Surfaces</h3>
+<p>One user-facing entry point per capability: no second “new chat” beside “new session”.</p>
+</article>
 </div>
 <p>
 <a href="https://github.com/hyperbolictonic/opencode-anti-slop#how-enforcement-works">Full enforcement details ↗</a>
 </p>
+</section>
+<section>
+<h2>Before you build.</h2>
+<div class="two">
+<article class="rule">
+<h3>Reuse finder</h3>
+<p><code>find-reuse</code> ranks declared surfaces, documented exports and installed dependencies against a plain-language job. Lexical is offline; the semantic pass is experimental.</p>
+</article>
+<article class="rule">
+<h3>Reuse trigger</h3>
+<p><code>reuse-scope</code> flags a new surface, capability or rename in a diff and names the closest entries. Free, advisory, and never a gate.</p>
+</article>
+</div>
+<p><a href="https://github.com/hyperbolictonic/opencode-anti-slop#tuning-per-repo-anti-slopconfigjson">How the reuse check is configured ↗</a></p>
 </section>
 </SiteLayout>
