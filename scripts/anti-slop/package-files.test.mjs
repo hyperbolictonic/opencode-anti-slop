@@ -47,8 +47,9 @@ test('package files: every runtime dependency of the installer is shipped', () =
 });
 
 test('package files: the installer itself and the bin are shipped', () => {
-  assert.equal(pkg.bin, 'install.mjs');
-  assert.ok(shipped(pkg.bin), 'bin target is not shipped');
+  const binTargets = typeof pkg.bin === 'string' ? [pkg.bin] : Object.values(pkg.bin ?? {});
+  assert.ok(binTargets.includes('install.mjs'), 'bin must point at install.mjs');
+  for (const target of binTargets) assert.ok(shipped(target), `bin target ${target} is not shipped`);
 });
 
 test('installer: --help exits 0 (a missing import must not reach users)', () => {
