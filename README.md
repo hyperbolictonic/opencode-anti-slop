@@ -380,6 +380,11 @@ scripts/anti-slop/
   surface-classify.mjs          Narrow model filter: only rows outside the UI
                                 import graph are sent, evidence is verified, and
                                 answers are cached by excerpt hash.
+  surface-screens.mjs           Screen map: ids declared in HTML or template
+                                literals, references from getElementById/query-
+                                Selector, families by longest common prefix, and
+                                membership by producer/refs/imports/document.
+                                Every link is EXTRACTED or INFERRED.
   surface-groups.mjs            Same model, different question: proposes which
                                 candidate files are one capability ("these 13 are
                                 the settings dialog"). Proposals only.
@@ -535,12 +540,14 @@ your tuning. Editor autocomplete:
   free models, the paid fallback, then the session model (`reuse.guruModels`
   overrides it; drop the paid entry to keep it free-only). The CLI has no
   sampling flag, so `temperature 0` is sent on the direct-endpoint path. No
-  model, no key: the heuristic list prints unchanged with a note. It never gates. `--same-job` groups the candidates with
-  the decision model ("these files are one settings dialog") and prints proposals:
-  fold a group into one `@surface` and mark the rest `@primitive`; do not give
-  every member the same capability, which would collide. On the labelled set it
-  gets one group exactly and two approximately (collaboration 4/4, settings
-  12/13, deck 9/10) — a hint, not a verdict.
+  model, no key: the heuristic list prints unchanged with a note. It never gates.
+  `--same-job` groups the candidates: the screen map first (element ids, families,
+  import ownership), then the decision model for modules with no DOM footprint,
+  printing which rule produced each group (`dom`, `imports`, `document`,
+  `model`). Fold a group into one `@surface` and mark the rest `@primitive`;
+  giving every member the same capability would collide. Measured on the labels:
+  1 of 3 groups exact, 2 partial, in ~3s (settings 11/13, collaboration 4/4,
+  deck split) — a hint with provenance, not a verdict.
   Measured on a 437-file `.ts`/HTML repo (zero JSX): 100% of 31 labelled
   surfaces at 84% file precision without a model, 100%/100% with `--classify`
   (24s first run, 2.4s cached). `eval-surfaces.mjs` reproduces the score against

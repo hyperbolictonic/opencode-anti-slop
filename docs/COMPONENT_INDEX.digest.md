@@ -2,7 +2,7 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-29 modules, 116 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
+30 modules, 119 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
 
 | Module | Exports |
 |---|---|
@@ -29,6 +29,7 @@
 | `anti-slop/surface-groups.mjs` | 10: purposeAbove, buildGroupItems, parseJobs, ensureJobs, buildSameScreenBody, buildSameScreenHttpBody, loadGroupCache, suggestGroups, … (10) |
 | `anti-slop/surface-reach.mjs` | 3: findRoots, reachability, tierFor |
 | `anti-slop/surface-scan.mjs` | 1: scanDeclarations |
+| `anti-slop/surface-screens.mjs` | 3: extractArtifacts, buildFamilies, screenMap |
 | `anti-slop/upgrade-check.mjs` | 3: compareVersions, upgradeState, latestVersion |
 
 > Capped at 120 modules so it can be loaded into every session; the full index is the source of truth.

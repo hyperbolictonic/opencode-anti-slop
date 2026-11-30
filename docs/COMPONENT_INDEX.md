@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 29 files, 116 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 30 files, 119 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (116)
+## Modules (119)
 
 | File | Export | When to use |
 |---|---|---|
@@ -116,13 +116,16 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/surface-groups.mjs` | `buildSameScreenBody` | Decision body that asks about the SCREEN, not the job. Tabs of one dialog |
 | `anti-slop/surface-groups.mjs` | `buildSameScreenHttpBody` | System One shape of the same question, for the direct endpoint. |
 | `anti-slop/surface-groups.mjs` | `loadGroupCache` | Cached groups for a candidate set, keyed by file+job. |
-| `anti-slop/surface-groups.mjs` | `suggestGroups` | Propose groupings: one screen decision per item against the groups already |
+| `anti-slop/surface-groups.mjs` | `suggestGroups` | Propose groupings: the DOM map first (deterministic), then the decision model |
 | `anti-slop/surface-groups.mjs` | `printGroups` | Print the proposals, with the files each one covers. |
 | `anti-slop/surface-groups.mjs` | `SAME_JOB_THRESHOLD` | A calibrated decision below this is not treated as "same job". |
 | `anti-slop/surface-reach.mjs` | `findRoots` | UI and system roots. `files` are the scan entries, so a name heuristic only |
 | `anti-slop/surface-reach.mjs` | `reachability` | Reach sets for the scan root. `ui` is reachable from a UI root, `system` from |
 | `anti-slop/surface-reach.mjs` | `tierFor` | Candidate tier: ui, system (reachable, but not from a UI root), unreached. |
 | `anti-slop/surface-scan.mjs` | `scanDeclarations` | Exported declarations at the top level, found from the token stream rather |
+| `anti-slop/surface-screens.mjs` | `extractArtifacts` | Ids a file declares and ids it looks up, both with provenance. |
+| `anti-slop/surface-screens.mjs` | `buildFamilies` | Cluster ids by longest common prefix. Returns [{ prefix, ids }]; a cluster |
+| `anti-slop/surface-screens.mjs` | `screenMap` | Proposed screen groups for a candidate set. |
 | `anti-slop/upgrade-check.mjs` | `compareVersions` | Numeric semver comparison; pre-release tags are ignored. |
 | `anti-slop/upgrade-check.mjs` | `upgradeState` | Pure upgrade state from the facts the caller gathered. |
 | `anti-slop/upgrade-check.mjs` | `latestVersion` | Latest published version, or null when offline / npm fails. |

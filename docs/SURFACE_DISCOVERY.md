@@ -130,6 +130,36 @@ nine chrome files as one window, and the maintainer confirmed that judgement
 (one surface built of many components). The fixture records that in the group's
 `provenance` field so the sequence is visible.
 
+## Screen map (`--same-job`, 0.5)
+
+The map reads element ids (`id="…"`, `el.id = '…'`, `data-*`) from HTML and
+template literals, the ids modules look up (`getElementById`, `querySelector`,
+`[data-*]`), clusters them by longest common prefix, and applies four rules in
+order:
+
+1. **dom** — a producer, or 3+ references in one family (EXTRACTED/INFERRED).
+2. **imports** — a module importing 2+ members of a family owns it.
+3. **document** — a module referencing an id declared in an HTML file.
+4. **model** — whatever has no DOM footprint.
+
+Measured on the labels, with the map first and the model only for leftovers:
+
+| | result |
+|---|---|
+| exact groups | 1 of 3 — collaboration 4/4 |
+| partial | 2 — settings 11/13, deck split 3 + 5 |
+| runtime | ~3s cached, ~13s fresh (vs ~105s model-only) |
+
+So the map is faster and explains itself, but it does not beat the model on
+accuracy: both score 1 exact / 2 partial. The failures are the same boundaries —
+`recording-panel` is imported by the settings modal and joins settings, the deck
+chrome has no shared family and splits, and `nav-bar` has a single-id family.
+
+Per the 0.5 kill criterion it ships as an **extra signal**, with the rule printed
+per group, not as the default claim of a 3/3 result. A next attempt should use
+the import edge direction (A wires B ⇒ B is a part of A) rather than a blanket
+family merge — that is the one rule the data supports and the current map lacks.
+
 ## Rejected
 
 - **Broad model classification.** Measured at 36% recall (above). Cost and latency

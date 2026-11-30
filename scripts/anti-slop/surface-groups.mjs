@@ -18,6 +18,7 @@ import path from 'node:path';
 
 import { askChat } from './surface-classify.mjs';
 import { askDecision } from './reuse-decision.mjs';
+import { screenMap } from './surface-screens.mjs';
 
 const CACHE_DIR = '.anti-slop';
 const CACHE_FILE = 'groups.json';
@@ -201,8 +202,8 @@ function saveGroupCache(repoRoot, key, groups) {
 }
 
 /**
- * Propose groupings: one screen decision per item against the groups already
- * formed. A match joins that group; no match starts a new one. Never throws.
+ * Propose groupings: the DOM map first (deterministic), then the decision model
+ * for what the map cannot see. A group says which rule produced it. Never throws.
  */
 export async function suggestGroups(candidates, { srcAbs, cfg = {}, deps = {} } = {}) {
   const repoRoot = path.dirname(srcAbs);
@@ -210,25 +211,40 @@ export async function suggestGroups(candidates, { srcAbs, cfg = {}, deps = {} } 
   if (items.length < 2) {
     return { groups: [], items, mode: 'none', note: 'fewer than two candidates; nothing to group' };
   }
-  await ensureJobs(items, { cfg, deps: { ...deps, tmpDir: repoRoot } });
 
-  const key = hashOf(items.map((item) => `${item.file}:${item.job}`).join('\n'));
+  const byFile = new Map(items.map((item) => [item.file, item]));
+  const map = (deps.screenMap ?? screenMap)(srcAbs, items);
+  const domGroups = map.groups
+    .map((group) => ({
+      capability: group.capability,
+      rule: group.rule,
+      ids: group.files.map((file) => byFile.get(file.file)?.id).filter(Boolean),
+      evidence: group.files,
+    }))
+    .filter((group) => group.ids.length >= 2);
+  const covered = new Set(domGroups.flatMap((group) => group.ids));
+  const remaining = items.filter((item) => !covered.has(item.id));
+
+  const key = hashOf(
+    [...items.map((item) => `${item.file}:${item.job}`), ...domGroups.map((group) => group.ids.join('+'))].join('\n'),
+  );
   const cache = 'cache' in deps ? deps.cache : loadGroupCache(repoRoot);
   if (cache && cache.key === key && Array.isArray(cache.groups)) {
     return { groups: cache.groups, items, mode: 'cache', note: 'cached grouping' };
   }
 
+  await ensureJobs(remaining, { cfg, deps: { ...deps, tmpDir: repoRoot } });
   const decide = deps.askDecision ?? askDecision;
   const threshold = deps.threshold ?? SAME_JOB_THRESHOLD;
-  const groups = [];
+  const modelGroups = [];
   const errors = [];
   const describe = (item) => `${item.job} (${item.file})`;
-  for (const item of items) {
-    if (groups.length === 0) {
-      groups.push({ rep: item, members: [item] });
+  for (const item of remaining) {
+    if (modelGroups.length === 0) {
+      modelGroups.push({ rep: item, members: [item] });
       continue;
     }
-    const reps = groups.map((group) => ({
+    const reps = modelGroups.map((group) => ({
       id: group.rep.id,
       name: group.rep.name,
       summary: group.members.map((member) => `${member.file}: ${member.job}`).join(' | '),
@@ -241,20 +257,33 @@ export async function suggestGroups(candidates, { srcAbs, cfg = {}, deps = {} } 
       });
       const target =
         decision && decision.chosen !== 'none_of_these' && decision.probability >= threshold
-          ? groups.find((group) => group.rep.id === decision.chosen)
+          ? modelGroups.find((group) => group.rep.id === decision.chosen)
           : null;
       if (target) target.members.push(item);
-      else groups.push({ rep: item, members: [item] });
+      else modelGroups.push({ rep: item, members: [item] });
     } catch (err) {
       errors.push(err.message);
-      groups.push({ rep: item, members: [item] });
+      modelGroups.push({ rep: item, members: [item] });
     }
   }
 
-  const merged = groups
-    .filter((group) => group.members.length > 1)
-    .map((group) => ({ capability: group.rep.job, ids: group.members.map((m) => m.id) }));
-  if (merged.length === 0 && errors.length > 0 && errors.length === items.length - 1) {
+  const merged = [
+    ...domGroups.map(({ capability, rule, ids, evidence }) => ({
+      capability,
+      ids,
+      rule,
+      evidence: evidence.map(({ file, rule: memberRule, provenance }) => ({ file, rule: memberRule, provenance })),
+    })),
+    ...modelGroups
+      .filter((group) => group.members.length > 1)
+      .map((group) => ({
+        capability: group.rep.job,
+        ids: group.members.map((member) => member.id),
+        rule: 'model',
+        evidence: [],
+      })),
+  ];
+  if (merged.length === 0 && errors.length > 0 && errors.length === remaining.length - 1) {
     return {
       groups: [],
       items,
@@ -263,11 +292,12 @@ export async function suggestGroups(candidates, { srcAbs, cfg = {}, deps = {} } 
     };
   }
   saveGroupCache(repoRoot, key, merged);
+  const domCount = merged.filter((group) => group.rule !== 'model').length;
   return {
     groups: merged,
     items,
     mode: 'model',
-    note: `decision model proposed ${merged.length} group(s) from ${items.length} screens`,
+    note: `${domCount} from the DOM map, ${merged.length - domCount} from the decision model`,
   };
 }
 
@@ -281,7 +311,8 @@ export function printGroups(result) {
   const byId = new Map(items.map((item) => [item.id, item]));
   console.log(`Suggested capabilities (proposals; the gate still reads @surface tags):\n`);
   for (const group of groups) {
-    console.log(`  ${group.capability} — ${group.ids.length} files`);
+    const rule = group.rule ? ` [${group.rule}]` : '';
+    console.log(`  ${group.capability} — ${group.ids.length} files${rule}`);
     for (const id of group.ids) console.log(`      ${byId.get(id)?.file ?? id}`);
   }
   console.log(
