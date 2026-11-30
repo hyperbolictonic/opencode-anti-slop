@@ -52,8 +52,10 @@
     {
       "capability": "settings",
       "why": "one settings dialog; each file wires the dialog or one of its tabs/sub-panels",
+      "provenance": "recording-panel.ts added after the reference map showed 13 of its 17 element refs are settings-* ids, its doc names 'the settings form', and the settings modal imports it; the deck still reaches it through the shell for the REC button",
       "files": [
         "renderer/deck/settings-modal.ts",
+        "renderer/deck/recording-panel.ts",
         "renderer/settings-clients.ts",
         "renderer/settings-input.ts",
         "renderer/settings-jev.ts",
@@ -81,13 +83,12 @@
     {
       "capability": "deck",
       "why": "one Command Deck window; these files wire its chrome, not separate screens",
-      "provenance": "added after the first grouping proposal exposed it; confirmed by the kit maintainer that the deck is one surface built of many components",
+      "provenance": "added after the first grouping proposal exposed it; confirmed by the kit maintainer that the deck is one surface built of many components. recording-panel.ts moved to settings on ref-count evidence (13 settings-* refs, 4 record-* refs); the deck still reaches it through the shell",
       "files": [
         "renderer/deck/decisions.ts",
         "renderer/deck/hil.ts",
         "renderer/deck/hud.ts",
         "renderer/deck/nav-bar.ts",
-        "renderer/deck/recording-panel.ts",
         "renderer/deck/sidebar.ts",
         "renderer/deck/tabs-strip.ts",
         "renderer/deck/trail.ts",

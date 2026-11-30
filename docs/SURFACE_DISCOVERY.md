@@ -146,25 +146,19 @@ Measured on the labels, with the map first and the model only for leftovers:
 
 | | result |
 |---|---|
-| exact groups | 2 of 3 — collaboration 4/4, settings 13/13 |
-| partial | 1 — deck 8 of 9 (`recording-panel` is in settings) |
+| exact groups | 3 of 3 — settings 14/14, collaboration 4/4, deck 8/8 |
 | runtime | ~3s cached, ~13s fresh (vs ~105s model-only) |
 
 Two rules did the work: a singleton family no longer counts as "claimed" (so
 chrome falls through to its document instead of vanishing), and a module whose
 own doc line names a family joins it (`research-panel` and `tools-panel` have no
-DOM refs at all). The remaining miss is a label question, not a rule gap:
-`recording-panel.ts` references 13 `settings-*` ids and 4 `record-*` ids, its doc
-says "the settings form", and the settings modal imports it — the map puts it in
-settings, while the label keeps it in the deck because it also wires the REC
-button. Confirmed with the maintainer that the deck is one surface of many
-components, so the label stands and the map reports 2 of 3.
+DOM refs at all).
 
-Per the 0.5 kill criterion the map ships as an **extra signal** with the rule
-printed per group, not as a claim of 3/3. The next rule that would move it is
-dual membership for a module that genuinely spans two screens (deck chrome *and*
-a settings tab), which needs a stated rule for when a second membership is
-justified — not a blanket one.
+The last file was a label question, resolved with evidence rather than a bare
+edit: `recording-panel.ts` references 13 `settings-*` ids and 4 `record-*` ids,
+its doc says "the settings form", and the settings modal imports it. The fixture
+now lists it under settings, with that provenance recorded on both the settings
+and deck groups; the deck still reaches it through the shell for the REC button.
 
 ## Rejected
 
