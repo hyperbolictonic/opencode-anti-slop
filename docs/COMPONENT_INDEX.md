@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 27 files, 111 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 29 files, 116 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (111)
+## Modules (116)
 
 | File | Export | When to use |
 |---|---|---|
@@ -47,6 +47,7 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/cli.mjs` | `matchesAnyGlob` | True when relPath matches any ignore glob. |
 | `anti-slop/config.mjs` | `scanExtensions` | The scan extension set for a gate run: `config.scan.extensions` (a preset |
 | `anti-slop/config.mjs` | `loadConfig` | Reads `anti-slop.config.json` from process.cwd() (repo root), returning the |
+| `anti-slop/eval-reuse.mjs` | `scoreRanking` | Precision@k for a list of labelled jobs; `rank` maps (entries, job) to ids. |
 | `anti-slop/eval-surfaces.mjs` | `scoreCandidates` | Score a candidate list against labels; pure, so it is unit-testable. |
 | `anti-slop/eval-surfaces.mjs` | `scoreGroups` | Score capability groupings against labelled groups; proposals are id-based. |
 | `anti-slop/find-reuse.mjs` | `advise` | Map a decision onto advice; thresholds are deliberately conservative. |
@@ -78,13 +79,17 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/reuse-decision.mjs` | `readKey` | The direct key from the environment or the local override, never printed. |
 | `anti-slop/reuse-decision.mjs` | `DEFAULT_ENDPOINT` | System One endpoint used when the OpenCode CLI is not available. |
 | `anti-slop/reuse-registry.mjs` | `buildRegistry` | Every registry entry: surfaces, documented exports and installed dependencies. |
-| `anti-slop/reuse-registry.mjs` | `rankReuse` | Rank entries lexically; reuses the surface ranker so both stay in step. |
+| `anti-slop/reuse-registry.mjs` | `rankReuse` | Rank entries lexically; ties go to the more shared entry, then to order. |
 | `anti-slop/reuse-registry.mjs` | `shortlist` | Candidates for the semantic pass. Every surface is included (lexically ranked |
 | `anti-slop/reuse-scope.mjs` | `isSurfacePath` | True when a path names a user-facing surface file. |
 | `anti-slop/reuse-scope.mjs` | `nameStatus` | Changed paths with their status: [{ status, old, path }]. |
 | `anti-slop/reuse-scope.mjs` | `capabilitiesIn` | Every @surface capability in a source string. |
 | `anti-slop/reuse-scope.mjs` | `newCapabilities` | Capabilities declared now but not in the base version of the file. |
 | `anti-slop/reuse-scope.mjs` | `scopeDecision` | Pure decision: which reuse reasons the change produces. |
+| `anti-slop/reuse-usage.mjs` | `parseImports` | Import clauses in one source: [{ spec, names: [{ imported, local }] }]. |
+| `anti-slop/reuse-usage.mjs` | `isWired` | Whether a local binding is referenced outside its own import clause. |
+| `anti-slop/reuse-usage.mjs` | `buildUsage` | Usage per `file#export`: `{ importers, wired }` where both are sets of |
+| `anti-slop/reuse-usage.mjs` | `usageFor` | Usage for one entry: shared (2+ importers), local (1), unused (0). |
 | `anti-slop/review-scope.mjs` | `resolveBase` | The merge-base with the mainline, falling back to the parent commit. |
 | `anti-slop/review-scope.mjs` | `changedFiles` | Changed files and line counts between base and the working tree (so |
 | `anti-slop/review-scope.mjs` | `reviewDecision` | Decide whether a review is warranted. Pure: no printing, no exit. |

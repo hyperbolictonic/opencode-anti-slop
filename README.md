@@ -387,10 +387,17 @@ scripts/anti-slop/
                                 label set (precision, recall, group coverage).
   find-reuse.mjs                "Am I reinventing the wheel?" One registry over
                                 surfaces, documented exports and dependencies,
-                                ranked by a plain-language job. Lexical is
-                                stable; `--semantic` is experimental: free
-                                decision model first, paid fallback, direct
-                                endpoint when no OpenCode CLI.
+                                ranked by a plain-language job. Each export
+                                carries a usage tier: shared (2+ importing
+                                modules), local (1), unused (0); ties rank
+                                toward shared, `--unused` lists dead exports.
+                                Lexical is stable; `--semantic` is experimental:
+                                free decision model first, paid fallback,
+                                direct endpoint when no OpenCode CLI.
+  reuse-usage.mjs               Who imports which export, and whether the imported
+                                binding is used (wiring) or only imported.
+  eval-reuse.mjs                Scores the reuse shortlist on a labelled job set:
+                                precision@k with and without the usage tie-break.
   reuse-scope.mjs               Free diff trigger: flags a new surface file, a
                                 newly declared @surface or a rename, and prints
                                 the closest existing entries. Advisory; no model.
@@ -557,9 +564,13 @@ your tuning. Editor autocomplete:
   the chain falls through to the next, then the session model), `endpoint` and
   `apiKeyEnv` for the direct System One endpoint when the OpenCode CLI is not
   available, and `apiKey` only in `anti-slop.local.json` (gitignored) or an env
-  var — never in the committed config. The local file overrides only `reuse`
+  var - never in the committed config. The local file overrides only `reuse`
   keys, so it cannot weaken a gate. A missing server/model/key falls back to the
-  lexical answer with a printed note. `enabled` (default true) governs
+  lexical answer with a printed note. Exports also carry a usage tier from the
+  import graph - `shared` (2+ importing modules), `local` (1) or `unused` (0,
+  listed by `--unused`) - and ranking breaks ties toward shared entries. On the
+  10-job Hypagon set that moved precision@3 from 60% to 80% with recall@10
+  unchanged (`eval-reuse.mjs`). `enabled` (default true) governs
   `reuse-scope`; `autonomy` is `ask` (propose `/reuse`, then wait) or `auto`
   (follow the batch cadence). Never runs in hooks or CI as a model call; the
   pre-commit hook only prints the free trigger. The semantic pass always includes
