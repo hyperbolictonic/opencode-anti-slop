@@ -1,16 +1,15 @@
 /**
  * surface-groups.mjs
  *
- * Proposes capability groupings: "these thirteen files are one settings dialog",
- * "these two are the same overlay cut in half". Discovery lists *files*; the gate
- * wants one surface per *capability*, and the mapping between them is the step a
- * human skips.
+ * Proposes capability groupings with the DECISION model, not a chat model: the
+ * same question `find-reuse --semantic` asks ("is this the same user job?"), run
+ * once per candidate against the entries already seen. A chosen match merges the
+ * two, so 13 files collapse into one settings dialog.
  *
- * Proposals only. Nothing here tags a file, and nothing here gates. A grouping is
- * accepted by a person, then expressed as the same `@surface` capability on each
- * file. Answers are cached by the candidate-set hash.
- *
- * Free models only by default; a paid one is opt-in through reuse.guruModels.
+ * The input is the plain-word `job` string. Classification writes one for rows
+ * outside the UI graph; the rest get theirs from one batched chat call (or fall
+ * back to their JSDoc line). Proposals only: nothing here tags a file, and
+ * nothing here gates.
  */
 
 import { createHash } from 'node:crypto';
@@ -18,21 +17,22 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { askChat } from './surface-classify.mjs';
+import { askDecision } from './reuse-decision.mjs';
 
 const CACHE_DIR = '.anti-slop';
 const CACHE_FILE = 'groups.json';
-const DEFAULT_MODELS = ['opencode/deepseek-v4.1-flash-free', 'opencode/glm-5.3-flash-free'];
+const DEFAULT_JOB_MODELS = ['opencode/deepseek-v4.1-flash-free', 'opencode/glm-5.3-flash-free'];
+/** A calibrated decision below this is not treated as "same job". */
+export const SAME_JOB_THRESHOLD = 0.5;
 
-const PROMPT = `You are grouping candidate UI entry points by the USER JOB they serve.
-The attached JSON has items: id, file, name, purpose.
+const JOB_PROMPT = `For each item in the attached JSON (id, file, name, purpose), write "job":
+the user job this code serves, in plain words a person would say ("open the
+settings dialog", "approve a hand-off from a remote page"). Never a dotted slug.
 
-Group only items that are the SAME user-facing capability - the same screen, the
-same dialog with tabs, or one overlay built from several injected scripts. A
-settings dialog and its tabs are one group. Two different panels are not.
+Return ONLY a JSON array, one object per item, same order, no prose, no fence:
+[{"id":"g1","job":"..."}]`;
 
-Return ONLY a JSON array of groups with two or more members:
-[{"capability":"settings","ids":["g18","g25"],"why":"same dialog, different tabs"}]
-Omit single-item capabilities. No prose, no code fence.`;
+const hashOf = (text) => createHash('sha1').update(text).digest('hex').slice(0, 16);
 
 /** The "When to use" line above a declaration, or its first doc line. */
 export function purposeAbove(lines, line) {
@@ -45,7 +45,7 @@ export function purposeAbove(lines, line) {
   return doc.slice(0, 160);
 }
 
-/** One item per candidate file, with a purpose line for the model. */
+/** One item per candidate file, seeded with a job when classification wrote one. */
 export function buildGroupItems(candidates, srcAbs) {
   const seen = new Set();
   const items = [];
@@ -60,48 +60,129 @@ export function buildGroupItems(candidates, srcAbs) {
       file: candidate.file,
       name: candidate.name,
       purpose: purposeAbove(lines, candidate.line),
+      job: candidate.job ?? '',
+      jobFrom: candidate.job ? 'model' : '',
     });
   }
   return items;
 }
 
-/** Groups from a transcript: strict array, or per-line loose objects. */
-export function parseGroups(text) {
+/** `[{id:"g1",job:"..."}]` from a transcript; tolerant of unquoted keys. */
+export function parseJobs(text) {
   const trimmed = text.trim();
-  const arrayStart = trimmed.lastIndexOf('[{');
-  if (arrayStart !== -1) {
+  const start = trimmed.lastIndexOf('[{');
+  if (start !== -1) {
     try {
-      const parsed = JSON.parse(trimmed.slice(arrayStart));
-      const valid = parsed.filter((entry) => Array.isArray(entry?.ids));
+      const parsed = JSON.parse(trimmed.slice(start));
+      const valid = parsed.filter((entry) => typeof entry?.id === 'string' && typeof entry?.job === 'string');
       if (valid.length > 0) return valid;
     } catch {
       /* fall through */
     }
   }
-  const groups = [];
+  const jobs = [];
   for (const chunk of text.split(/\}\s*,\s*\{/)) {
-    const capability = chunk.match(/\bcapability\s*:\s*["']([a-z0-9.-]+)["']/i)?.[1];
-    const ids = [...chunk.matchAll(/["'](g\d+)["']/g)].map((m) => m[1]);
-    if (capability && ids.length > 0) groups.push({ capability, ids, why: '' });
+    const id = chunk.match(/\bid\s*:\s*["']?(\w+)["']?/)?.[1];
+    const job = chunk.match(/\bjob\s*:\s*"((?:[^"\\]|\\.)*)"/)?.[1];
+    if (id && job) jobs.push({ id, job: job.replace(/\\"/g, '"') });
   }
-  return groups;
+  return jobs;
 }
 
-/** Keep groups whose ids exist in the payload; drop duplicates and singletons. */
-export function verifyGroups(groups, items) {
-  const known = new Set(items.map((item) => item.id));
-  const used = new Set();
-  const kept = [];
-  for (const group of groups) {
-    const ids = [...new Set(group.ids)].filter((id) => known.has(id) && !used.has(id));
-    if (ids.length < 2) continue;
-    for (const id of ids) used.add(id);
-    kept.push({ capability: String(group.capability ?? 'group'), ids, why: String(group.why ?? '') });
+/** Attach a job to every item: classified, batched chat, then the doc line. */
+export async function ensureJobs(items, { cfg = {}, deps = {} } = {}) {
+  const missing = items.filter((item) => !item.job);
+  if (missing.length === 0) return items;
+  const models =
+    deps.models ??
+    (Array.isArray(cfg.guruModels) && cfg.guruModels.length ? cfg.guruModels : DEFAULT_JOB_MODELS);
+  const errors = [];
+  for (const model of models) {
+    try {
+      const payload = JSON.stringify({ items: missing }, null, 1);
+      const file = path.join(deps.tmpDir ?? process.cwd(), '.anti-slop', 'jobs-payload.json');
+      mkdirSync(path.dirname(file), { recursive: true });
+      writeFileSync(file, payload);
+      const raw = (deps.askChat ?? askChat)(JOB_PROMPT, file, model, deps.runner ? { runner: deps.runner } : {});
+      const byId = new Map(parseJobs(raw).map((entry) => [entry.id, entry.job]));
+      let filled = 0;
+      for (const item of missing) {
+        const job = byId.get(item.id);
+        if (job) {
+          item.job = job.slice(0, 160);
+          item.jobFrom = 'model';
+          filled += 1;
+        }
+      }
+      if (filled > 0) break;
+      errors.push(`${model}: no job in the response`);
+    } catch (err) {
+      errors.push(`${model}: ${err.message}`);
+    }
   }
-  return kept;
+  for (const item of items) {
+    if (!item.job) {
+      item.job = item.purpose || `${item.name} in ${item.file}`;
+      item.jobFrom = 'doc';
+    }
+  }
+  return items;
 }
 
-/** Cached groups for a candidate set, keyed by its file list. */
+/** Decision body that asks about the SCREEN, not the job. Tabs of one dialog
+ * count as one screen; two separate panels do not. */
+export function buildSameScreenBody(job, candidates, model) {
+  return {
+    model: { providerID: 'opencode', id: model },
+    input: [
+      { type: 'json', value: { job } },
+      {
+        type: 'text',
+        text:
+          'Candidates are user-facing entry points. Decide whether the described entry point belongs to the SAME screen, dialog or overlay as one of them. ' +
+          'Tabs and panels of one settings dialog count as the same screen. Two separate panels, a service, or a banner and a dialog do not.',
+      },
+    ],
+    questions: [
+      {
+        type: 'choice',
+        name: 'match',
+        instructions: 'Which entry is the same screen as the described one?',
+        choices: [
+          ...candidates.map((entry) => ({
+            value: entry.id,
+            description: `${entry.name}: ${entry.summary}`,
+          })),
+          { value: 'none_of_these', description: 'None of them is the same screen.' },
+        ],
+      },
+    ],
+  };
+}
+
+/** System One shape of the same question, for the direct endpoint. */
+export function buildSameScreenHttpBody(job, candidates, model) {
+  const criteria = {};
+  for (const entry of candidates) criteria[entry.id] = `${entry.name}: ${entry.summary}`;
+  criteria.none_of_these = 'None of them is the same screen.';
+  return {
+    model,
+    state: {
+      job,
+      context:
+        'Candidates are user-facing entry points. Same screen means the same dialog, overlay or window; tabs of one dialog count. Separate panels do not.',
+    },
+    questions: {
+      match: {
+        type: 'choice',
+        instructions: 'Which entry is the same screen as the described one?',
+        criteria,
+      },
+    },
+  };
+}
+
+/** Cached groups for a candidate set, keyed by file+job. */
 export function loadGroupCache(repoRoot) {
   const file = path.join(repoRoot, CACHE_DIR, CACHE_FILE);
   if (!existsSync(file)) return null;
@@ -115,48 +196,77 @@ export function loadGroupCache(repoRoot) {
 function saveGroupCache(repoRoot, key, groups) {
   const dir = path.join(repoRoot, CACHE_DIR);
   mkdirSync(dir, { recursive: true });
-  writeFileSync(
-    path.join(dir, CACHE_FILE),
-    `${JSON.stringify({ version: 1, key, groups }, null, 2)}\n`,
-  );
+  writeFileSync(path.join(dir, CACHE_FILE), `${JSON.stringify({ version: 2, key, groups }, null, 2)}\n`);
 }
 
-/** Propose groupings; returns { groups, items, mode, note } and never throws. */
-export function suggestGroups(candidates, { srcAbs, cfg = {}, deps = {} } = {}) {
+/**
+ * Propose groupings: one screen decision per item against the groups already
+ * formed. A match joins that group; no match starts a new one. Never throws.
+ */
+export async function suggestGroups(candidates, { srcAbs, cfg = {}, deps = {} } = {}) {
   const repoRoot = path.dirname(srcAbs);
   const items = buildGroupItems(candidates, srcAbs);
   if (items.length < 2) {
     return { groups: [], items, mode: 'none', note: 'fewer than two candidates; nothing to group' };
   }
-  const key = createHash('sha1').update(items.map((item) => item.file).join('\n')).digest('hex').slice(0, 16);
+  await ensureJobs(items, { cfg, deps: { ...deps, tmpDir: repoRoot } });
+
+  const key = hashOf(items.map((item) => `${item.file}:${item.job}`).join('\n'));
   const cache = 'cache' in deps ? deps.cache : loadGroupCache(repoRoot);
   if (cache && cache.key === key && Array.isArray(cache.groups)) {
     return { groups: cache.groups, items, mode: 'cache', note: 'cached grouping' };
   }
 
-  const models =
-    deps.models ?? (Array.isArray(cfg.guruModels) && cfg.guruModels.length ? cfg.guruModels : DEFAULT_MODELS);
-  const payloadFile = path.join(repoRoot, CACHE_DIR, 'groups-payload.json');
-  mkdirSync(path.dirname(payloadFile), { recursive: true });
-  writeFileSync(payloadFile, JSON.stringify({ items }, null, 1));
-
+  const decide = deps.askDecision ?? askDecision;
+  const threshold = deps.threshold ?? SAME_JOB_THRESHOLD;
+  const groups = [];
   const errors = [];
-  for (const model of models) {
+  const describe = (item) => `${item.job} (${item.file})`;
+  for (const item of items) {
+    if (groups.length === 0) {
+      groups.push({ rep: item, members: [item] });
+      continue;
+    }
+    const reps = groups.map((group) => ({
+      id: group.rep.id,
+      name: group.rep.name,
+      summary: group.members.map((member) => `${member.file}: ${member.job}`).join(' | '),
+    }));
     try {
-      const raw = (deps.askChat ?? askChat)(PROMPT, payloadFile, model, deps.runner ? { runner: deps.runner } : {});
-      const groups = verifyGroups(parseGroups(raw), items);
-      if (groups.length === 0) throw new Error('no usable group in the response');
-      saveGroupCache(repoRoot, key, groups);
-      return { groups, items, mode: 'model', note: `${model} proposed ${groups.length} group(s)` };
+      const decision = await decide(describe(item), reps, cfg, {
+        ...deps,
+        buildBody: buildSameScreenBody,
+        buildHttpBody: buildSameScreenHttpBody,
+      });
+      const target =
+        decision && decision.chosen !== 'none_of_these' && decision.probability >= threshold
+          ? groups.find((group) => group.rep.id === decision.chosen)
+          : null;
+      if (target) target.members.push(item);
+      else groups.push({ rep: item, members: [item] });
     } catch (err) {
-      errors.push(`${model}: ${err.message}`);
+      errors.push(err.message);
+      groups.push({ rep: item, members: [item] });
     }
   }
+
+  const merged = groups
+    .filter((group) => group.members.length > 1)
+    .map((group) => ({ capability: group.rep.job, ids: group.members.map((m) => m.id) }));
+  if (merged.length === 0 && errors.length > 0 && errors.length === items.length - 1) {
+    return {
+      groups: [],
+      items,
+      mode: 'none',
+      note: `no grouping (${errors[0].slice(0, 120)})`,
+    };
+  }
+  saveGroupCache(repoRoot, key, merged);
   return {
-    groups: [],
+    groups: merged,
     items,
-    mode: 'none',
-    note: `no grouping (${errors.join('; ') || 'no model configured'})`,
+    mode: 'model',
+    note: `decision model proposed ${merged.length} group(s) from ${items.length} screens`,
   };
 }
 
@@ -170,7 +280,7 @@ export function printGroups(result) {
   const byId = new Map(items.map((item) => [item.id, item]));
   console.log(`Suggested capabilities (proposals; the gate still reads @surface tags):\n`);
   for (const group of groups) {
-    console.log(`  ${group.capability} — ${group.ids.length} files${group.why ? ` (${group.why})` : ''}`);
+    console.log(`  ${group.capability} — ${group.ids.length} files`);
     for (const id of group.ids) console.log(`      ${byId.get(id)?.file ?? id}`);
   }
   console.log(

@@ -64,6 +64,15 @@ direction: it drops surfaces.
 injected banner, dropped all six services. That is the shippable shape — a filter
 for rows outside the UI import graph, not a replacement finder.
 
+Every row also returns `job`: the user job in plain words (`approve a hand-off
+from a remote page`), never a dotted slug. The quote is verified against the
+excerpt; a row without a verbatim quote is rejected. Only `unclear` rows are
+escalated to the next model — a `yes`/`no` is final. The chain is free models,
+then the session model; a paid model is opt-in through `reuse.guruModels`. With
+no CLI, the same question goes to the direct decision endpoint (`askHttp`), and
+those answers are marked unverified because the API returns a probability, not a
+quote.
+
 | | files | true positive | false positive | precision | recall | runtime |
 |---|---|---|---|---|---|---|
 | deterministic | 37 | 31 | 6 | 83.8% | 100% | 2.4s |
@@ -76,19 +85,40 @@ advisory.
 
 ## Grouping (`--same-job`)
 
-Discovery lists files; the gate wants capabilities. `--same-job` asks the same
-free model to cluster the candidate files and returns proposals only.
+Discovery lists files; the gate wants capabilities. `--same-job` runs the
+**decision model** over the `job` strings: each candidate asks "which of the
+screens already seen is the same one?" — tabs and panels of one dialog count, two
+separate panels do not. A match joins that group; no match starts a new one. The
+candidate's file path travels with its job, because a shared directory is real
+evidence that two modules belong to one window.
 
-On the labelled set it found 2 of 3 reviewed groups exactly (the 13-file settings
-dialog, and the 9-file deck window — the latter was not in the labels until the
-proposal exposed it), one partially (the collaboration overlay, 3 of 4 fragments),
-and proposed one extra cluster. Across runs the collaboration overlay was
-sometimes found whole and sometimes missed: grouping is the least stable part of
-the pipeline, which is why it prints as a suggestion and never writes a tag.
+The question is about the *screen*, not the job. Asking "same job?" split the
+settings dialog into three pairs, because its tabs genuinely serve different jobs
+(media, credentials, remote). Asking "same screen?" merged them.
+
+Measured on the labelled set (4 proposals, 3 reviewed groups):
+
+| | result |
+|---|---|
+| exact groups | 0 of 3 |
+| partial | 3 — settings 12 of 13 files, deck 9 of 10, collaboration 3 of 4 |
+| stray | 1 (two banner modules proposed as one) |
+| runtime | ~105s, 31 decision calls; cached afterwards |
+
+So the decision pass gets the *shape* right and the boundaries wrong: it pulls
+`settings-modal.ts` into the deck group because of its path, and leaves the
+wrapper tabs as a separate screen. A chat model clustering the same files scored
+2 of 3 exact, but it is not the specified mechanism and it varies between runs;
+the decision pass is what ships, with the numbers above rather than a claim.
 
 The advice matters as much as the grouping: a group is folded into **one**
 `@surface` plus `@primitive` for the rest. Tagging every member with the same
 capability would collide, and the gate would (correctly) fail.
+
+Label provenance: the deck group was added after the first proposal exposed the
+nine chrome files as one window, and the maintainer confirmed that judgement
+(one surface built of many components). The fixture records that in the group's
+`provenance` field so the sequence is visible.
 
 ## Rejected
 
@@ -96,8 +126,8 @@ capability would collide, and the gate would (correctly) fail.
   are not the problem; the excerpt is.
 - **A decision model (JEV) for discovery.** Input is code, and a text classifier
   without code grounding produces confident nonsense on `innerHTML` versus a data
-  transform. Its right job is the pair question ("same user job?") over two
-  capability summaries, which `find-reuse --semantic` already does.
+  transform. Its right job is the grouping question over `job` strings ("same
+  screen?"), which is what `--same-job` does.
 - **Auto-tagging from any signal.** The gate keeps requiring explicit
   `@surface`/`@primitive` tags. Discovery never fails a build.
 - **A runtime dependency.** The kit is zero-dependency Node; the model path is

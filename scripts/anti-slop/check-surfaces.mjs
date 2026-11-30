@@ -396,7 +396,7 @@ function reportNoSurfaces(scanned) {
 /** `--candidates`: list probable entry points, minus the ones already declared.
  * `--classify` adds the narrow model filter for rows outside the UI graph;
  * `--same-job` adds capability groupings as proposals. */
-function reportCandidates(surfaces, primitives, srcAbs, options) {
+async function reportCandidates(surfaces, primitives, srcAbs, options) {
   const { candidates, scanned } = collectCandidates(srcAbs);
   const declared = new Set([...surfaces, ...primitives].map((entry) => `${entry.file}:${entry.name}`));
   const visible = candidates.filter((entry) => !declared.has(`${entry.file}:${entry.name}`));
@@ -404,15 +404,15 @@ function reportCandidates(surfaces, primitives, srcAbs, options) {
   let shown = visible;
   let note;
   if (options.classify) {
-    const result = classifyCandidates(visible, { srcAbs, cfg });
+    const result = await classifyCandidates(visible, { srcAbs, cfg });
     shown = result.candidates;
     note = result.note;
   }
   printCandidates(shown, scanned, note);
-  if (options.groups) printGroups(suggestGroups(shown, { srcAbs, cfg }));
+  if (options.groups) printGroups(await suggestGroups(shown, { srcAbs, cfg }));
 }
 
-function main() {
+async function main() {
   const cfg = loadConfig().surfaces ?? {};
   const args = parseArgs(cfg);
 
@@ -433,7 +433,7 @@ function main() {
     process.exit(0);
   }
   if (args.candidates || args.classify || args.sameJob) {
-    reportCandidates(surfaces, primitives, srcAbs, {
+    await reportCandidates(surfaces, primitives, srcAbs, {
       classify: args.classify,
       groups: args.sameJob,
     });
@@ -473,4 +473,4 @@ function main() {
 
 const isMain =
   process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
-if (isMain) main();
+if (isMain) await main();

@@ -58,7 +58,7 @@ export function scoreCandidates(candidates, labels) {
 export function scoreGroups(proposals, items, labels) {
   const fileOf = new Map(items.map((item) => [item.id, item.file]));
   const expected = labels.groups ?? [];
-  const covered = new Set();
+  const usedProposals = new Set();
   let full = 0;
   let partial = 0;
   const missed = [];
@@ -68,13 +68,18 @@ export function scoreGroups(proposals, items, labels) {
       const files = new Set(proposal.ids.map((id) => fileOf.get(id)).filter(Boolean));
       const overlap = group.files.filter((file) => files.has(file)).length;
       best = Math.max(best, overlap);
-      if (overlap === group.files.length) covered.add(proposal.capability);
+      if (overlap >= 2) usedProposals.add(proposal.capability);
+      if (overlap === group.files.length) full += 1;
     }
-    if (best === group.files.length) full += 1;
-    else if (best >= 2) partial += 1;
-    else missed.push(group.capability);
+    if (best === group.files.length) {
+      /* counted above */
+    } else if (best >= 2) {
+      partial += 1;
+    } else {
+      missed.push(group.capability);
+    }
   }
-  const stray = proposals.filter((proposal) => !covered.has(proposal.capability)).length;
+  const stray = proposals.filter((proposal) => !usedProposals.has(proposal.capability)).length;
   return { expected: expected.length, full, partial, missed, stray, proposals: proposals.length };
 }
 
@@ -135,7 +140,7 @@ function printReport(ctx) {
   }
 }
 
-function main() {
+async function main() {
   const args = parseArgs(process.argv.slice(2));
   const labels = JSON.parse(readFileSync(path.resolve(args.labels), 'utf8'));
   const srcAbs = path.resolve(args.repo, args.src ?? labels.src ?? 'src');
@@ -146,7 +151,7 @@ function main() {
   let candidates = collected.candidates;
   let classifyNote = null;
   if (args.classify) {
-    const modeled = classifyCandidates(candidates, { srcAbs, cfg: loadReuseConfig() });
+    const modeled = await classifyCandidates(candidates, { srcAbs, cfg: loadReuseConfig() });
     candidates = modeled.candidates;
     classifyNote = `${modeled.mode}: ${modeled.note}`;
   }
@@ -154,7 +159,7 @@ function main() {
   const score = scoreCandidates(candidates, labels);
   let groupsResult = null;
   if (args.sameJob) {
-    const grouped = suggestGroups(candidates, { srcAbs, cfg: loadReuseConfig() });
+    const grouped = await suggestGroups(candidates, { srcAbs, cfg: loadReuseConfig() });
     groupsResult = {
       ...scoreGroups(grouped.groups, grouped.items, labels),
       mode: grouped.mode,
@@ -206,4 +211,4 @@ function main() {
 
 const isMain =
   process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
-if (isMain) main();
+if (isMain) await main();

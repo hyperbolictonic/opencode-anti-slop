@@ -21,10 +21,12 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 
-import { resolveOpencode } from './reuse-decision.mjs';
+import { DEFAULT_ENDPOINT, askHttp, readKey, resolveOpencode } from './reuse-decision.mjs';
 const CACHE_DIR = '.anti-slop';
 const CACHE_FILE = 'candidates.json';
-const DEFAULT_MODELS = ['opencode/deepseek-v4.1-flash-free', 'opencode/glm-5.3-flash-free'];
+/** Free models first, then the session model. A paid model is opt-in through
+ * reuse.guruModels; the cascade itself is the same. */
+const DEFAULT_MODELS = ['opencode/deepseek-v4.1-flash-free', 'opencode/glm-5.3-flash-free', 'session'];
 const EXCERPT_LINES = 40;
 
 const PROMPT = `You are triaging CODE THAT IS NOT REACHABLE FROM THE UI ENTRY POINT.
@@ -38,8 +40,12 @@ Decide for each whether it is:
   snapshot tool that writes no UI of its own.
 - "unclear": only when the excerpt genuinely cannot decide it.
 
+Also write "job": the user job this code serves, in plain words a person would
+say ("approve a hand-off from a remote page"), never a dotted slug. For "no"
+rows, say what it does instead ("fetch a page for citation work").
+
 Return ONLY a JSON array, one object per item, same order, no prose, no fence:
-[{"id":"s1","surface":"yes","why":"...","evidence":"<one line copied verbatim from the excerpt>"}]`;
+[{"id":"s1","surface":"yes","job":"...","why":"...","evidence":"<one line copied verbatim from the excerpt>"}]`;
 
 const hashOf = (text) => createHash('sha1').update(text).digest('hex').slice(0, 16);
 
@@ -102,14 +108,14 @@ export function parseDecisions(text) {
   return found;
 }
 
-/** `{id:"s1",surface:"yes",why:"...",evidence:"..."}` -> object; null on failure. */
+/** `{id:"s1",surface:"yes",job:"...",why:"...",evidence:"..."}` -> object. */
 function looseObject(text) {
   const id = text.match(/\bid\s*:\s*["']?(\w+)["']?/)?.[1];
   const surface = text.match(/\bsurface\s*:\s*["']?(\w+)["']?/)?.[1];
   if (!id || !surface) return null;
-  const why = text.match(/\bwhy\s*:\s*"((?:[^"\\]|\\.)*)"/)?.[1] ?? '';
-  const evidence = text.match(/\bevidence\s*:\s*"((?:[^"\\]|\\.)*)"/)?.[1] ?? '';
-  return { id, surface, why: why.replace(/\\"/g, '"'), evidence: evidence.replace(/\\"/g, '"') };
+  const field = (name) =>
+    text.match(new RegExp(`\\b${name}\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"`))?.[1]?.replace(/\\"/g, '"') ?? '';
+  return { id, surface, job: field('job'), why: field('why'), evidence: field('evidence') };
 }
 
 /**
@@ -130,8 +136,11 @@ export function verifyDecisions(decisions, items) {
       rejected.push({ file: item.file, why: decision.evidence ?? 'no evidence' });
       continue;
     }
+    const job = String(decision.job ?? '').trim().slice(0, 160);
     byFile.set(item.file, {
       surface,
+      job: job || String(decision.why ?? '').slice(0, 160),
+      jobFrom: job ? 'model' : 'why',
       why: String(decision.why ?? '').slice(0, 200),
       evidence: decision.evidence.slice(0, 200),
       hash: item.hash,
@@ -140,17 +149,53 @@ export function verifyDecisions(decisions, items) {
   return { byFile, rejected };
 }
 
-/** Chat call through the OpenCode CLI; throws a printable message. */
+/** Chat call through the OpenCode CLI. `session` uses the configured model. */
 export function askChat(prompt, payloadFile, model, { runner = resolveOpencode(), timeout = 180000 } = {}) {
   if (!runner) throw new Error('opencode CLI not found (set OPENCODE_BIN or install OpenCode)');
-  const r = spawnSync(
-    runner.cmd,
-    [...runner.prefix, 'run', '--model', model, '--file', payloadFile, prompt],
-    { encoding: 'utf8', timeout },
-  );
+  const args = [...runner.prefix, 'run'];
+  if (model !== 'session') args.push('--model', model);
+  args.push('--file', payloadFile, prompt);
+  const r = spawnSync(runner.cmd, args, { encoding: 'utf8', timeout });
   if (r.error) throw new Error(r.error.message);
   if (!r.stdout || r.stdout.trim() === '') throw new Error(`no output from ${model}`);
   return r.stdout;
+}
+
+/** System One body for the direct-endpoint fallback: one choice per item. */
+export function buildClassifyHttpBody(items, model) {
+  const questions = {};
+  for (const item of items) {
+    questions[item.id] = {
+      type: 'choice',
+      instructions:
+        `Is ${item.file} (${item.name}) a distinct user-facing entry point, judged from its code?`,
+      criteria: {
+        yes: 'A real entry point the user sees or opens: a banner, toast, overlay, drawer or screen.',
+        no: 'A service, orchestrator, headless view, parser, fetcher or snapshot tool that writes no UI.',
+        unclear: 'The excerpt cannot decide it.',
+      },
+    };
+  }
+  return { model, state: { task: 'surface triage' }, questions };
+}
+
+/** Decisions from a System One response; no quote to verify, probability kept. */
+export function parseHttpDecisions(data) {
+  const answers = Array.isArray(data.answers)
+    ? data.answers
+    : Object.entries(data.answers ?? {}).map(([name, answer]) => ({ name, ...answer }));
+  return answers
+    .filter((answer) => answer.type === 'choice')
+    .map((answer) => {
+      const probabilities = Array.isArray(answer.probabilities)
+        ? Object.fromEntries(answer.probabilities.map((p) => [p.value, p.probability]))
+        : answer.probabilities ?? {};
+      return {
+        id: answer.name,
+        surface: String(answer.choice ?? '').toLowerCase(),
+        probability: probabilities[answer.choice] ?? answer.confidence ?? 0,
+      };
+    });
 }
 
 /** Cached decisions for a repo, keyed by file::name with the excerpt hash. */
@@ -175,14 +220,15 @@ export function saveCache(repoRoot, entries) {
  * Filter system-reachable candidates with the first model that answers.
  * Returns the survivors plus how they were chosen; never throws.
  */
-export function classifyCandidates(candidates, { srcAbs, cfg = {}, deps = {} } = {}) {
+export async function classifyCandidates(candidates, { srcAbs, cfg = {}, deps = {} } = {}) {
   const repoRoot = path.dirname(srcAbs);
   const items = buildClassifyItems(candidates, srcAbs);
   if (items.length === 0) {
     return { candidates, mode: 'heuristic', note: 'no candidates outside the UI import graph' };
   }
 
-  const models = deps.models ?? (Array.isArray(cfg.guruModels) && cfg.guruModels.length ? cfg.guruModels : DEFAULT_MODELS);
+  const models =
+    deps.models ?? (Array.isArray(cfg.guruModels) && cfg.guruModels.length ? cfg.guruModels : DEFAULT_MODELS);
   const cache = 'cache' in deps ? deps.cache : loadCache(repoRoot);
   const cached = new Map();
   for (const item of items) {
@@ -190,38 +236,71 @@ export function classifyCandidates(candidates, { srcAbs, cfg = {}, deps = {} } =
     if (entry && entry.hash === item.hash) cached.set(item.file, entry);
   }
 
-  const pending = items.filter((item) => !cached.has(item.file));
-  let decided = new Map(cached);
-  let used = null;
+  const decided = new Map(cached);
+  const pending = new Map(items.filter((item) => !cached.has(item.file)).map((item) => [item.file, item]));
+  let used = pending.size === 0 ? 'cache' : null;
   const errors = [];
+  const runner = 'runner' in deps ? deps.runner : resolveOpencode();
+  const key = 'key' in deps ? deps.key : readKey(cfg);
+  const endpoint = cfg.endpoint ?? DEFAULT_ENDPOINT;
+  const http = deps.http ?? askHttp;
 
-  if (pending.length > 0) {
-    const payloadFile = path.join(repoRoot, CACHE_DIR, 'classify-payload.json');
-    mkdirSync(path.dirname(payloadFile), { recursive: true });
-    writeFileSync(payloadFile, JSON.stringify({ items: pending.map(({ hash, ...rest }) => rest) }, null, 1));
-    for (const model of models) {
-      try {
-        const raw = (deps.askChat ?? askChat)(PROMPT, payloadFile, model, deps.runner ? { runner: deps.runner } : {});
-        const { byFile } = verifyDecisions(parseDecisions(raw), pending);
-        if (byFile.size === 0) throw new Error('no verified decision in the response');
-        for (const [file, decision] of byFile) decided.set(file, decision);
-        used = model;
-        break;
-      } catch (err) {
-        errors.push(`${model}: ${err.message}`);
+  for (const model of models) {
+    if (pending.size === 0) break;
+    const batch = [...pending.values()];
+    try {
+      let decisions;
+      if (runner) {
+        const payloadFile = path.join(repoRoot, CACHE_DIR, 'classify-payload.json');
+        mkdirSync(path.dirname(payloadFile), { recursive: true });
+        writeFileSync(payloadFile, JSON.stringify({ items: batch.map(({ hash, ...rest }) => rest) }, null, 1));
+        const raw = (deps.askChat ?? askChat)(PROMPT, payloadFile, model, { runner });
+        decisions = [...verifyDecisions(parseDecisions(raw), batch).byFile.entries()];
+      } else if (key) {
+        const data = await http(buildClassifyHttpBody(batch, model), { endpoint, key });
+        decisions = parseHttpDecisions(data)
+          .filter((entry) => ['yes', 'no', 'unclear'].includes(entry.surface))
+          .map((entry) => {
+            const item = batch.find((candidate) => candidate.id === entry.id);
+            return [
+              item?.file,
+              {
+                surface: entry.surface,
+                job: '',
+                jobFrom: 'none',
+                why: `decision model, p=${Number(entry.probability).toFixed(2)}`,
+                evidence: 'decision-model choice (no quote to verify)',
+                verified: false,
+                probability: entry.probability,
+                hash: item?.hash,
+              },
+            ];
+          })
+          .filter(([file]) => file);
+      } else {
+        throw new Error('no opencode CLI and no decision key');
       }
+      if (decisions.length === 0) throw new Error('no verified decision in the response');
+      for (const [file, decision] of decisions) decided.set(file, decision);
+      used = model;
+      // Escalate only what is still undecided or explicitly unclear.
+      for (const [file, decision] of decisions) {
+        if (decision.surface !== 'unclear') pending.delete(file);
+      }
+    } catch (err) {
+      errors.push(`${model}: ${err.message}`);
     }
-  } else {
-    used = 'cache';
   }
 
-  const kept = candidates.filter(
-    (candidate) => candidate.reach !== 'system' || (decided.get(candidate.file)?.surface ?? 'yes') !== 'no',
-  );
+  const kept = candidates
+    .filter(
+      (candidate) => candidate.reach !== 'system' || (decided.get(candidate.file)?.surface ?? 'yes') !== 'no',
+    )
+    .map((candidate) => ({ ...candidate, job: decided.get(candidate.file)?.job ?? candidate.job }));
   const nextCache = { ...cache };
-  for (const item of pending) {
+  for (const item of items) {
     const decision = decided.get(item.file);
-    if (decision && decision.hash === item.hash) {
+    if (decision && decision.hash === item.hash && decision.surface !== 'unclear') {
       nextCache[`${item.file}::${item.name}`] = { ...decision, hash: item.hash };
     }
   }
@@ -237,6 +316,7 @@ export function classifyCandidates(candidates, { srcAbs, cfg = {}, deps = {} } =
   return {
     candidates: kept,
     mode: used === 'cache' ? 'cache' : 'model',
-    note: `${used} decided ${decided.size} non-UI candidate(s)`,
+    note: `${used} decided ${decided.size} non-UI candidate(s)${pending.size ? `, ${pending.size} still unclear` : ''}`,
+    decisions: decided,
   };
 }

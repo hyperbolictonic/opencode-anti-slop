@@ -11,9 +11,11 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import {
+  buildClassifyHttpBody,
   buildClassifyItems,
   classifyCandidates,
   parseDecisions,
+  parseHttpDecisions,
   verifyDecisions,
 } from './surface-classify.mjs';
 
@@ -62,7 +64,7 @@ test('buildClassifyItems: only system rows, one per file, with an excerpt', () =
   rmSync(root, { recursive: true, force: true });
 });
 
-test('classifyCandidates: drops the service, keeps the injected banner, caches', () => {
+test('classifyCandidates: drops the service, keeps the injected banner, caches', async () => {
   const root = fixture({
     'src/main/hil/banner.ts': EXCERPT,
     'src/main/research/fetch.ts': EXCERPT,
@@ -78,14 +80,14 @@ test('classifyCandidates: drops the service, keeps the injected banner, caches',
   const askChat = () => {
     calls += 1;
     return [
-      { id: 's1', surface: 'yes', why: 'injected banner', evidence: 'container.id' },
-      { id: 's2', surface: 'no', why: 'service', evidence: 'document.createElement' },
+      { id: 's1', surface: 'yes', job: 'approve a hand-off from a page', why: 'injected banner', evidence: 'container.id' },
+      { id: 's2', surface: 'no', job: 'fetch a page for citation work', why: 'service', evidence: 'document.createElement' },
     ]
       .map((d) => JSON.stringify(d))
       .join('\n');
   };
 
-  const first = classifyCandidates(candidates, {
+  const first = await classifyCandidates(candidates, {
     srcAbs,
     deps: { askChat, models: ['fake/model'] },
   });
@@ -96,10 +98,14 @@ test('classifyCandidates: drops the service, keeps the injected banner, caches',
   );
   assert.equal(calls, 1);
 
+  const kept = first.candidates.find((c) => c.file === 'main/hil/banner.ts');
+  assert.equal(kept.job, 'approve a hand-off from a page', 'job is carried to the grouping pass');
+
   const cache = JSON.parse(readFileSync(path.join(root, '.anti-slop', 'candidates.json'), 'utf8'));
   assert.equal(cache.entries['main/research/fetch.ts::CitationFetcher'].surface, 'no');
+  assert.equal(cache.entries['main/research/fetch.ts::CitationFetcher'].job, 'fetch a page for citation work');
 
-  const second = classifyCandidates(candidates, {
+  const second = await classifyCandidates(candidates, {
     srcAbs,
     deps: { askChat, models: ['fake/model'] },
   });
@@ -108,16 +114,89 @@ test('classifyCandidates: drops the service, keeps the injected banner, caches',
   rmSync(root, { recursive: true, force: true });
 });
 
-test('classifyCandidates: no model leaves the heuristic list unchanged', () => {
+test('classifyCandidates: only `unclear` is escalated to the next model', async () => {
+  const root = fixture({
+    'src/main/hil/banner.ts': EXCERPT,
+    'src/main/research/fetch.ts': EXCERPT,
+  });
+  const candidates = [
+    { file: 'main/hil/banner.ts', name: 'hilBannerScript', reach: 'system', line: 1 },
+    { file: 'main/research/fetch.ts', name: 'CitationFetcher', reach: 'system', line: 1 },
+  ];
+  const seen = [];
+  const askChat = (_prompt, _file, model) => {
+    seen.push(model);
+    if (model === 'first/model') {
+      return [
+        { id: 's1', surface: 'yes', job: 'approve a hand-off', why: 'banner', evidence: 'container.id' },
+        { id: 's2', surface: 'unclear', job: 'fetch a page', why: 'not sure', evidence: 'document.createElement' },
+      ]
+        .map((d) => JSON.stringify(d))
+        .join('\n');
+    }
+    return JSON.stringify({
+      id: 's2',
+      surface: 'no',
+      job: 'fetch a page for citation work',
+      why: 'service',
+      evidence: 'document.createElement',
+    });
+  };
+  const result = await classifyCandidates(candidates, {
+    srcAbs: path.join(root, 'src'),
+    deps: { askChat, models: ['first/model', 'second/model'] },
+  });
+  assert.deepEqual(seen, ['first/model', 'second/model'], 'the second model sees only the unclear row');
+  assert.equal(result.decisions.get('main/research/fetch.ts').surface, 'no');
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('buildClassifyHttpBody/parseHttpDecisions: the direct endpoint keeps a probability', () => {
+  const body = buildClassifyHttpBody([{ id: 's1', file: 'a.ts', name: 'x', excerpt: 'code' }], 'jev-1.13-free');
+  assert.equal(body.questions.s1.type, 'choice');
+  assert.ok(body.questions.s1.criteria.no);
+
+  const decisions = parseHttpDecisions({
+    answers: [
+      { name: 's1', type: 'choice', choice: 'no', probabilities: [{ value: 'no', probability: 0.91 }] },
+    ],
+  });
+  assert.equal(decisions[0].surface, 'no');
+  assert.equal(decisions[0].probability, 0.91);
+});
+
+test('classifyCandidates: no CLI and a key uses the direct endpoint', async () => {
+  const root = fixture({ 'src/main/research/fetch.ts': EXCERPT });
+  const candidates = [{ file: 'main/research/fetch.ts', name: 'CitationFetcher', reach: 'system', line: 1 }];
+  const result = await classifyCandidates(candidates, {
+    srcAbs: path.join(root, 'src'),
+    deps: {
+      runner: null,
+      key: 'test-key',
+      models: ['jev-1.13-free'],
+      http: async () => ({
+        answers: [{ name: 's1', type: 'choice', choice: 'no', probabilities: [{ value: 'no', probability: 0.9 }] }],
+      }),
+    },
+  });
+  assert.equal(result.mode, 'model');
+  assert.deepEqual(result.candidates, []);
+  assert.equal(result.decisions.get('main/research/fetch.ts').verified, false);
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('classifyCandidates: no model leaves the heuristic list unchanged', async () => {
   const root = fixture({ 'src/main/hil/banner.ts': EXCERPT });
   const candidates = [{ file: 'main/hil/banner.ts', name: 'hilBannerScript', reach: 'system', line: 1 }];
-  const result = classifyCandidates(candidates, {
+  const result = await classifyCandidates(candidates, {
     srcAbs: path.join(root, 'src'),
     deps: {
       askChat: () => {
         throw new Error('model unavailable');
       },
       models: ['fake/model'],
+      runner: null,
+      key: '',
     },
   });
   assert.equal(result.mode, 'heuristic');

@@ -81,6 +81,7 @@
     {
       "capability": "deck",
       "why": "one Command Deck window; these files wire its chrome, not separate screens",
+      "provenance": "added after the first grouping proposal exposed it; confirmed by the kit maintainer that the deck is one surface built of many components",
       "files": [
         "renderer/deck/decisions.ts",
         "renderer/deck/hil.ts",

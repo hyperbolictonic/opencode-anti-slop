@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 27 files, 104 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 27 files, 110 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (104)
+## Modules (110)
 
 | File | Export | When to use |
 |---|---|---|
@@ -76,6 +76,7 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/reuse-decision.mjs` | `askHttp` | Direct HTTP call to a System One endpoint (OpenCode Go or TypeSafe). |
 | `anti-slop/reuse-decision.mjs` | `askDecision` | Try each configured decision model in order, free first, falling through on |
 | `anti-slop/reuse-decision.mjs` | `readKey` | The direct key from the environment or the local override, never printed. |
+| `anti-slop/reuse-decision.mjs` | `DEFAULT_ENDPOINT` | System One endpoint used when the OpenCode CLI is not available. |
 | `anti-slop/reuse-registry.mjs` | `buildRegistry` | Every registry entry: surfaces, documented exports and installed dependencies. |
 | `anti-slop/reuse-registry.mjs` | `rankReuse` | Rank entries lexically; reuses the surface ranker so both stay in step. |
 | `anti-slop/reuse-registry.mjs` | `shortlist` | Candidates for the semantic pass. Every surface is included (lexically ranked |
@@ -96,17 +97,22 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/surface-classify.mjs` | `buildClassifyItems` | One item per file: the first candidate, with a real excerpt. |
 | `anti-slop/surface-classify.mjs` | `parseDecisions` | Pull decision objects out of a transcript: strict array, loose array, or lines. |
 | `anti-slop/surface-classify.mjs` | `verifyDecisions` | Decisions keyed by file, with the evidence quote verified against the excerpt. |
-| `anti-slop/surface-classify.mjs` | `askChat` | Chat call through the OpenCode CLI; throws a printable message. |
+| `anti-slop/surface-classify.mjs` | `askChat` | Chat call through the OpenCode CLI. `session` uses the configured model. |
+| `anti-slop/surface-classify.mjs` | `buildClassifyHttpBody` | System One body for the direct-endpoint fallback: one choice per item. |
+| `anti-slop/surface-classify.mjs` | `parseHttpDecisions` | Decisions from a System One response; no quote to verify, probability kept. |
 | `anti-slop/surface-classify.mjs` | `loadCache` | Cached decisions for a repo, keyed by file::name with the excerpt hash. |
 | `anti-slop/surface-classify.mjs` | `saveCache` | Persist decisions; no-op when nothing new was learned. |
 | `anti-slop/surface-classify.mjs` | `classifyCandidates` | Filter system-reachable candidates with the first model that answers. |
 | `anti-slop/surface-groups.mjs` | `purposeAbove` | The "When to use" line above a declaration, or its first doc line. |
-| `anti-slop/surface-groups.mjs` | `buildGroupItems` | One item per candidate file, with a purpose line for the model. |
-| `anti-slop/surface-groups.mjs` | `parseGroups` | Groups from a transcript: strict array, or per-line loose objects. |
-| `anti-slop/surface-groups.mjs` | `verifyGroups` | Keep groups whose ids exist in the payload; drop duplicates and singletons. |
-| `anti-slop/surface-groups.mjs` | `loadGroupCache` | Cached groups for a candidate set, keyed by its file list. |
-| `anti-slop/surface-groups.mjs` | `suggestGroups` | Propose groupings; returns { groups, items, mode, note } and never throws. |
+| `anti-slop/surface-groups.mjs` | `buildGroupItems` | One item per candidate file, seeded with a job when classification wrote one. |
+| `anti-slop/surface-groups.mjs` | `parseJobs` | `[{id:"g1",job:"..."}]` from a transcript; tolerant of unquoted keys. |
+| `anti-slop/surface-groups.mjs` | `ensureJobs` | Attach a job to every item: classified, batched chat, then the doc line. |
+| `anti-slop/surface-groups.mjs` | `buildSameScreenBody` | Decision body that asks about the SCREEN, not the job. Tabs of one dialog |
+| `anti-slop/surface-groups.mjs` | `buildSameScreenHttpBody` | System One shape of the same question, for the direct endpoint. |
+| `anti-slop/surface-groups.mjs` | `loadGroupCache` | Cached groups for a candidate set, keyed by file+job. |
+| `anti-slop/surface-groups.mjs` | `suggestGroups` | Propose groupings: one screen decision per item against the groups already |
 | `anti-slop/surface-groups.mjs` | `printGroups` | Print the proposals, with the files each one covers. |
+| `anti-slop/surface-groups.mjs` | `SAME_JOB_THRESHOLD` | A calibrated decision below this is not treated as "same job". |
 | `anti-slop/surface-reach.mjs` | `findRoots` | UI and system roots. `files` are the scan entries, so a name heuristic only |
 | `anti-slop/surface-reach.mjs` | `reachability` | Reach sets for the scan root. `ui` is reachable from a UI root, `system` from |
 | `anti-slop/surface-reach.mjs` | `tierFor` | Candidate tier: ui, system (reachable, but not from a UI root), unreached. |
