@@ -546,8 +546,8 @@ your tuning. Editor autocomplete:
   printing which rule produced each group (`dom`, `imports`, `document`,
   `model`). Fold a group into one `@surface` and mark the rest `@primitive`;
   giving every member the same capability would collide. Measured on the labels:
-  1 of 3 groups exact, 2 partial, in ~3s (settings 11/13, collaboration 4/4,
-  deck split) — a hint with provenance, not a verdict.
+  2 of 3 groups exact (settings 13/13, collaboration 4/4), deck 8/9, in ~3s —
+  a hint with provenance, not a verdict.
   Measured on a 437-file `.ts`/HTML repo (zero JSX): 100% of 31 labelled
   surfaces at 84% file precision without a model, 100%/100% with `--classify`
   (24s first run, 2.4s cached). `eval-surfaces.mjs` reproduces the score against

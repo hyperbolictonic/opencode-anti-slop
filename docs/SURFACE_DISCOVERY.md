@@ -146,19 +146,25 @@ Measured on the labels, with the map first and the model only for leftovers:
 
 | | result |
 |---|---|
-| exact groups | 1 of 3 — collaboration 4/4 |
-| partial | 2 — settings 11/13, deck split 3 + 5 |
+| exact groups | 2 of 3 — collaboration 4/4, settings 13/13 |
+| partial | 1 — deck 8 of 9 (`recording-panel` is in settings) |
 | runtime | ~3s cached, ~13s fresh (vs ~105s model-only) |
 
-So the map is faster and explains itself, but it does not beat the model on
-accuracy: both score 1 exact / 2 partial. The failures are the same boundaries —
-`recording-panel` is imported by the settings modal and joins settings, the deck
-chrome has no shared family and splits, and `nav-bar` has a single-id family.
+Two rules did the work: a singleton family no longer counts as "claimed" (so
+chrome falls through to its document instead of vanishing), and a module whose
+own doc line names a family joins it (`research-panel` and `tools-panel` have no
+DOM refs at all). The remaining miss is a label question, not a rule gap:
+`recording-panel.ts` references 13 `settings-*` ids and 4 `record-*` ids, its doc
+says "the settings form", and the settings modal imports it — the map puts it in
+settings, while the label keeps it in the deck because it also wires the REC
+button. Confirmed with the maintainer that the deck is one surface of many
+components, so the label stands and the map reports 2 of 3.
 
-Per the 0.5 kill criterion it ships as an **extra signal**, with the rule printed
-per group, not as the default claim of a 3/3 result. A next attempt should use
-the import edge direction (A wires B ⇒ B is a part of A) rather than a blanket
-family merge — that is the one rule the data supports and the current map lacks.
+Per the 0.5 kill criterion the map ships as an **extra signal** with the rule
+printed per group, not as a claim of 3/3. The next rule that would move it is
+dual membership for a module that genuinely spans two screens (deck chrome *and*
+a settings tab), which needs a stated rule for when a second membership is
+justified — not a blanket one.
 
 ## Rejected
 

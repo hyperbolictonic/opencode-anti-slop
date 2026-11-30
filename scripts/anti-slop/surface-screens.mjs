@@ -155,8 +155,29 @@ export function screenMap(srcAbs, candidates) {
     }
   }
 
-  // Rule 3: refs into an HTML document that nothing else claimed.
-  const claimed = new Set([...groups.values()].flatMap((group) => [...group.keys()]));
+  // Rule 2b: a module whose own doc line names a family belongs to it. Some
+  // screens wire controls through helpers and reference no id of their own.
+  const purposeByFile = new Map(candidates.map((candidate) => [candidate.file, candidate.purpose ?? '']));
+  const labels = [...new Set([...familyOf.values()])]
+    .filter((label) => label.length >= 4)
+    .sort((a, b) => b.length - a.length);
+  for (const [file, purpose] of purposeByFile) {
+    if (!purpose || claimedBy(groups).has(file)) continue;
+    const lower = purpose.toLowerCase();
+    const hit = labels
+      .map((label) => ({ label, at: lower.indexOf(label.toLowerCase()) }))
+      .filter((candidate) => candidate.at >= 0 && new RegExp(`\\b${candidate.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(purpose))
+      .sort((a, b) => a.at - b.at || b.label.length - a.label.length)[0];
+    if (hit) add(hit.label, file, 'doc', 'EXTRACTED');
+  }
+
+  // Rule 3: refs into an HTML document. Only a real group (2+ files) claims a
+  // member; a module that produced one lonely id is still chrome of the shell.
+  const claimed = new Set(
+    [...groups.entries()]
+      .filter(([, members]) => members.size >= 2)
+      .flatMap(([, members]) => [...members.keys()]),
+  );
   for (const document of documents) {
     const docIds = new Set(document.ids);
     for (const [file, refs] of refsBy) {
@@ -194,6 +215,15 @@ export function screenMap(srcAbs, candidates) {
     ids: allIds.length,
     families: families.length,
   };
+}
+
+/** Files already in a real group (2+ members); a singleton family is not a claim. */
+function claimedBy(groups) {
+  const claimed = new Set();
+  for (const members of groups.values()) {
+    if (members.size >= 2) for (const file of members.keys()) claimed.add(file);
+  }
+  return claimed;
 }
 
 /** The rule that produced most of a group's members. */
