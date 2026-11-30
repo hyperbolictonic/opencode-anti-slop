@@ -2,7 +2,7 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-26 modules, 96 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
+27 modules, 104 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
 
 | Module | Exports |
 |---|---|
@@ -14,7 +14,7 @@
 | `anti-slop/check-surfaces.mjs` | 4: extractSurfaces, jobTokens, rankSurfaces, collectSurfaces |
 | `anti-slop/cli.mjs` | 9: parseFlags, bootstrapGate, collectPathFiles, toScanRelative, resolveScanTarget, gateArgs, applyIgnorePaths, globToRegex, … (9) |
 | `anti-slop/config.mjs` | 2: scanExtensions, loadConfig |
-| `anti-slop/eval-surfaces.mjs` | 1: scoreCandidates |
+| `anti-slop/eval-surfaces.mjs` | 2: scoreCandidates, scoreGroups |
 | `anti-slop/find-reuse.mjs` | 1: advise |
 | `anti-slop/lib.mjs` | 17: isGenerated, walk, stripNoise, stripComments, tokenize, lineOf, parseLimitExceptions, isControlFlow, … (17) |
 | `anti-slop/reuse-decision.mjs` | 9: loadReuseConfig, resolveOpencode, buildDecisionBody, buildHttpBody, askOpencode, parseDecision, askHttp, askDecision, … (9) |
@@ -24,6 +24,7 @@
 | `anti-slop/run-project-checks.mjs` | 2: detectPackageManager, typecheckCommand |
 | `anti-slop/surface-candidates.mjs` | 4: findCandidates, collectCandidates, printCandidates, CANDIDATE_EXT |
 | `anti-slop/surface-classify.mjs` | 7: buildClassifyItems, parseDecisions, verifyDecisions, askChat, loadCache, saveCache, classifyCandidates |
+| `anti-slop/surface-groups.mjs` | 7: purposeAbove, buildGroupItems, parseGroups, verifyGroups, loadGroupCache, suggestGroups, printGroups |
 | `anti-slop/surface-reach.mjs` | 3: findRoots, reachability, tierFor |
 | `anti-slop/surface-scan.mjs` | 1: scanDeclarations |
 | `anti-slop/upgrade-check.mjs` | 3: compareVersions, upgradeState, latestVersion |

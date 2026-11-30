@@ -11,7 +11,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-import { scoreCandidates } from './eval-surfaces.mjs';
+import { scoreCandidates, scoreGroups } from './eval-surfaces.mjs';
 
 const GATE = fileURLToPath(new URL('./eval-surfaces.mjs', import.meta.url));
 
@@ -36,6 +36,28 @@ test('scoreCandidates: precision uses labelled files, recall uses all surfaces',
   assert.equal(score.precision, 0.5);
   assert.equal(score.recall, 1 / 3);
   assert.equal(score.rows, 4);
+});
+
+test('scoreGroups: full coverage counts, partial counts, stray proposals count', () => {
+  const items = ['g1', 'g2', 'g3', 'g4'].map((id) => ({ id, file: `${id}.ts` }));
+  const labelled = {
+    groups: [
+      { capability: 'settings', files: ['g1.ts', 'g2.ts'] },
+      { capability: 'collab', files: ['g3.ts', 'g4.ts'] },
+    ],
+  };
+  const exact = scoreGroups([{ capability: 'settings', ids: ['g1', 'g2'] }], items, labelled);
+  assert.equal(exact.full, 1);
+  assert.equal(exact.partial, 0);
+  assert.equal(exact.stray, 0);
+  assert.deepEqual(exact.missed, ['collab']);
+
+  const partial = scoreGroups([{ capability: 'collab', ids: ['g3'] }], items, labelled);
+  assert.equal(partial.partial, 0, 'a single member is not a partial match');
+  assert.equal(partial.missed.length, 2);
+
+  const stray = scoreGroups([{ capability: 'other', ids: ['g1', 'g3'] }], items, labelled);
+  assert.equal(stray.stray, 1);
 });
 
 test('scoreCandidates: no labelled candidate shown means precision is undefined', () => {

@@ -183,7 +183,7 @@ export function classifyCandidates(candidates, { srcAbs, cfg = {}, deps = {} } =
   }
 
   const models = deps.models ?? (Array.isArray(cfg.guruModels) && cfg.guruModels.length ? cfg.guruModels : DEFAULT_MODELS);
-  const cache = deps.cache ?? loadCache(repoRoot);
+  const cache = 'cache' in deps ? deps.cache : loadCache(repoRoot);
   const cached = new Map();
   for (const item of items) {
     const entry = cache[`${item.file}::${item.name}`];

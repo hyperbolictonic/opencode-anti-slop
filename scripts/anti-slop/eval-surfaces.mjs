@@ -21,6 +21,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { collectCandidates } from './surface-candidates.mjs';
 import { classifyCandidates } from './surface-classify.mjs';
+import { suggestGroups } from './surface-groups.mjs';
 import { loadReuseConfig } from './reuse-decision.mjs';
 
 const DEFAULT_LABELS = path.join(
@@ -53,8 +54,32 @@ export function scoreCandidates(candidates, labels) {
   };
 }
 
+/** Score capability groupings against labelled groups; proposals are id-based. */
+export function scoreGroups(proposals, items, labels) {
+  const fileOf = new Map(items.map((item) => [item.id, item.file]));
+  const expected = labels.groups ?? [];
+  const covered = new Set();
+  let full = 0;
+  let partial = 0;
+  const missed = [];
+  for (const group of expected) {
+    let best = 0;
+    for (const proposal of proposals) {
+      const files = new Set(proposal.ids.map((id) => fileOf.get(id)).filter(Boolean));
+      const overlap = group.files.filter((file) => files.has(file)).length;
+      best = Math.max(best, overlap);
+      if (overlap === group.files.length) covered.add(proposal.capability);
+    }
+    if (best === group.files.length) full += 1;
+    else if (best >= 2) partial += 1;
+    else missed.push(group.capability);
+  }
+  const stray = proposals.filter((proposal) => !covered.has(proposal.capability)).length;
+  return { expected: expected.length, full, partial, missed, stray, proposals: proposals.length };
+}
+
 function parseArgs(argv) {
-  const args = { repo: '.', labels: DEFAULT_LABELS, src: null, json: false, classify: false, failUnder: [] };
+  const args = { repo: '.', labels: DEFAULT_LABELS, src: null, json: false, classify: false, sameJob: false, failUnder: [] };
   for (let i = 0; i < argv.length; i += 1) {
     const flag = argv[i];
     if (flag === '--repo') args.repo = argv[++i];
@@ -62,6 +87,7 @@ function parseArgs(argv) {
     else if (flag === '--src') args.src = argv[++i];
     else if (flag === '--json') args.json = true;
     else if (flag === '--classify') args.classify = true;
+    else if (flag === '--same-job') args.sameJob = true;
     else if (flag === '--fail-under') {
       for (const pair of String(argv[++i] ?? '').split(',')) {
         const [metric, value] = pair.split('=');
@@ -80,6 +106,35 @@ function parseArgs(argv) {
 
 const pct = (value) => (value === null ? 'n/a' : `${(value * 100).toFixed(1)}%`);
 
+/** Human-readable report; the JSON branch lives in main. */
+function printReport(ctx) {
+  const { labels, srcAbs, collected, score, elapsed, elapsedTotal, classifyNote, groupsResult } = ctx;
+  console.log(`Eval: ${labels.repo}@${labels.commit} (${path.relative(process.cwd(), srcAbs) || '.'})`);
+  console.log(`  files scanned     ${collected.scanned}`);
+  console.log(`  candidates        ${score.rows} rows / ${score.shown.length} files`);
+  console.log(`  labelled surfaces ${score.labelled}`);
+  console.log(`  true positive     ${score.tp.length}`);
+  console.log(`  false positive    ${score.fp.length}`);
+  console.log(`  unlabelled        ${score.unlabelled.length}`);
+  console.log(`  missed            ${score.fn.length}`);
+  console.log(`  precision         ${pct(score.precision)}  (files, labelled only)`);
+  console.log(`  recall            ${pct(score.recall)}`);
+  console.log(`  runtime           ${elapsedTotal}ms (collect ${elapsed}ms)`);
+  if (classifyNote) console.log(`  classify          ${classifyNote}`);
+  if (groupsResult) {
+    console.log(
+      `  groups            ${groupsResult.full}/${groupsResult.expected} found` +
+        (groupsResult.partial ? `, ${groupsResult.partial} partial` : '') +
+        (groupsResult.stray ? `, ${groupsResult.stray} stray` : ''),
+    );
+    if (groupsResult.missed.length) console.log(`  missed groups     ${groupsResult.missed.join(', ')}`);
+  }
+  if (score.fn.length > 0) console.log(`\n  missed files:\n${score.fn.map((f) => `    ${f}`).join('\n')}`);
+  if (score.unlabelled.length > 0) {
+    console.log(`\n  unlabelled files:\n${score.unlabelled.map((f) => `    ${f}`).join('\n')}`);
+  }
+}
+
 function main() {
   const args = parseArgs(process.argv.slice(2));
   const labels = JSON.parse(readFileSync(path.resolve(args.labels), 'utf8'));
@@ -97,6 +152,15 @@ function main() {
   }
   const elapsedTotal = Date.now() - started;
   const score = scoreCandidates(candidates, labels);
+  let groupsResult = null;
+  if (args.sameJob) {
+    const grouped = suggestGroups(candidates, { srcAbs, cfg: loadReuseConfig() });
+    groupsResult = {
+      ...scoreGroups(grouped.groups, grouped.items, labels),
+      mode: grouped.mode,
+      note: grouped.note,
+    };
+  }
 
   const result = {
     repo: labels.repo,
@@ -112,6 +176,7 @@ function main() {
     precision: score.precision,
     recall: score.recall,
     classify: classifyNote,
+    groups: groupsResult,
     ms: elapsedTotal,
   };
 
@@ -124,22 +189,7 @@ function main() {
       ),
     );
   } else {
-    console.log(`Eval: ${labels.repo}@${labels.commit} (${path.relative(process.cwd(), srcAbs) || '.'})`);
-    console.log(`  files scanned     ${collected.scanned}`);
-    console.log(`  candidates        ${score.rows} rows / ${score.shown.length} files`);
-    console.log(`  labelled surfaces ${score.labelled}`);
-    console.log(`  true positive     ${score.tp.length}`);
-    console.log(`  false positive    ${score.fp.length}`);
-    console.log(`  unlabelled        ${score.unlabelled.length}`);
-    console.log(`  missed            ${score.fn.length}`);
-    console.log(`  precision         ${pct(score.precision)}  (files, labelled only)`);
-    console.log(`  recall            ${pct(score.recall)}`);
-    console.log(`  runtime           ${elapsedTotal}ms (collect ${elapsed}ms)`);
-    if (classifyNote) console.log(`  classify          ${classifyNote}`);
-    if (score.fn.length > 0) console.log(`\n  missed files:\n${score.fn.map((f) => `    ${f}`).join('\n')}`);
-    if (score.unlabelled.length > 0) {
-      console.log(`\n  unlabelled files:\n${score.unlabelled.map((f) => `    ${f}`).join('\n')}`);
-    }
+    printReport({ labels, srcAbs, collected, score, elapsed, elapsedTotal, classifyNote, groupsResult });
   }
 
   for (const { metric, value } of args.failUnder) {

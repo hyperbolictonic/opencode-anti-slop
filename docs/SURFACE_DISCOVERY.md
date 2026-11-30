@@ -74,6 +74,22 @@ precision); the cache then pinned the second run's better answer. The
 deterministic pass is stable; the model pass is not, which is why it is opt-in and
 advisory.
 
+## Grouping (`--same-job`)
+
+Discovery lists files; the gate wants capabilities. `--same-job` asks the same
+free model to cluster the candidate files and returns proposals only.
+
+On the labelled set it found 2 of 3 reviewed groups exactly (the 13-file settings
+dialog, and the 9-file deck window — the latter was not in the labels until the
+proposal exposed it), one partially (the collaboration overlay, 3 of 4 fragments),
+and proposed one extra cluster. Across runs the collaboration overlay was
+sometimes found whole and sometimes missed: grouping is the least stable part of
+the pipeline, which is why it prints as a suggestion and never writes a tag.
+
+The advice matters as much as the grouping: a group is folded into **one**
+`@surface` plus `@primitive` for the rest. Tagging every member with the same
+capability would collide, and the gate would (correctly) fail.
+
 ## Rejected
 
 - **Broad model classification.** Measured at 36% recall (above). Cost and latency

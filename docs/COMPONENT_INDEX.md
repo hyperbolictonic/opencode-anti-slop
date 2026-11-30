@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 26 files, 96 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 27 files, 104 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (96)
+## Modules (104)
 
 | File | Export | When to use |
 |---|---|---|
@@ -48,6 +48,7 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/config.mjs` | `scanExtensions` | The scan extension set for a gate run: `config.scan.extensions` (a preset |
 | `anti-slop/config.mjs` | `loadConfig` | Reads `anti-slop.config.json` from process.cwd() (repo root), returning the |
 | `anti-slop/eval-surfaces.mjs` | `scoreCandidates` | Score a candidate list against labels; pure, so it is unit-testable. |
+| `anti-slop/eval-surfaces.mjs` | `scoreGroups` | Score capability groupings against labelled groups; proposals are id-based. |
 | `anti-slop/find-reuse.mjs` | `advise` | Map a decision onto advice; thresholds are deliberately conservative. |
 | `anti-slop/lib.mjs` | `isGenerated` | True when relPath is a generated artifact (see GENERATED_FILE). |
 | `anti-slop/lib.mjs` | `walk` | Recursively list source files under `dir`, as { full, rel } with '/'-separated rel paths. |
@@ -99,6 +100,13 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/surface-classify.mjs` | `loadCache` | Cached decisions for a repo, keyed by file::name with the excerpt hash. |
 | `anti-slop/surface-classify.mjs` | `saveCache` | Persist decisions; no-op when nothing new was learned. |
 | `anti-slop/surface-classify.mjs` | `classifyCandidates` | Filter system-reachable candidates with the first model that answers. |
+| `anti-slop/surface-groups.mjs` | `purposeAbove` | The "When to use" line above a declaration, or its first doc line. |
+| `anti-slop/surface-groups.mjs` | `buildGroupItems` | One item per candidate file, with a purpose line for the model. |
+| `anti-slop/surface-groups.mjs` | `parseGroups` | Groups from a transcript: strict array, or per-line loose objects. |
+| `anti-slop/surface-groups.mjs` | `verifyGroups` | Keep groups whose ids exist in the payload; drop duplicates and singletons. |
+| `anti-slop/surface-groups.mjs` | `loadGroupCache` | Cached groups for a candidate set, keyed by its file list. |
+| `anti-slop/surface-groups.mjs` | `suggestGroups` | Propose groupings; returns { groups, items, mode, note } and never throws. |
+| `anti-slop/surface-groups.mjs` | `printGroups` | Print the proposals, with the files each one covers. |
 | `anti-slop/surface-reach.mjs` | `findRoots` | UI and system roots. `files` are the scan entries, so a name heuristic only |
 | `anti-slop/surface-reach.mjs` | `reachability` | Reach sets for the scan root. `ui` is reachable from a UI root, `system` from |
 | `anti-slop/surface-reach.mjs` | `tierFor` | Candidate tier: ui, system (reachable, but not from a UI root), unreached. |

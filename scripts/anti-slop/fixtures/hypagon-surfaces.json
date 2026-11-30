@@ -37,8 +37,7 @@
     { "file": "main/collaboration/assets/overlay-body.ts", "capability": "collab.overlay", "why": "collaboration overlay modes, toast and thread" },
     { "file": "main/collaboration/assets/picker-body.ts", "capability": "collab.picker", "why": "element picker page script" }
   ],
-  "nonSurfaces": [
-    { "file": "main/research/citation-fetch.ts", "why": "fetches and parses pages; writes no UI" },
+  "nonSurfaces": [    { "file": "main/research/citation-fetch.ts", "why": "fetches and parses pages; writes no UI" },
     { "file": "main/research/crawl-orchestrator.ts", "why": "crawl orchestration service" },
     { "file": "main/research/detached-view.ts", "why": "off-screen WebContentsView infra" },
     { "file": "main/research/handoff.ts", "why": "hand-off orchestration; the banner is the surface" },
@@ -48,5 +47,51 @@
     { "file": "renderer/research/controls.ts", "why": "wireResearchControls only wires the research panel" },
     { "file": "renderer/deck/panel-tabs.ts", "why": "switchTab is a control inside the HUD, not a screen" },
     { "file": "renderer/settings-alert.ts", "why": "showAlert is a toast primitive, not a screen" }
+  ],
+  "groups": [
+    {
+      "capability": "settings",
+      "why": "one settings dialog; each file wires the dialog or one of its tabs/sub-panels",
+      "files": [
+        "renderer/deck/settings-modal.ts",
+        "renderer/settings-clients.ts",
+        "renderer/settings-input.ts",
+        "renderer/settings-jev.ts",
+        "renderer/settings-media.ts",
+        "renderer/settings-remote.ts",
+        "renderer/settings-research.ts",
+        "renderer/settings-shadow-walk.ts",
+        "renderer/settings-wrap-auth.ts",
+        "renderer/settings-wrap-secrets.ts",
+        "renderer/settings-wrap-wrappers.ts",
+        "renderer/research-panel.ts",
+        "renderer/tools-panel.ts"
+      ]
+    },
+    {
+      "capability": "collaboration",
+      "why": "one injected overlay split across script fragments",
+      "files": [
+        "main/collaboration/assets/note-drawer-a.ts",
+        "main/collaboration/assets/note-drawer-b.ts",
+        "main/collaboration/assets/overlay-body.ts",
+        "main/collaboration/assets/picker-body.ts"
+      ]
+    },
+    {
+      "capability": "deck",
+      "why": "one Command Deck window; these files wire its chrome, not separate screens",
+      "files": [
+        "renderer/deck/decisions.ts",
+        "renderer/deck/hil.ts",
+        "renderer/deck/hud.ts",
+        "renderer/deck/nav-bar.ts",
+        "renderer/deck/recording-panel.ts",
+        "renderer/deck/sidebar.ts",
+        "renderer/deck/tabs-strip.ts",
+        "renderer/deck/trail.ts",
+        "renderer/deck/webstate.ts"
+      ]
+    }
   ]
 }

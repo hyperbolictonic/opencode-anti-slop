@@ -380,8 +380,11 @@ scripts/anti-slop/
   surface-classify.mjs          Narrow model filter: only rows outside the UI
                                 import graph are sent, evidence is verified, and
                                 answers are cached by excerpt hash.
-  eval-surfaces.mjs             Scores discovery against a reviewed label set
-                                (precision, recall, runtime).
+  surface-groups.mjs            Same model, different question: proposes which
+                                candidate files are one capability ("these 13 are
+                                the settings dialog"). Proposals only.
+  eval-surfaces.mjs             Scores discovery and grouping against a reviewed
+                                label set (precision, recall, group coverage).
   find-reuse.mjs                "Am I reinventing the wheel?" One registry over
                                 surfaces, documented exports and dependencies,
                                 ranked by a plain-language job. Lexical is
@@ -524,7 +527,10 @@ your tuning. Editor autocomplete:
   file, and answers are cached in `.anti-slop/` by excerpt hash. Free models are
   tried first (`deepseek-v4.1-flash-free`, `glm-5.3-flash-free`); a paid model is
   opt-in via `reuse.guruModels`. No model, no key: the heuristic list prints
-  unchanged with a note. It never gates.
+  unchanged with a note. It never gates. `--same-job` adds capability groupings
+  ("these 13 files are one settings dialog") as proposals: fold a group into one
+  `@surface` and mark the rest `@primitive`; do not give every member the same
+  capability, which would collide.
   Measured on a 437-file `.ts`/HTML repo (zero JSX): 100% of 31 labelled
   surfaces at 84% file precision without a model, 100%/100% with `--classify`
   (24s first run, 2.4s cached). `eval-surfaces.mjs` reproduces the score against

@@ -40,6 +40,7 @@ import { baselineGate } from './baseline.mjs';
 import { scanDeclarations } from './surface-scan.mjs';
 import { collectCandidates, printCandidates } from './surface-candidates.mjs';
 import { classifyCandidates } from './surface-classify.mjs';
+import { printGroups, suggestGroups } from './surface-groups.mjs';
 import { loadReuseConfig } from './reuse-decision.mjs';
 
 /** Exports that count as a surface in JSX files. */
@@ -340,7 +341,8 @@ const USAGE =
   '--candidates (advisory) lists likely entry points from rendered markup and dialogue\n' +
   'elements, for .ts/.js/HTML UIs that have no *Dialog export to detect.\n' +
   '--classify adds the model filter for candidates outside the UI import graph\n' +
-  '(cached; falls back to the heuristic list with a note).';
+  '(cached; falls back to the heuristic list with a note).\n' +
+  '--same-job adds capability groupings ("these files are one screen") as proposals.';
 
 /** Parse the CLI flags, with the configured scan root as the default. */
 function parseArgs(cfg) {
@@ -355,6 +357,7 @@ function parseArgs(cfg) {
       '--report-only': 'flag',
       '--candidates': 'flag',
       '--classify': 'flag',
+      '--same-job': 'flag',
       '--baseline': 'string',
       '--update-baseline': 'flag',
     },
@@ -391,17 +394,22 @@ function reportNoSurfaces(scanned) {
 }
 
 /** `--candidates`: list probable entry points, minus the ones already declared.
- * `--classify` adds the narrow model filter for rows outside the UI graph. */
-function reportCandidates(surfaces, primitives, srcAbs, useModel) {
+ * `--classify` adds the narrow model filter for rows outside the UI graph;
+ * `--same-job` adds capability groupings as proposals. */
+function reportCandidates(surfaces, primitives, srcAbs, options) {
   const { candidates, scanned } = collectCandidates(srcAbs);
   const declared = new Set([...surfaces, ...primitives].map((entry) => `${entry.file}:${entry.name}`));
   const visible = candidates.filter((entry) => !declared.has(`${entry.file}:${entry.name}`));
-  if (!useModel) {
-    printCandidates(visible, scanned);
-    return;
+  const cfg = loadReuseConfig();
+  let shown = visible;
+  let note;
+  if (options.classify) {
+    const result = classifyCandidates(visible, { srcAbs, cfg });
+    shown = result.candidates;
+    note = result.note;
   }
-  const result = classifyCandidates(visible, { srcAbs, cfg: loadReuseConfig() });
-  printCandidates(result.candidates, scanned, result.note);
+  printCandidates(shown, scanned, note);
+  if (options.groups) printGroups(suggestGroups(shown, { srcAbs, cfg }));
 }
 
 function main() {
@@ -424,8 +432,11 @@ function main() {
     reportList(surfaces, missing, scanned);
     process.exit(0);
   }
-  if (args.candidates || args.classify) {
-    reportCandidates(surfaces, primitives, srcAbs, args.classify);
+  if (args.candidates || args.classify || args.sameJob) {
+    reportCandidates(surfaces, primitives, srcAbs, {
+      classify: args.classify,
+      groups: args.sameJob,
+    });
     process.exit(0);
   }
   if (args.write) {
