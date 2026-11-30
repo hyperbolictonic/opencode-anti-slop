@@ -89,7 +89,7 @@ test('classifyCandidates: drops the service, keeps the injected banner, caches',
 
   const first = await classifyCandidates(candidates, {
     srcAbs,
-    deps: { askChat, models: ['fake/model'] },
+    deps: { askChat, models: ['fake/model'], runner: null },
   });
   assert.equal(first.mode, 'model');
   assert.deepEqual(
@@ -107,7 +107,7 @@ test('classifyCandidates: drops the service, keeps the injected banner, caches',
 
   const second = await classifyCandidates(candidates, {
     srcAbs,
-    deps: { askChat, models: ['fake/model'] },
+    deps: { askChat, models: ['fake/model'], runner: null },
   });
   assert.equal(second.mode, 'cache');
   assert.equal(calls, 1, 'a cached run must not call the model again');
@@ -144,7 +144,7 @@ test('classifyCandidates: only `unclear` is escalated to the next model', async 
   };
   const result = await classifyCandidates(candidates, {
     srcAbs: path.join(root, 'src'),
-    deps: { askChat, models: ['first/model', 'second/model'] },
+    deps: { askChat, models: ['first/model', 'second/model'], runner: null },
   });
   assert.deepEqual(seen, ['first/model', 'second/model'], 'the second model sees only the unclear row');
   assert.equal(result.decisions.get('main/research/fetch.ts').surface, 'no');

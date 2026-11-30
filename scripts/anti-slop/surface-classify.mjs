@@ -244,17 +244,21 @@ export async function classifyCandidates(candidates, { srcAbs, cfg = {}, deps = 
   const key = 'key' in deps ? deps.key : readKey(cfg);
   const endpoint = cfg.endpoint ?? DEFAULT_ENDPOINT;
   const http = deps.http ?? askHttp;
+  const chat = deps.askChat ?? askChat;
+  // An injected chat adapter is a provider in its own right: the tests and any
+  // caller-supplied transport must not require a local CLI.
+  const hasChat = Boolean(deps.askChat || runner);
 
   for (const model of models) {
     if (pending.size === 0) break;
     const batch = [...pending.values()];
     try {
       let decisions;
-      if (runner) {
+      if (hasChat) {
         const payloadFile = path.join(repoRoot, CACHE_DIR, 'classify-payload.json');
         mkdirSync(path.dirname(payloadFile), { recursive: true });
         writeFileSync(payloadFile, JSON.stringify({ items: batch.map(({ hash, ...rest }) => rest) }, null, 1));
-        const raw = (deps.askChat ?? askChat)(PROMPT, payloadFile, model, { runner });
+        const raw = chat(PROMPT, payloadFile, model, runner ? { runner } : {});
         decisions = [...verifyDecisions(parseDecisions(raw), batch).byFile.entries()];
       } else if (key) {
         const data = await http(buildClassifyHttpBody(batch, model), { endpoint, key });
