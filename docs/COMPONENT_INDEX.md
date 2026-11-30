@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 27 files, 110 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 27 files, 111 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (110)
+## Modules (111)
 
 | File | Export | When to use |
 |---|---|---|
@@ -103,6 +103,7 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/surface-classify.mjs` | `loadCache` | Cached decisions for a repo, keyed by file::name with the excerpt hash. |
 | `anti-slop/surface-classify.mjs` | `saveCache` | Persist decisions; no-op when nothing new was learned. |
 | `anti-slop/surface-classify.mjs` | `classifyCandidates` | Filter system-reachable candidates with the first model that answers. |
+| `anti-slop/surface-classify.mjs` | `CLASSIFY_MODELS` | Free models, then the paid fallback, then the session model — the same |
 | `anti-slop/surface-groups.mjs` | `purposeAbove` | The "When to use" line above a declaration, or its first doc line. |
 | `anti-slop/surface-groups.mjs` | `buildGroupItems` | One item per candidate file, seeded with a job when classification wrote one. |
 | `anti-slop/surface-groups.mjs` | `parseJobs` | `[{id:"g1",job:"..."}]` from a transcript; tolerant of unquoted keys. |

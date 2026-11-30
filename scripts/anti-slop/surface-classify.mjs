@@ -24,9 +24,15 @@ import path from 'node:path';
 import { DEFAULT_ENDPOINT, askHttp, readKey, resolveOpencode } from './reuse-decision.mjs';
 const CACHE_DIR = '.anti-slop';
 const CACHE_FILE = 'candidates.json';
-/** Free models first, then the session model. A paid model is opt-in through
- * reuse.guruModels; the cascade itself is the same. */
-const DEFAULT_MODELS = ['opencode/deepseek-v4.1-flash-free', 'opencode/glm-5.3-flash-free', 'session'];
+/** Free models, then the paid fallback, then the session model — the same
+ * cascade as `reuse.guruModels`. Remove the paid entry from the config to keep
+ * the chain free-only. */
+export const CLASSIFY_MODELS = [
+  'opencode/deepseek-v4.1-flash-free',
+  'opencode/glm-5.3-flash-free',
+  'opencode-go/claude-haiku-5-5',
+  'session',
+];
 const EXCERPT_LINES = 40;
 
 const PROMPT = `You are triaging CODE THAT IS NOT REACHABLE FROM THE UI ENTRY POINT.
@@ -149,7 +155,12 @@ export function verifyDecisions(decisions, items) {
   return { byFile, rejected };
 }
 
-/** Chat call through the OpenCode CLI. `session` uses the configured model. */
+/** Chat call through the OpenCode CLI. `session` uses the configured model.
+ *
+ * `opencode run` exposes no sampling flag (no temperature/seed), so the CLI path
+ * pins determinism by model choice, a fixed prompt and the on-disk cache rather
+ * than by sampler settings. Callers that need temperature 0 use the direct
+ * endpoint, where `buildClassifyHttpBody` sets it. */
 export function askChat(prompt, payloadFile, model, { runner = resolveOpencode(), timeout = 180000 } = {}) {
   if (!runner) throw new Error('opencode CLI not found (set OPENCODE_BIN or install OpenCode)');
   const args = [...runner.prefix, 'run'];
@@ -176,7 +187,7 @@ export function buildClassifyHttpBody(items, model) {
       },
     };
   }
-  return { model, state: { task: 'surface triage' }, questions };
+  return { model, temperature: 0, state: { task: 'surface triage' }, questions };
 }
 
 /** Decisions from a System One response; no quote to verify, probability kept. */
@@ -228,7 +239,7 @@ export async function classifyCandidates(candidates, { srcAbs, cfg = {}, deps = 
   }
 
   const models =
-    deps.models ?? (Array.isArray(cfg.guruModels) && cfg.guruModels.length ? cfg.guruModels : DEFAULT_MODELS);
+    deps.models ?? (Array.isArray(cfg.guruModels) && cfg.guruModels.length ? cfg.guruModels : CLASSIFY_MODELS);
   const cache = 'cache' in deps ? deps.cache : loadCache(repoRoot);
   const cached = new Map();
   for (const item of items) {
@@ -317,10 +328,12 @@ export async function classifyCandidates(candidates, { srcAbs, cfg = {}, deps = 
       note: `model unavailable (${errors.join('; ') || 'no model configured'}); heuristic list unchanged`,
     };
   }
+  const fellThrough = errors.length ? ` [fell through: ${errors.join('; ').slice(0, 160)}]` : '';
+  const paid = used.startsWith('opencode-go/') ? ' (paid fallback used)' : '';
   return {
     candidates: kept,
     mode: used === 'cache' ? 'cache' : 'model',
-    note: `${used} decided ${decided.size} non-UI candidate(s)${pending.size ? `, ${pending.size} still unclear` : ''}`,
+    note: `${used} decided ${decided.size} non-UI candidate(s)${pending.size ? `, ${pending.size} still unclear` : ''}${paid}${fellThrough}`,
     decisions: decided,
   };
 }

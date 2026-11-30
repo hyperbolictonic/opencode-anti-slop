@@ -524,14 +524,16 @@ your tuning. Editor autocomplete:
   import graph, so chrome is separated from services. `--classify` adds a narrow
   model filter: only rows outside the UI graph are sent (a service that parses
   HTML is not a screen), the model's evidence quote is verified against the
-  file, and answers are cached in `.anti-slop/` by excerpt hash. Free models are
-  tried first (`deepseek-v4.1-flash-free`, `glm-5.3-flash-free`); a paid model is
-  opt-in via `reuse.guruModels`. No model, no key: the heuristic list prints
-  unchanged with a note. It never gates. `--same-job` groups the candidates with
+  file, and answers are cached in `.anti-slop/` by excerpt hash. The chain is
+  free models, the paid fallback, then the session model (`reuse.guruModels`
+  overrides it; drop the paid entry to keep it free-only). The CLI has no
+  sampling flag, so `temperature 0` is sent on the direct-endpoint path. No
+  model, no key: the heuristic list prints unchanged with a note. It never gates. `--same-job` groups the candidates with
   the decision model ("these files are one settings dialog") and prints proposals:
   fold a group into one `@surface` and mark the rest `@primitive`; do not give
   every member the same capability, which would collide. On the labelled set it
-  gets all three groups approximately (0 exact, 3 partial) — a hint, not a verdict.
+  gets one group exactly and two approximately (collaboration 4/4, settings
+  12/13, deck 9/10) — a hint, not a verdict.
   Measured on a 437-file `.ts`/HTML repo (zero JSX): 100% of 31 labelled
   surfaces at 84% file precision without a model, 100%/100% with `--classify`
   (24s first run, 2.4s cached). `eval-surfaces.mjs` reproduces the score against

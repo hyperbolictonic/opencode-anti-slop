@@ -167,6 +167,7 @@ export function buildSameScreenHttpBody(job, candidates, model) {
   criteria.none_of_these = 'None of them is the same screen.';
   return {
     model,
+    temperature: 0,
     state: {
       job,
       context:

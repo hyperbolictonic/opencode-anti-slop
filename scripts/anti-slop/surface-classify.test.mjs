@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import {
+  CLASSIFY_MODELS,
   buildClassifyHttpBody,
   buildClassifyItems,
   classifyCandidates,
@@ -151,8 +152,16 @@ test('classifyCandidates: only `unclear` is escalated to the next model', async 
   rmSync(root, { recursive: true, force: true });
 });
 
+test('chain: free models, then the paid fallback, then the session model', () => {
+  assert.match(CLASSIFY_MODELS[0], /-free$/);
+  assert.match(CLASSIFY_MODELS[1], /-free$/);
+  assert.match(CLASSIFY_MODELS[2], /^opencode-go\//, 'the third step is the paid fallback');
+  assert.equal(CLASSIFY_MODELS.at(-1), 'session');
+});
+
 test('buildClassifyHttpBody/parseHttpDecisions: the direct endpoint keeps a probability', () => {
   const body = buildClassifyHttpBody([{ id: 's1', file: 'a.ts', name: 'x', excerpt: 'code' }], 'jev-1.13-free');
+  assert.equal(body.temperature, 0, 'the endpoint request pins temperature 0');
   assert.equal(body.questions.s1.type, 'choice');
   assert.ok(body.questions.s1.criteria.no);
 

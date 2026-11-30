@@ -188,7 +188,7 @@ async function main() {
   if (args.json) {
     console.log(
       JSON.stringify(
-        { ...result, missedFiles: score.fn, unlabelledFiles: score.unlabelled, collectMs: elapsed },
+        { ...result, missedFiles: score.fn, falsePositiveFiles: score.fp, unlabelledFiles: score.unlabelled, collectMs: elapsed },
         null,
         2,
       ),

@@ -11,6 +11,7 @@ import path from 'node:path';
 
 import {
   buildGroupItems,
+  buildSameScreenHttpBody,
   ensureJobs,
   parseJobs,
   purposeAbove,
@@ -30,6 +31,13 @@ test('purposeAbove: prefers the "When to use" line, strips the doc markers', () 
     purposeAbove(SOURCE.split('\n'), 5),
     'When to use: the HUD boot - wire the settings dialog.',
   );
+});
+
+test('buildSameScreenHttpBody: the same-screen question pins temperature 0', () => {
+  const body = buildSameScreenHttpBody('open settings (a.ts)', [{ id: 'g1', name: 'x', summary: 'open settings' }], 'jev-1.13-free');
+  assert.equal(body.temperature, 0);
+  assert.equal(body.questions.match.type, 'choice');
+  assert.ok(body.questions.match.criteria.none_of_these);
 });
 
 test('parseJobs: strict array and loose per-line objects both parse', () => {

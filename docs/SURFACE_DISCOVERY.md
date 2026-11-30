@@ -68,20 +68,29 @@ Every row also returns `job`: the user job in plain words (`approve a hand-off
 from a remote page`), never a dotted slug. The quote is verified against the
 excerpt; a row without a verbatim quote is rejected. Only `unclear` rows are
 escalated to the next model — a `yes`/`no` is final. The chain is free models,
-then the session model; a paid model is opt-in through `reuse.guruModels`. With
-no CLI, the same question goes to the direct decision endpoint (`askHttp`), and
-those answers are marked unverified because the API returns a probability, not a
-quote.
+the paid fallback, then the session model (`CLASSIFY_MODELS`), and it is
+configurable through `reuse.guruModels`.
+
+Sampling: `opencode run` exposes no temperature or seed flag, so the CLI path
+pins determinism with the model choice, a fixed prompt and the on-disk cache.
+The direct decision endpoint sets `temperature: 0` on the request, which is
+asserted in the tests for both the classify and grouping bodies.
 
 | | files | true positive | false positive | precision | recall | runtime |
 |---|---|---|---|---|---|---|
 | deterministic | 37 | 31 | 6 | 83.8% | 100% | 2.4s |
-| + `--classify` | 31 | 31 | 0 | 100% | 100% | 9–27s (2.4s cached) |
+| + `--classify` | 32 | 31 | 1 | 96.9% | 100% | 14.9s (2.5s cached) |
 
-Run-to-run variance: one of three runs kept a single false positive (96.9%
-precision); the cache then pinned the second run's better answer. The
-deterministic pass is stable; the model pass is not, which is why it is opt-in and
-advisory.
+A fresh run after clearing the cache: 100% recall, 96.9% precision, the single
+false positive being `main/research/handoff.ts` — a service that *triggers* the
+hand-off banner but draws nothing, so "yes" is arguable. An earlier run scored
+100% precision; the cache pins whichever answer arrived first. The deterministic
+pass is stable; the model pass is not, which is why it is opt-in and advisory.
+
+On that fresh run both free models returned no output (rate limit after repeated
+use), so the chain fell through to the paid `claude-haiku-5-5` and the note says
+so: `(paid fallback used) [fell through: …]`. Set `reuse.guruModels` to drop the
+paid entry if a run must stay free.
 
 ## Grouping (`--same-job`)
 
@@ -100,16 +109,17 @@ Measured on the labelled set (4 proposals, 3 reviewed groups):
 
 | | result |
 |---|---|
-| exact groups | 0 of 3 |
-| partial | 3 — settings 12 of 13 files, deck 9 of 10, collaboration 3 of 4 |
-| stray | 1 (two banner modules proposed as one) |
-| runtime | ~105s, 31 decision calls; cached afterwards |
+| exact groups | 1 of 3 — collaboration, all 4 fragments |
+| partial | 2 — settings 12 of 13 files, deck 9 of 10 |
+| stray | 1 (the two hand-off modules proposed as one) |
+| runtime | ~18s for 31 decisions; cached afterwards |
 
-So the decision pass gets the *shape* right and the boundaries wrong: it pulls
-`settings-modal.ts` into the deck group because of its path, and leaves the
-wrapper tabs as a separate screen. A chat model clustering the same files scored
-2 of 3 exact, but it is not the specified mechanism and it varies between runs;
-the decision pass is what ships, with the numbers above rather than a claim.
+So the decision pass gets the *shape* right and some boundaries wrong: it pulls
+`settings-modal.ts` into the deck group because of its path, leaves the wrapper
+tabs as a separate screen, and drops `nav-bar.ts` from the deck. A chat model
+clustering the same files scored 2 of 3 exact in one run, but it is not the
+specified mechanism and it varies; the decision pass is what ships, with the
+numbers above rather than a claim.
 
 The advice matters as much as the grouping: a group is folded into **one**
 `@surface` plus `@primitive` for the rest. Tagging every member with the same
