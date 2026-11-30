@@ -340,9 +340,11 @@ const USAGE =
   '--find ranks existing surfaces against a job description (offline, lexical).\n' +
   '--candidates (advisory) lists likely entry points from rendered markup and dialogue\n' +
   'elements, for .ts/.js/HTML UIs that have no *Dialog export to detect.\n' +
+  '--all includes already-tagged surfaces and primitives (audit them); by default they\n' +
+  'are hidden and the count is printed.\n' +
   '--classify adds the model filter for candidates outside the UI import graph\n' +
-  '(cached; falls back to the heuristic list with a note).\n' +
-  '--same-job adds capability groupings ("these files are one screen") as proposals.';
+  '(cached; --refresh ignores the cache and re-asks).\n' +
+  '--same-job adds capability proposals, printing the rule that produced each group.';
 
 /** Parse the CLI flags, with the configured scan root as the default. */
 function parseArgs(cfg) {
@@ -358,6 +360,8 @@ function parseArgs(cfg) {
       '--candidates': 'flag',
       '--classify': 'flag',
       '--same-job': 'flag',
+      '--all': 'flag',
+      '--refresh': 'flag',
       '--baseline': 'string',
       '--update-baseline': 'flag',
     },
@@ -394,22 +398,37 @@ function reportNoSurfaces(scanned) {
 }
 
 /** `--candidates`: list probable entry points, minus the ones already declared.
- * `--classify` adds the narrow model filter for rows outside the UI graph;
- * `--same-job` adds capability groupings as proposals. */
+ * `--all` audits the tagged ones too; `--classify` filters non-UI rows;
+ * `--same-job` adds capability proposals. */
 async function reportCandidates(surfaces, primitives, srcAbs, options) {
   const { candidates, scanned } = collectCandidates(srcAbs);
   const declared = new Set([...surfaces, ...primitives].map((entry) => `${entry.file}:${entry.name}`));
-  const visible = candidates.filter((entry) => !declared.has(`${entry.file}:${entry.name}`));
+  const isTagged = (entry) => declared.has(`${entry.file}:${entry.name}`);
+  const tagged = candidates.filter(isTagged);
+  const visible = candidates.filter((entry) => !isTagged(entry));
+  const shown = options.all ? candidates : visible;
+  const files = new Set(shown.map((entry) => entry.file)).size;
+  const heading = options.all
+    ? `Surface candidates: all ${shown.length} row(s) across ${files} file(s) in ${scanned} scanned (tagged included).\n` +
+      'Advisory: the gate reads only @surface/@primitive tags.\n'
+    : `Surface candidates: ${shown.length} row(s) across ${files} file(s) in ${scanned} scanned; ` +
+      `${tagged.length} tagged surface(s)/primitive(s) hidden (--all audits them).\n` +
+      'Advisory: the gate reads only @surface/@primitive tags.\n';
   const cfg = loadReuseConfig();
-  let shown = visible;
+  let output = shown;
   let note;
   if (options.classify) {
-    const result = await classifyCandidates(visible, { srcAbs, cfg });
-    shown = result.candidates;
+    const result = await classifyCandidates(shown, { srcAbs, cfg, refresh: options.refresh });
+    output = result.candidates;
     note = result.note;
   }
-  printCandidates(shown, scanned, note);
-  if (options.groups) printGroups(await suggestGroups(shown, { srcAbs, cfg }));
+  printCandidates(output, scanned, note, heading);
+  if (options.groups) {
+    if (!options.all) {
+      console.log('(--same-job sees the remaining candidates only; --all includes the tagged surfaces)');
+    }
+    printGroups(await suggestGroups(output, { srcAbs, cfg }));
+  }
 }
 
 async function main() {
@@ -432,10 +451,12 @@ async function main() {
     reportList(surfaces, missing, scanned);
     process.exit(0);
   }
-  if (args.candidates || args.classify || args.sameJob) {
+  if (args.candidates || args.classify || args.sameJob || args.all) {
     await reportCandidates(surfaces, primitives, srcAbs, {
       classify: args.classify,
       groups: args.sameJob,
+      all: args.all,
+      refresh: args.refresh,
     });
     process.exit(0);
   }

@@ -541,6 +541,10 @@ your tuning. Editor autocomplete:
   overrides it; drop the paid entry to keep it free-only). The CLI has no
   sampling flag, so `temperature 0` is sent on the direct-endpoint path. No
   model, no key: the heuristic list prints unchanged with a note. It never gates.
+  `--all` includes already-tagged surfaces and primitives (the default hides them
+  and prints the count, so a re-run after tagging says what it is auditing); the
+  cache records the model, whether it was a paid fallback, the source and the
+  timestamp, and prints them on a hit — `--refresh` re-asks instead.
   `--same-job` groups the candidates: the screen map first (element ids, families,
   import ownership), then the decision model for modules with no DOM footprint,
   printing which rule produced each group (`dom`, `imports`, `document`,

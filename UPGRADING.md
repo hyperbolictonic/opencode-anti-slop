@@ -27,7 +27,10 @@ Re-running the installer overwrites kit-owned files:
   and `kit-version.json`, which records what was installed);
 - `.opencode/skills/*`, `.opencode/commands/*`, `.opencode/agents/*` (the old
   `deslop-reviewer` is retired);
-- the CI workflow template, when it is installed.
+- the CI workflow template, when it is installed;
+- `.gitignore` gains `anti-slop.local.json` and `.anti-slop/` when they are
+  missing. Existing entries and custom lines are preserved, and a second run adds
+  nothing.
 
 It does **not** rewrite `anti-slop.config.json`, `AGENTS.md`, or `.git/hooks`.
 

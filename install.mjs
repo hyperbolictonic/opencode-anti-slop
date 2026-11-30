@@ -351,6 +351,32 @@ function ensureOpencodeInstructions(target) {
 
 ensureOpencodeInstructions(target);
 
+// --- .gitignore ---------------------------------------------------------------
+// Keys and the model cache must never be committed. Respect an existing file:
+// append only the missing entries, never rewrite or duplicate.
+const IGNORE_ENTRIES = ['anti-slop.local.json', '.anti-slop/'];
+
+function ensureGitignore(dir) {
+  const file = path.join(dir, '.gitignore');
+  const existing = existsSync(file) ? readFileSync(file, 'utf8') : '';
+  const withoutSlash = (line) => line.trim().replace(/\/+$/, '');
+  const present = new Set(existing.split(/\r?\n/).map(withoutSlash));
+  const missing = IGNORE_ENTRIES.filter((entry) => !present.has(withoutSlash(entry)));
+  if (missing.length === 0) {
+    console.log('[ok] .gitignore already ignores anti-slop.local.json and .anti-slop/');
+    return;
+  }
+  const lead = existing && !existing.endsWith('\n') ? '\n' : '';
+  const gap = existing ? '\n' : '';
+  writeFileSync(
+    file,
+    `${existing}${lead}${gap}# anti-slop: local keys and model cache\n${missing.join('\n')}\n`,
+  );
+  console.log(`[ok] ${file} (ignores ${missing.join(', ')})`);
+}
+
+ensureGitignore(target);
+
 console.log(`
 Manual setup in ${target} (one-time):
 

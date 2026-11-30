@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 30 files, 119 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 30 files, 120 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (119)
+## Modules (120)
 
 | File | Export | When to use |
 |---|---|---|
@@ -107,6 +107,7 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/surface-classify.mjs` | `parseHttpDecisions` | Decisions from a System One response; no quote to verify, probability kept. |
 | `anti-slop/surface-classify.mjs` | `loadCache` | Cached decisions for a repo, keyed by file::name with the excerpt hash. |
 | `anti-slop/surface-classify.mjs` | `saveCache` | Persist decisions; no-op when nothing new was learned. |
+| `anti-slop/surface-classify.mjs` | `ageOf` | Human age of an ISO timestamp: '0m', '25m', '2h', '3d'. |
 | `anti-slop/surface-classify.mjs` | `classifyCandidates` | Filter system-reachable candidates with the first model that answers. |
 | `anti-slop/surface-classify.mjs` | `CLASSIFY_MODELS` | Free models, then the paid fallback, then the session model — the same |
 | `anti-slop/surface-groups.mjs` | `purposeAbove` | The "When to use" line above a declaration, or its first doc line. |

@@ -26,6 +26,8 @@ npx opencode-anti-slop@<version> --for default --hooks
 - If the installer prompts for a reviewer model and there is no TTY, it inherits
   the session model; do not block on it.
 - `--hooks` installs the current pre-commit/pre-push gates.
+- The installer also appends `anti-slop.local.json` and `.anti-slop/` to
+  `.gitignore` when missing; existing lines are preserved. Report it as a change.
 
 ## 3. Apply what the installer cannot
 
