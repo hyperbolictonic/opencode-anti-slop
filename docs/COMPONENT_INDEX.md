@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 23 files, 85 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 26 files, 96 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (85)
+## Modules (96)
 
 | File | Export | When to use |
 |---|---|---|
@@ -47,6 +47,7 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/cli.mjs` | `matchesAnyGlob` | True when relPath matches any ignore glob. |
 | `anti-slop/config.mjs` | `scanExtensions` | The scan extension set for a gate run: `config.scan.extensions` (a preset |
 | `anti-slop/config.mjs` | `loadConfig` | Reads `anti-slop.config.json` from process.cwd() (repo root), returning the |
+| `anti-slop/eval-surfaces.mjs` | `scoreCandidates` | Score a candidate list against labels; pure, so it is unit-testable. |
 | `anti-slop/find-reuse.mjs` | `advise` | Map a decision onto advice; thresholds are deliberately conservative. |
 | `anti-slop/lib.mjs` | `isGenerated` | True when relPath is a generated artifact (see GENERATED_FILE). |
 | `anti-slop/lib.mjs` | `walk` | Recursively list source files under `dir`, as { full, rel } with '/'-separated rel paths. |
@@ -88,9 +89,19 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/run-project-checks.mjs` | `detectPackageManager` | Detect the package manager from the lockfile present in `dir`. |
 | `anti-slop/run-project-checks.mjs` | `typecheckCommand` | The local-binary execution for `tsc --noEmit`, per package manager. |
 | `anti-slop/surface-candidates.mjs` | `findCandidates` | Candidates in one file. `declarations` comes from `scanDeclarations`, so the |
-| `anti-slop/surface-candidates.mjs` | `collectCandidates` | Every candidate under a scan root, with the number of files read. |
-| `anti-slop/surface-candidates.mjs` | `printCandidates` | Print the candidate list; high confidence first, then by path. |
+| `anti-slop/surface-candidates.mjs` | `collectCandidates` | Every candidate under a scan root, with the number of files read and the |
+| `anti-slop/surface-candidates.mjs` | `printCandidates` | Print the candidate list; high confidence, then shell-reachable, then path. |
 | `anti-slop/surface-candidates.mjs` | `CANDIDATE_EXT` | Extensions worth scanning. JSX is excluded: the gate's suffix detection |
+| `anti-slop/surface-classify.mjs` | `buildClassifyItems` | One item per file: the first candidate, with a real excerpt. |
+| `anti-slop/surface-classify.mjs` | `parseDecisions` | Pull decision objects out of a transcript: strict array, loose array, or lines. |
+| `anti-slop/surface-classify.mjs` | `verifyDecisions` | Decisions keyed by file, with the evidence quote verified against the excerpt. |
+| `anti-slop/surface-classify.mjs` | `askChat` | Chat call through the OpenCode CLI; throws a printable message. |
+| `anti-slop/surface-classify.mjs` | `loadCache` | Cached decisions for a repo, keyed by file::name with the excerpt hash. |
+| `anti-slop/surface-classify.mjs` | `saveCache` | Persist decisions; no-op when nothing new was learned. |
+| `anti-slop/surface-classify.mjs` | `classifyCandidates` | Filter system-reachable candidates with the first model that answers. |
+| `anti-slop/surface-reach.mjs` | `findRoots` | UI and system roots. `files` are the scan entries, so a name heuristic only |
+| `anti-slop/surface-reach.mjs` | `reachability` | Reach sets for the scan root. `ui` is reachable from a UI root, `system` from |
+| `anti-slop/surface-reach.mjs` | `tierFor` | Candidate tier: ui, system (reachable, but not from a UI root), unreached. |
 | `anti-slop/surface-scan.mjs` | `scanDeclarations` | Exported declarations at the top level, found from the token stream rather |
 | `anti-slop/upgrade-check.mjs` | `compareVersions` | Numeric semver comparison; pre-release tags are ignored. |
 | `anti-slop/upgrade-check.mjs` | `upgradeState` | Pure upgrade state from the facts the caller gathered. |

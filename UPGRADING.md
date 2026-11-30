@@ -70,10 +70,15 @@ node scripts/anti-slop/check-surfaces.mjs --candidates
 ```
 
 It lists probable entry points from rendered markup (`<section`/`<main`/
-`<dialog` in a string, `innerHTML`) and real `<dialog>`/`role="dialog"`
-elements, with a UI-ish export name as a weak last signal. Read the list, tag
-the real entry points with `@surface <capability> - <summary>`, and `@primitive`
-the shared blocks. Then run the gate (baseline only for what remains untagged).
+`<dialog` in a string, `innerHTML`), page-side entry points published inside a
+script (`window.__openX = function`), and `init*`/`boot*` exports that wire a
+screen, with a UI-ish export name as the weakest signal. Every row carries a
+reachability tier, so chrome is separated from services. Add `--classify` to
+filter the rows outside the UI import graph with a model: answers are cached in
+`.anti-slop/` (gitignore it) and the heuristic list stands unchanged when no
+model is available. Read the list, tag the real entry points with
+`@surface <capability> - <summary>`, and `@primitive` the shared blocks. Then
+run the gate (baseline only for what remains untagged).
 
 ### 3. Hooks
 

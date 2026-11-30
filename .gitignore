@@ -4,6 +4,9 @@ data/logs/
 # Local anti-slop secrets (reuse.apiKey); never commit
 anti-slop.local.json
 
+# Cached model decisions from check-surfaces --classify
+.anti-slop/
+
 # OS / tooling
 Thumbs.db
 Desktop.ini

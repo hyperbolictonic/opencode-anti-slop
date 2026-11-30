@@ -1,0 +1,145 @@
+# Surface discovery: what was measured
+
+The surface gate needs one thing from a repo: the set of user-facing entry points,
+each with a capability. For JSX that is a naming convention. For a `.ts`/HTML
+renderer it is semantic, so discovery is a separate, advisory problem: propose
+where to look, then a human tags.
+
+This note records what was tried, what the numbers are, and what was rejected.
+
+## Baseline
+
+`check-surfaces.mjs --candidates` before this work, on
+[hypagon](https://github.com/hyperbolictonic/hypagon) at `4dbfd4a`
+(437 `.ts` files, zero `.tsx`/`.jsx`, 31 labelled surfaces):
+
+| | candidates | real surfaces found | precision | recall |
+|---|---|---|---|---|
+| name/markup heuristic only | 14 files | 2 | 14% | 2 / 31 |
+
+The signal was "writes UI", not "is an entry point". `renderTabs`, `appendTelemetry`
+and `hideUrlSuggestions` genuinely build DOM but are widgets inside the deck
+window, and a real surface (the note drawer) had no export at all — it opens via
+`window.__hbCollabOpenNoteDrawer = function` inside a template literal.
+
+## What shipped
+
+Five signals, each with a different cost:
+
+| Signal | Confidence | What it reads |
+|---|---|---|
+| `markup` | high | a layout element in a string/template, `innerHTML`, `insertAdjacentHTML` |
+| `injected` | high | `window.<name> = function` inside a page script |
+| `bootstrap` | high | `init*`/`boot*`/`mount*` export in a UI-reachable file |
+| `dialog` | high | `<dialog>`, `role="dialog"`, `aria-modal="true"` in HTML |
+| `name` | low | a UI-ish export name in a non-JSX file (a guess, printed last) |
+
+Plus a reachability tier from the import graph (`ui` / `system` / `unreached`),
+computed from HTML entries, package entries and entry-named files. The tier is a
+prior, not a filter.
+
+Result without a model:
+
+| | candidates | real surfaces found | precision | recall | runtime |
+|---|---|---|---|---|---|
+| five signals + reach | 50 rows / 37 files | 31 | 83.8% | 100% | 2.4s |
+
+The six false positives are all services that parse or snapshot HTML
+(`CitationFetcher`, `CrawlOrchestrator`, `DetachedViewController`, `HumanHandoff`,
+`RenderedSnapshotEngine`, `spawnPrerenderView`). The `wire*` helpers were removed
+from the `bootstrap` rule for the same reason: they connect another surface's
+controls.
+
+## The model pass, and why it is narrow
+
+Two experiments, both with `opencode/deepseek-v4.1-flash-free`, scored against the
+same labels.
+
+**Broad: classify every candidate from a 10-line excerpt.** 100% precision, 36%
+recall. It missed most `init*` screens because an `initHud()` head shows no UI. A
+model asked to decide from a thin excerpt is confidently wrong in the expensive
+direction: it drops surfaces.
+
+**Narrow: classify only the 8 system-reachable rows, 40-line excerpts.** Kept the
+injected banner, dropped all six services. That is the shippable shape — a filter
+for rows outside the UI import graph, not a replacement finder.
+
+| | files | true positive | false positive | precision | recall | runtime |
+|---|---|---|---|---|---|---|
+| deterministic | 37 | 31 | 6 | 83.8% | 100% | 2.4s |
+| + `--classify` | 31 | 31 | 0 | 100% | 100% | 9–27s (2.4s cached) |
+
+Run-to-run variance: one of three runs kept a single false positive (96.9%
+precision); the cache then pinned the second run's better answer. The
+deterministic pass is stable; the model pass is not, which is why it is opt-in and
+advisory.
+
+## Rejected
+
+- **Broad model classification.** Measured at 36% recall (above). Cost and latency
+  are not the problem; the excerpt is.
+- **A decision model (JEV) for discovery.** Input is code, and a text classifier
+  without code grounding produces confident nonsense on `innerHTML` versus a data
+  transform. Its right job is the pair question ("same user job?") over two
+  capability summaries, which `find-reuse --semantic` already does.
+- **Auto-tagging from any signal.** The gate keeps requiring explicit
+  `@surface`/`@primitive` tags. Discovery never fails a build.
+- **A runtime dependency.** The kit is zero-dependency Node; the model path is
+  optional and degrades to the heuristic list with a note.
+- **Any paid service.** Discovery runs on free models (`deepseek-v4.1-flash-free`,
+  `glm-5.3-flash-free`). A paid model is opt-in via `reuse.guruModels`; nothing
+  here requires a subscription or a hosted index.
+
+## Related: Graphify
+
+[Graphify](https://github.com/Graphify-Labs/graphify) builds a queryable knowledge
+graph from a repo with local tree-sitter parsing (no LLM for code), then exposes
+`query` / `path` / `explain` and an MCP server. Every edge is tagged `EXTRACTED`
+(explicit in the source) or `INFERRED` (resolved).
+
+What it would give this problem:
+
+- **Reachability with call edges**, not just imports. `surface-reach.mjs` follows
+  relative imports; a graph with `calls` edges answers "is this export invoked by
+  the bootstrap?" which is closer to the entry-point question.
+- **Communities (Leiden)** as a candidate grouping: "these four files are one
+  subsystem". That is the `--same-job` shape, currently unsolved.
+- **`affected` / reverse traversal** to answer "what breaks if this surface
+  changes", which the review layer does not cover.
+
+Why it is not wired in now:
+
+- It is Python 3.11+ (`uv tool install graphifyy`), while the kit installs into
+  Node repos as zero-dependency ESM. A Python tool cannot be a gate dependency.
+- **No paid service.** Only the local, open-source CLI would ever be relevant; the
+  hosted Graphify app and its API are out of scope. The same rule as the model
+  chain: free models only by default, and paid ones are opt-in in config.
+- The graph is a snapshot with its own output directory and rebuild cadence; the
+  candidate finder reads files directly and runs in 2.4s.
+- The measured deterministic + narrow-model pipeline already reaches 100% recall
+  and 100% precision on the labelled set. A graph would need to beat that on
+  *grouping*, where there is currently no label set at all.
+
+If it is revisited, the honest seam is an adapter: read `graph.json` when present
+(`--graph <file>`), use its call edges for reachability and its communities as
+grouping proposals, and keep the current pipeline as the fallback. It must stay
+optional, and any claim would need a labelled grouping set first — the same bar as
+the numbers above.
+
+## Reproduce
+
+```sh
+# Clone the labelled repo at the pinned commit
+git clone https://github.com/hyperbolictonic/hypagon /tmp/hypagon
+git -C /tmp/hypagon checkout 4dbfd4a
+
+# Heuristic only
+node scripts/anti-slop/eval-surfaces.mjs --repo /tmp/hypagon
+
+# With the narrow model filter (first run costs one call; then cached)
+node scripts/anti-slop/eval-surfaces.mjs --repo /tmp/hypagon --classify
+```
+
+Labels live in `scripts/anti-slop/fixtures/hypagon-surfaces.json`: 31 surfaces and
+10 known non-surfaces, each with a reason. Add files to `nonSurfaces` when a false
+positive is confirmed, so the next run is a regression test.

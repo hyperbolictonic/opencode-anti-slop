@@ -39,6 +39,8 @@ import { loadConfig } from './config.mjs';
 import { baselineGate } from './baseline.mjs';
 import { scanDeclarations } from './surface-scan.mjs';
 import { collectCandidates, printCandidates } from './surface-candidates.mjs';
+import { classifyCandidates } from './surface-classify.mjs';
+import { loadReuseConfig } from './reuse-decision.mjs';
 
 /** Exports that count as a surface in JSX files. */
 const SURFACE_SUFFIX = /(Dialog|View|Pane|Sheet)$/;
@@ -336,7 +338,9 @@ const USAGE =
   'so enabling it on an existing repo does not require tagging everything first.\n' +
   '--find ranks existing surfaces against a job description (offline, lexical).\n' +
   '--candidates (advisory) lists likely entry points from rendered markup and dialogue\n' +
-  'elements, for .ts/.js/HTML UIs that have no *Dialog export to detect.';
+  'elements, for .ts/.js/HTML UIs that have no *Dialog export to detect.\n' +
+  '--classify adds the model filter for candidates outside the UI import graph\n' +
+  '(cached; falls back to the heuristic list with a note).';
 
 /** Parse the CLI flags, with the configured scan root as the default. */
 function parseArgs(cfg) {
@@ -350,6 +354,7 @@ function parseArgs(cfg) {
       '--find': 'string',
       '--report-only': 'flag',
       '--candidates': 'flag',
+      '--classify': 'flag',
       '--baseline': 'string',
       '--update-baseline': 'flag',
     },
@@ -385,14 +390,18 @@ function reportNoSurfaces(scanned) {
   );
 }
 
-/** `--candidates`: list probable entry points, minus the ones already declared. */
-function reportCandidates(surfaces, primitives, srcAbs) {
+/** `--candidates`: list probable entry points, minus the ones already declared.
+ * `--classify` adds the narrow model filter for rows outside the UI graph. */
+function reportCandidates(surfaces, primitives, srcAbs, useModel) {
   const { candidates, scanned } = collectCandidates(srcAbs);
   const declared = new Set([...surfaces, ...primitives].map((entry) => `${entry.file}:${entry.name}`));
-  printCandidates(
-    candidates.filter((entry) => !declared.has(`${entry.file}:${entry.name}`)),
-    scanned,
-  );
+  const visible = candidates.filter((entry) => !declared.has(`${entry.file}:${entry.name}`));
+  if (!useModel) {
+    printCandidates(visible, scanned);
+    return;
+  }
+  const result = classifyCandidates(visible, { srcAbs, cfg: loadReuseConfig() });
+  printCandidates(result.candidates, scanned, result.note);
 }
 
 function main() {
@@ -415,8 +424,8 @@ function main() {
     reportList(surfaces, missing, scanned);
     process.exit(0);
   }
-  if (args.candidates) {
-    reportCandidates(surfaces, primitives, srcAbs);
+  if (args.candidates || args.classify) {
+    reportCandidates(surfaces, primitives, srcAbs, args.classify);
     process.exit(0);
   }
   if (args.write) {

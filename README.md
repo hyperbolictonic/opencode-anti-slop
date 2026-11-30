@@ -35,6 +35,7 @@ agent-agnostic.
 - [What a session looks like](#what-a-session-looks-like)
 - [What's inside](#whats-inside)
 - [How enforcement works](#how-enforcement-works)
+- [Surface discovery: measurements](docs/SURFACE_DISCOVERY.md)
 - [The component index](#the-component-index)
 - [Tuning per repo](#tuning-per-repo-anti-slopconfigjson)
 - [Baseline mode](#adopting-a-repo-with-legacy-debt-baseline-mode)
@@ -368,9 +369,19 @@ scripts/anti-slop/
                                 .ts/.js/HTML UIs that have no JSX export to match.
   surface-scan.mjs              Token-level export scan shared by the gate and
                                 the candidate finder (no line regexes).
-  surface-candidates.mjs        Advisory candidate discovery: rendered markup
-                                and <dialog> elements are strong signals, a UI-ish
-                                export name in a non-JSX file is a weak one.
+  surface-candidates.mjs        Advisory candidate discovery: rendered markup,
+                                injected `window.<name>` entry points, a UI-ish
+                                export name, and `init*`/`boot*` modules that
+                                wire a screen; each row carries its reachability
+                                tier (ui / system / unreached).
+  surface-reach.mjs             Reachability from the composition roots, over the
+                                import graph: HTML entries, package entries and
+                                entry-named files. Cheap precision prior.
+  surface-classify.mjs          Narrow model filter: only rows outside the UI
+                                import graph are sent, evidence is verified, and
+                                answers are cached by excerpt hash.
+  eval-surfaces.mjs             Scores discovery against a reviewed label set
+                                (precision, recall, runtime).
   find-reuse.mjs                "Am I reinventing the wheel?" One registry over
                                 surfaces, documented exports and dependencies,
                                 ranked by a plain-language job. Lexical is
@@ -503,9 +514,22 @@ your tuning. Editor autocomplete:
   JSX only the explicit tag counts: a `.ts` helper named `...View` is not assumed
   to be a UI entry point. For those repos `--candidates` is the adoption aid: it
   lists probable entry points from rendered markup (`<section`/`<main`/`<dialog`
-  in a string, `innerHTML`) and real `<dialog>`/`role="dialog"` elements, with a
-  UI-ish export name as a weak last signal. It never gates — review the list,
-  then tag the real ones. `reportPath`: where `--write` puts the generated
+  in a string, `innerHTML`), from page-side entry points published inside a
+  script (`window.__openX = function`), from `init*`/`boot*`/`mount*` exports in
+  UI-reachable files, and — weakest — from a UI-ish export name. Each row also
+  carries a reachability tier (`ui` / `system` / `unreached`) computed from the
+  import graph, so chrome is separated from services. `--classify` adds a narrow
+  model filter: only rows outside the UI graph are sent (a service that parses
+  HTML is not a screen), the model's evidence quote is verified against the
+  file, and answers are cached in `.anti-slop/` by excerpt hash. Free models are
+  tried first (`deepseek-v4.1-flash-free`, `glm-5.3-flash-free`); a paid model is
+  opt-in via `reuse.guruModels`. No model, no key: the heuristic list prints
+  unchanged with a note. It never gates.
+  Measured on a 437-file `.ts`/HTML repo (zero JSX): 100% of 31 labelled
+  surfaces at 84% file precision without a model, 100%/100% with `--classify`
+  (24s first run, 2.4s cached). `eval-surfaces.mjs` reproduces the score against
+  a committed label set; the experiments and rejected alternatives are in
+  [docs/SURFACE_DISCOVERY.md](docs/SURFACE_DISCOVERY.md). `reportPath`: where `--write` puts the generated
   catalog (default `docs/SURFACES.md`). Every surface declares `@surface
   <capability> - <summary>`, or `@primitive <reason>` for a shared building
   block. A capability owns exactly one surface; renaming to dodge the collision
