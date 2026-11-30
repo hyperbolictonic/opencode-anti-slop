@@ -399,6 +399,8 @@ Manual setup in ${target} (one-time):
    Add --classify to filter non-UI candidates with a model (cached in .anti-slop/,
    which belongs in .gitignore).
    Experimental reuse finder:      node scripts/anti-slop/find-reuse.mjs "<job>"
+   Dead exports (nothing imports):  node scripts/anti-slop/find-reuse.mjs --unused
+   (`--list` adds a usage tier per export: shared 2+, local 1, unused 0.)
    Without OpenCode Go, keys go in anti-slop.local.json (gitignored):
    { "reuse": { "apiKey": "..." } }
 

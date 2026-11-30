@@ -45,7 +45,7 @@ import InstallCommand from '../components/InstallCommand.astro';
 <code>node scripts/anti-slop/find-reuse.mjs "start a conversation"</code>
 </pre>
 </div>
-<p>It ranks declared surfaces, documented exports and installed dependencies. <code>--semantic</code> is experimental: free decision models are tried first, then the paid fallback, then the lexical answer if none is available. After a change, <code>reuse-scope</code> flags a new surface or capability; <code>/reuse</code> verifies the closest candidate by reading it.</p>
+<p>It ranks declared surfaces, documented exports and installed dependencies. Each export shows a usage tier from the import graph — <code>shared</code> (two or more importing modules), <code>local</code> (one) or <code>unused</code> (none, listed by <code>--unused</code>) — and ranking breaks ties toward shared entries. <code>--semantic</code> is experimental: free decision models are tried first, then the paid fallback, then the lexical answer if none is available. After a change, <code>reuse-scope</code> flags a new surface or capability; <code>/reuse</code> verifies the closest candidate by reading it.</p>
 <p><a href="https://github.com/hyperbolictonic/opencode-anti-slop#tuning-per-repo-anti-slopconfigjson">Reuse configuration and limits ↗</a></p>
 </section>
 <section id="scope">

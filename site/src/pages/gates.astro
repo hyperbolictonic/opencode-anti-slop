@@ -50,7 +50,7 @@ import GateExample from '../components/GateExample.astro';
 <div class="two">
 <article class="rule">
 <h3>Reuse finder</h3>
-<p><code>find-reuse</code> ranks declared surfaces, documented exports and installed dependencies against a plain-language job. Lexical is offline; the semantic pass is experimental.</p>
+<p><code>find-reuse</code> ranks declared surfaces, documented exports and installed dependencies against a plain-language job. Each export carries a usage tier from the import graph — <code>shared</code>, <code>local</code> or <code>unused</code> — and <code>--unused</code> lists dead exports. Lexical is offline; the semantic pass is experimental.</p>
 </article>
 <article class="rule">
 <h3>Reuse trigger</h3>

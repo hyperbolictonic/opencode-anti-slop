@@ -51,10 +51,15 @@ Re-run the check, then:
 ## 4. Verify and report
 
 ```sh
-node scripts/anti-slop/find-reuse.mjs --list
+node scripts/anti-slop/find-reuse.mjs --list     # 4th column = usage tier
+node scripts/anti-slop/find-reuse.mjs --unused   # documented exports nothing imports
 node scripts/anti-slop/reuse-scope.mjs --base HEAD
 npm run gates        # or the repo's equivalent
 ```
+
+From 0.5, `--list` appends a usage tier (`shared` / `local` / `unused`) as a
+fourth tab-separated field. If the repo parses that output, tell the user to
+ignore the extra field or switch to `--json`.
 
 Report: version before/after, files changed, gates run, and anything still
 manual (AGENTS.md not approved, surface baseline pending, missing key).

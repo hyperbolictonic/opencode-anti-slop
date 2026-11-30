@@ -116,6 +116,22 @@ committed config:
 `guruModels` does the same and finally inherits the session model. Free models
 being unavailable is normal, not an error.
 
+### 5. Reuse output changed in 0.5
+
+`find-reuse --list` prints a fourth column: the usage tier.
+
+```
+export  export:src/lib/date.ts#formatDate  Format a date.  shared
+```
+
+- `shared` = two or more importing modules, `local` = one, `unused` = none.
+- If a script or agent parses that output, split on tabs and ignore the fourth
+  field, or use `--json`.
+- `find-reuse --unused` lists documented exports nothing imports — index
+  hygiene, advisory. Nothing fails a build.
+- Ranking now breaks coverage ties toward shared entries; the previous ranking
+  is otherwise unchanged.
+
 ## Verify
 
 ```sh
