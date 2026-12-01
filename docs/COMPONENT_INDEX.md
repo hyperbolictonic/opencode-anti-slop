@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 32 files, 134 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 32 files, 136 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (134)
+## Modules (136)
 
 | File | Export | When to use |
 |---|---|---|
@@ -45,6 +45,8 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/check-surfaces.mjs` | `rankSurfaces` | Rank declared surfaces against a plain-language job description. |
 | `anti-slop/check-surfaces.mjs` | `collectSurfaces` | Every declared surface, primitive and undeclared surface under `srcAbs`. |
 | `anti-slop/check-ui-guidelines.mjs` | `detect` | Every finding in one source, with the rule id attached. |
+| `anti-slop/check-ui-guidelines.mjs` | `ruleSeverity` | Severity for one rule; anything unrecognised falls back to warn. |
+| `anti-slop/check-ui-guidelines.mjs` | `validateRules` | Config problems a typo would otherwise hide: an unknown rule id (disabled |
 | `anti-slop/check-ui-guidelines.mjs` | `applySeverity` | Apply config severities; `off` rules are skipped, default is warn. |
 | `anti-slop/check-ui-guidelines.mjs` | `collectFindings` | All findings under a scan root, with severities applied. |
 | `anti-slop/check-ui-guidelines.mjs` | `RULES` | Rule table. Each check returns [{ line, message }]. |

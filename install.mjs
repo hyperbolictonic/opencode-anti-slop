@@ -275,6 +275,8 @@ if (!existsSync(configDest)) {
     modularity: { src: 'src', maxFileLines: 500, maxFunctionLines: 80, maxClassMethods: 10 },
     docs: { src: 'src', ignorePaths: [], ignoreExports: [] },
     imports: { deny: [] },
+    affordances: { src: 'src', reportPath: 'docs/AFFORDANCES.md', allow: [] },
+    uiGuidelines: { src: 'src', rules: {} },
     review: { enabled: wantReviewer },
   };
   const merged = mergeStarterConfig(base, preset?.config ?? null);

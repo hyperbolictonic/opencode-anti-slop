@@ -276,10 +276,34 @@ export function detect(source, fileName = 'file.tsx') {
   return found;
 }
 
+const SEVERITIES = new Set(['warn', 'error', 'off']);
+
+/** Severity for one rule; anything unrecognised falls back to warn. */
+export function ruleSeverity(rules, rule) {
+  const value = rules?.[rule];
+  return SEVERITIES.has(value) ? value : 'warn';
+}
+
+/**
+ * Config problems a typo would otherwise hide: an unknown rule id (disabled
+ * nothing, silently) and an unknown severity (behaved as warn while printing
+ * the misspelling). Both are reported, neither throws.
+ */
+export function validateRules(rules = {}) {
+  const known = new Set(RULES.map((rule) => rule.id));
+  const unknownRules = [];
+  const badSeverities = [];
+  for (const [rule, severity] of Object.entries(rules ?? {})) {
+    if (!known.has(rule)) unknownRules.push(rule);
+    else if (!SEVERITIES.has(severity)) badSeverities.push(`${rule}=${JSON.stringify(severity)}`);
+  }
+  return { unknownRules, badSeverities };
+}
+
 /** Apply config severities; `off` rules are skipped, default is warn. */
 export function applySeverity(findings, rules = {}) {
   return findings
-    .map((finding) => ({ ...finding, severity: rules[finding.rule] ?? 'warn' }))
+    .map((finding) => ({ ...finding, severity: ruleSeverity(rules, finding.rule) }))
     .filter((finding) => finding.severity !== 'off');
 }
 
@@ -328,6 +352,18 @@ function main() {
   }
 
   const rules = cfg.rules && typeof cfg.rules === 'object' ? cfg.rules : {};
+  const { unknownRules, badSeverities } = validateRules(rules);
+  if (unknownRules.length > 0) {
+    console.error(
+      `[warn] uiGuidelines.rules: unknown rule id(s): ${unknownRules.join(', ')} - ignored. ` +
+        'Run with --list to see the ids.',
+    );
+  }
+  if (badSeverities.length > 0) {
+    console.error(
+      `[warn] uiGuidelines.rules: severity must be "warn", "error" or "off": ${badSeverities.join(', ')} - treated as warn.`,
+    );
+  }
   const { findings, scanned } = collectFindings(srcAbs, rules);
 
   const errors = findings.filter((finding) => finding.severity === 'error');

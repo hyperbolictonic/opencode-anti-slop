@@ -12,7 +12,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-import { applySeverity, detect, RULES } from './check-ui-guidelines.mjs';
+import { applySeverity, detect, RULES, validateRules } from './check-ui-guidelines.mjs';
 
 const GATE = fileURLToPath(new URL('./check-ui-guidelines.mjs', import.meta.url));
 const ids = (source) => detect(source).map((finding) => finding.rule);
@@ -50,6 +50,30 @@ test('applySeverity: default warn, off rules removed', () => {
   assert.equal(applySeverity(findings)[0].severity, 'warn');
   assert.equal(applySeverity(findings, { 'ui.img-alt': 'error' })[0].severity, 'error');
   assert.deepEqual(applySeverity(findings, { 'ui.img-alt': 'off' }), []);
+});
+
+test('validateRules: a typo in the id or the severity is reported, not hidden', () => {
+  assert.deepEqual(validateRules({ 'ui.img-alt': 'error' }), { unknownRules: [], badSeverities: [] });
+  assert.deepEqual(validateRules({ 'ui.img-altt': 'error' }), { unknownRules: ['ui.img-altt'], badSeverities: [] });
+  assert.deepEqual(validateRules({ 'ui.img-alt': 'Error' }), { unknownRules: [], badSeverities: ['ui.img-alt="Error"'] });
+  // An unrecognised severity must behave as warn rather than printing the misspelling.
+  const findings = [{ rule: 'ui.img-alt', file: 'a.tsx', line: 1, message: 'x' }];
+  assert.equal(applySeverity(findings, { 'ui.img-alt': 'Error' })[0].severity, 'warn');
+});
+
+test('CLI: config typos warn on stderr and still exit 0', () => {
+  const root = fixture({ 'src/a.tsx': '<img src="x" />' });
+  try {
+    writeFileSync(
+      path.join(root, 'anti-slop.config.json'),
+      JSON.stringify({ uiGuidelines: { rules: { 'ui.no-such-rule': 'error' } } }),
+    );
+    const run1 = run(root);
+    assert.equal(run1.status, 0, run1.stderr);
+    assert.match(run1.stderr, /unknown rule id\(s\): ui\.no-such-rule/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test('CLI: warnings exit 0, error rules exit 1, --report-only exits 0', () => {
