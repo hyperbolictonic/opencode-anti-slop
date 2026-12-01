@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 30 files, 122 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 30 files, 123 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (122)
+## Modules (123)
 
 | File | Export | When to use |
 |---|---|---|
@@ -97,6 +97,7 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/review-scope.mjs` | `reviewDecision` | Decide whether a review is warranted. Pure: no printing, no exit. |
 | `anti-slop/run-project-checks.mjs` | `detectPackageManager` | Detect the package manager from the lockfile present in `dir`. |
 | `anti-slop/run-project-checks.mjs` | `typecheckCommand` | The local-binary execution for `tsc --noEmit`, per package manager. |
+| `anti-slop/run-project-checks.mjs` | `cleanGitEnv` | Environment for the project's own commands. Git hooks export GIT_DIR (and |
 | `anti-slop/surface-candidates.mjs` | `findCandidates` | Candidates in one file. `declarations` comes from `scanDeclarations`, so the |
 | `anti-slop/surface-candidates.mjs` | `collectCandidates` | Every candidate under a scan root, with the number of files read and the |
 | `anti-slop/surface-candidates.mjs` | `printCandidates` | Print the candidate list; high confidence, then shell-reachable, then path. |
