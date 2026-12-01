@@ -173,6 +173,19 @@
           "description": "globs of files allowed to implement an interaction without declaring an owner (vendored or generated code)."
         }
       }
+    },
+    "uiGuidelines": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Deterministic UI checks lifted from the MIT Web Interface Guidelines (pinned commit 434b7f9). Every rule defaults to warn; set a rule to \"error\" to fail or \"off\" to disable it.",
+      "properties": {
+        "src": { "type": "string", "default": "src" },
+        "rules": {
+          "type": "object",
+          "description": "per-rule severity: warn (default), error, or off. Unknown rule ids are ignored with a warning.",
+          "additionalProperties": { "enum": ["warn", "error", "off"] }
+        }
+      }
     }
   }
 }
