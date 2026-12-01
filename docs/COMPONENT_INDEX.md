@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 30 files, 122 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 31 files, 129 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (122)
+## Modules (129)
 
 | File | Export | When to use |
 |---|---|---|
@@ -17,6 +17,13 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/baseline.mjs` | `compareSets` | Compare an identity set (e.g. cycle keys) against a baseline array. |
 | `anti-slop/baseline.mjs` | `baselineGate` | Shared ratchet flow for count-based gates (duplicates/docs/modularity). |
 | `anti-slop/baseline.mjs` | `BASELINE_FILE` | Default baseline path: gates auto-ratchet when this file exists at the repo root. |
+| `anti-slop/check-affordances.mjs` | `extractAffordances` | Every `@affordance` declaration in one file, with its line. |
+| `anti-slop/check-affordances.mjs` | `signaturesIn` | Signature kinds a file implements directly. Comments are stripped first, so a |
+| `anti-slop/check-affordances.mjs` | `newSignatures` | Kinds implemented now but not at the base revision, for the reuse trigger. |
+| `anti-slop/check-affordances.mjs` | `collectAffordances` | Every declared owner and every untagged implementation under `srcAbs`. |
+| `anti-slop/check-affordances.mjs` | `findCollisions` | Capabilities declared by more than one file, with all the claimants. |
+| `anti-slop/check-affordances.mjs` | `untagged` | Untagged implementations minus the paths the repo has allowlisted. |
+| `anti-slop/check-affordances.mjs` | `SIGNATURES` | Interaction implementations worth owning once. Patterns match source, not JSX usage. |
 | `anti-slop/check-class-literals.mjs` | `normaliseClassList` | Sort tokens so `a b` and `b a` are the same literal; drop interpolations. |
 | `anti-slop/check-class-literals.mjs` | `extractClassLiterals` | Normalised className literals in one source: [{ value, line }]. |
 | `anti-slop/check-docs-links.mjs` | `repoMarkdownFiles` | Repo-relative .md files, excluding tooling and generated noise. |
