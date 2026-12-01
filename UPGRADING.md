@@ -135,6 +135,24 @@ export  export:src/lib/date.ts#formatDate  Format a date.  shared
 - Ranking now breaks coverage ties toward shared entries; the previous ranking
   is otherwise unchanged.
 
+### 6. Adopting aliases and the affordance gate
+
+- **Aliases** are read from the root `tsconfig*.json` automatically (single-`*`
+  patterns). If aliases live somewhere else, add
+  `"imports": { "aliases": { "@/*": ["src/*"] } }` to `anti-slop.config.json`.
+  The import gate and the reuse usage tiers share the map, so cycles and
+  `shared` counts now include aliased imports.
+- **Barrel re-exports** count as importers of the original export. As a result
+  `find-reuse --unused` becomes accurate for alias/barrel codebases and its
+  count drops (59 -> 15 on the reporting project). That is the fix, not a
+  regression.
+- **Affordances** is a new gate: a component implementing a drag, split, tab
+  strip, modal or menu declares `@affordance <capability> - <summary>`, and two
+  owners of one capability fail. Adopt with
+  `check-affordances.mjs --candidates` (advisory list), tag the real owners or
+  add genuine exceptions to `affordances.allow`, then run the gate.
+  `--write` generates `docs/AFFORDANCES.md`.
+
 ## Verify
 
 ```sh
