@@ -159,6 +159,20 @@
         "src": { "type": "string", "default": "src", "description": "directory scanned for surface declarations. .tsx/.jsx use name suffixes (Dialog/View/Pane/Sheet) or explicit tags; .ts/.js/.mjs/.cjs require an explicit @surface/@primitive tag. The --candidates mode is advisory discovery for non-JSX UIs." },
         "reportPath": { "type": "string", "default": "docs/SURFACES.md", "description": "generated catalog written by --write" }
       }
+    },
+    "affordances": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Interaction gate: a component that implements a drag, split, tab strip, modal or menu owns it with @affordance <capability> - <summary>, and one capability has exactly one owner.",
+      "properties": {
+        "src": { "type": "string", "default": "src" },
+        "reportPath": { "type": "string", "default": "docs/AFFORDANCES.md", "description": "generated ledger written by --write" },
+        "allow": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "globs of files allowed to implement an interaction without declaring an owner (vendored or generated code)."
+        }
+      }
     }
   }
 }

@@ -392,6 +392,8 @@ Manual setup in ${target} (one-time):
    - Before adding a file, export or dependency: state the job in user terms and run
      \`node scripts/anti-slop/find-reuse.mjs "<job>"\`; extend a match or say why it is new.
      Every new dialog/view/pane/sheet also needs \`@surface <capability> - <summary>\`.
+     A component that implements a drag, split, tab strip, modal or menu owns it with
+     \`@affordance <capability> - <summary>\`; if an owner already exists, reuse it.
    - When adding or extending a feature: load \`feature-architecture\`; keep it additive
      (one slice + one registration) and reversible, with characterisation tests for any
      changed behaviour.
@@ -404,6 +406,7 @@ Manual setup in ${target} (one-time):
      "dupes": "node scripts/anti-slop/check-duplicates.mjs",
      "surfaces": "node scripts/anti-slop/check-surfaces.mjs",
      "find:surface": "node scripts/anti-slop/check-surfaces.mjs --find",
+     "affordances": "node scripts/anti-slop/check-affordances.mjs",
      "reuse": "node scripts/anti-slop/find-reuse.mjs",
      "reuse:scope": "node scripts/anti-slop/reuse-scope.mjs"
    }
@@ -418,6 +421,8 @@ Manual setup in ${target} (one-time):
 
 4. Generate the first inventory:  node scripts/anti-slop/generate-component-index.mjs
    Generate the surface catalog:   node scripts/anti-slop/check-surfaces.mjs --write
+   Generate the affordance ledger: node scripts/anti-slop/check-affordances.mjs --write
+   Untagged gestures, advisory:    node scripts/anti-slop/check-affordances.mjs --candidates
    Existing repo with untagged dialogs? Grandfather them once:
    node scripts/anti-slop/check-surfaces.mjs --update-baseline
    UI built from .ts/HTML instead of JSX? Find the entry points first:
