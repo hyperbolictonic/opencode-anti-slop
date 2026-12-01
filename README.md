@@ -414,6 +414,11 @@ scripts/anti-slop/
                                 drag, split, tab strip, modal or menu owns it
                                 with @affordance; two owners of one capability
                                 fail. Writes docs/AFFORDANCES.md.
+  check-ui-guidelines.mjs       UI gate: 13 source-decidable rules (outline,
+                                transition-all, icon-button labels, clickable
+                                divs, paste blocking, img alt/dimensions, zoom,
+                                ellipsis, drag affordance, reduced motion, intl,
+                                min-w-0). Warn by default; per-rule error/off.
   check-modularity.mjs          Monolith gate: file >500 / function >80 lines,
                                 class >10 methods. Per-file mode for git hooks.
   check-imports.mjs             Import-boundary gate: circular dependencies
@@ -536,6 +541,16 @@ your tuning. Editor autocomplete:
   in `allow` (globs, for vendored or generated code). `reportPath` is the ledger
   `--write` generates, default `docs/AFFORDANCES.md`. `--candidates` lists
   untagged implementations without failing.
+- **`uiGuidelines`** - `src` (default `src`) and `rules`: per-rule severity for
+  the 13 source-decidable UI checks (`warn` default, `error` opts in, `off`
+  disables). Covers outline-none without a focus ring, transition-all, icon-only
+  buttons without a label, clickable divs, blocked paste, missing img alt or
+  dimensions, disabled zoom, `...` literals, pointer drags without
+  select-none/touch-none, animation without prefers-reduced-motion, `toLocale*`
+  without a locale, and flex-1 truncation without min-w-0. `--update-baseline`
+  records current error counts so adoption needs no cleanup PR. Judgement rules
+  and the MIT attribution (Vercel Web Interface Guidelines, pinned commit
+  `434b7f9`) live in [docs/UI-REVIEW.md](docs/UI-REVIEW.md).
 - **`surfaces`** — `src`: directory scanned for `*Dialog`/`*View`/`*Pane`/
   `*Sheet` exports in `.tsx` and `.jsx`, plus **any export tagged `@surface` or
   `@primitive` in `.tsx`, `.jsx`, `.ts`, `.js`, `.mjs` or `.cjs`**. Declarations

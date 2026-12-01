@@ -407,6 +407,7 @@ Manual setup in ${target} (one-time):
      "surfaces": "node scripts/anti-slop/check-surfaces.mjs",
      "find:surface": "node scripts/anti-slop/check-surfaces.mjs --find",
      "affordances": "node scripts/anti-slop/check-affordances.mjs",
+      "ui:guidelines": "node scripts/anti-slop/check-ui-guidelines.mjs",
      "reuse": "node scripts/anti-slop/find-reuse.mjs",
      "reuse:scope": "node scripts/anti-slop/reuse-scope.mjs"
    }
@@ -423,6 +424,9 @@ Manual setup in ${target} (one-time):
    Generate the surface catalog:   node scripts/anti-slop/check-surfaces.mjs --write
    Generate the affordance ledger: node scripts/anti-slop/check-affordances.mjs --write
    Untagged gestures, advisory:    node scripts/anti-slop/check-affordances.mjs --candidates
+   UI guidelines (warn-first):     node scripts/anti-slop/check-ui-guidelines.mjs
+   Per-rule opt-in: anti-slop.config.json "uiGuidelines": { "rules": { "ui.outline-none": "error" } }
+   Adopt on an existing repo:       node scripts/anti-slop/check-ui-guidelines.mjs --update-baseline
    Existing repo with untagged dialogs? Grandfather them once:
    node scripts/anti-slop/check-surfaces.mjs --update-baseline
    UI built from .ts/HTML instead of JSX? Find the entry points first:

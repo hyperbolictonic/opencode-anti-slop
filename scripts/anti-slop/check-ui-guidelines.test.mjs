@@ -1,0 +1,126 @@
+/**
+ * Tests for the UI guidelines gate: one fixture per rule (positive), an allowed
+ * form per rule (negative), warn/error/off severities, baseline adoption, and
+ * the kit itself staying clean.
+ */
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+import { applySeverity, detect, RULES } from './check-ui-guidelines.mjs';
+
+const GATE = fileURLToPath(new URL('./check-ui-guidelines.mjs', import.meta.url));
+const ids = (source) => detect(source).map((finding) => finding.rule);
+
+test('rule table: thirteen rules, unique ids', () => {
+  assert.equal(RULES.length, 13);
+  assert.equal(new Set(RULES.map((rule) => rule.id)).size, 13);
+});
+
+const CASES = [
+  ['ui.outline-none', '<button aria-label="x" className="rounded outline-none" />', '<button aria-label="x" className="outline-none focus-visible:ring-2" />'],
+  ['ui.transition-all', '<div className="transition-all" />', '<div className="transition-[opacity,transform]" />'],
+  ['ui.icon-button-label', '<button><Icon /></button>', '<button aria-label="Close"><Icon /></button>'],
+  ['ui.click-div', '<div onClick={() => go()} />', '<div role="button" onClick={() => go()} />'],
+  ['ui.paste-blocked', '<input onPaste={(e) => e.preventDefault()} />', '<input onPaste={(e) => log(e)} />'],
+  ['ui.img-alt', '<img src="x" width={10} height={10} />', '<img src="x" alt="" width={10} height={10} />'],
+  ['ui.img-dimensions', '<img src="x" alt="" />', '<img src="x" alt="" width={10} height={10} />'],
+  ['ui.zoom-disabled', '<meta name="viewport" content="width=device-width, user-scalable=no" />', '<meta name="viewport" content="width=device-width" />'],
+  ['ui.ellipsis', "const label = 'Loading...';", 'const label = "Loading…";'],
+  ['ui.drag-affordance', 'el.setPointerCapture(1);', 'el.setPointerCapture(1); // select-none touch-none'],
+  ['ui.reduced-motion', "const css = '@keyframes spin { to { transform: rotate(1turn) } }';", 'const css = "@media (prefers-reduced-motion: reduce) { }";'],
+  ['ui.hardcoded-intl', 'const s = d.toLocaleDateString();', "const s = d.toLocaleDateString('en-GB');"],
+  ['ui.min-w-0', '<div className="flex-1 truncate" />', '<div className="flex-1 truncate min-w-0" />'],
+];
+
+for (const [rule, bad, good] of CASES) {
+  test(`${rule}: one fixture fails, the allowed form passes`, () => {
+    assert.deepEqual(ids(bad), [rule], `expected only ${rule} for: ${bad}`);
+    assert.deepEqual(ids(good), [], `expected no findings for: ${good}`);
+  });
+}
+
+test('applySeverity: default warn, off rules removed', () => {
+  const findings = [{ rule: 'ui.img-alt', file: 'a.tsx', line: 1, message: 'x' }];
+  assert.equal(applySeverity(findings)[0].severity, 'warn');
+  assert.equal(applySeverity(findings, { 'ui.img-alt': 'error' })[0].severity, 'error');
+  assert.deepEqual(applySeverity(findings, { 'ui.img-alt': 'off' }), []);
+});
+
+test('CLI: warnings exit 0, error rules exit 1, --report-only exits 0', () => {
+  const root = fixture({ 'src/a.tsx': '<img src="x" />' });
+  try {
+    const warn = run(root);
+    assert.equal(warn.status, 0, warn.stderr);
+    assert.match(warn.stdout, /ui\.img-alt/);
+    assert.match(warn.stdout, /Warnings do not fail/);
+
+    writeFileSync(path.join(root, 'anti-slop.config.json'), JSON.stringify({ uiGuidelines: { rules: { 'ui.img-alt': 'error' } } }));
+    const fail = run(root);
+    assert.equal(fail.status, 1, fail.stderr);
+    assert.equal(run(root, ['--report-only']).status, 0);
+
+    writeFileSync(path.join(root, 'anti-slop.config.json'), JSON.stringify({ uiGuidelines: { rules: { 'ui.img-alt': 'off' } } }));
+    const off = run(root);
+    assert.equal(off.status, 0);
+    assert.doesNotMatch(off.stdout, /ui\.img-alt/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('CLI: --update-baseline lets an existing repo adopt the gate', () => {
+  const root = fixture({ 'src/a.tsx': '<img src="x" />' });
+  try {
+    writeFileSync(
+      path.join(root, 'anti-slop.config.json'),
+      JSON.stringify({ uiGuidelines: { rules: { 'ui.img-alt': 'error' } } }),
+    );
+    assert.equal(run(root, ['--update-baseline']).status, 0);
+    assert.equal(run(root).status, 0, 'baselined errors do not fail');
+
+    writeFileSync(path.join(root, 'src/b.tsx'), '<img src="y" />');
+    assert.equal(run(root).status, 1, 'new debt fails even with a baseline');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('CLI: --list prints every rule', () => {
+  const root = fixture({ 'src/a.tsx': '<div />' });
+  try {
+    const list = run(root, ['--list']);
+    assert.equal(list.status, 0);
+    for (const rule of RULES) assert.match(list.stdout, new RegExp(rule.id.replace(/\./g, '\\.')));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('the kit itself has no findings (no JSX sources, gate stays inert)', () => {
+  const result = spawnSync(process.execPath, [GATE, '--src', 'scripts/anti-slop'], {
+    cwd: path.resolve(fileURLToPath(new URL('../..', import.meta.url))),
+    encoding: 'utf8',
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /0 UI guideline finding|INERT/);
+});
+
+function fixture(files) {
+  const root = mkdtempSync(path.join(tmpdir(), 'antislop-ui-'));
+  for (const [rel, content] of Object.entries(files)) {
+    const target = path.join(root, rel);
+    mkdirSync(path.dirname(target), { recursive: true });
+    writeFileSync(target, content);
+  }
+  return root;
+}
+
+function run(root, args = []) {
+  return spawnSync(process.execPath, [GATE, ...args], { cwd: root, encoding: 'utf8' });
+}
