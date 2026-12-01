@@ -37,7 +37,7 @@ const KNOWN_SECTION_KEYS = {
   duplicates: new Set(['src', 'minTokens', 'threshold', 'maxDuplicatedLines', 'ignore', 'includeTests']),
   modularity: new Set(['src', 'maxFileLines', 'maxFunctionLines', 'maxClassMethods', 'maxExportsPerFile', 'softFactor', 'maxExceptions', 'ignorePaths']),
   docs: new Set(['src', 'ignorePaths', 'ignoreExports']),
-  imports: new Set(['src', 'deny']),
+  imports: new Set(['src', 'deny', 'aliases']),
   classLiterals: new Set(['src', 'minOccurrences', 'allow']),
   review: new Set(['enabled', 'maxFiles', 'maxLines', 'riskPaths', 'autonomy']),
   encoding: new Set(['ignorePaths']),

@@ -400,7 +400,8 @@ scripts/anti-slop/
                                 free decision model first, paid fallback,
                                 direct endpoint when no OpenCode CLI.
   reuse-usage.mjs               Who imports which export, and whether the imported
-                                binding is used (wiring) or only imported.
+                                binding is used (wiring) or only imported. Counts
+                                path aliases and named re-exports.
   eval-reuse.mjs                Scores the reuse shortlist on a labelled job set:
                                 precision@k with and without the usage tie-break.
   reuse-scope.mjs               Free diff trigger: flags a new surface file, a
@@ -413,7 +414,8 @@ scripts/anti-slop/
                                 class >10 methods. Per-file mode for git hooks.
   check-imports.mjs             Import-boundary gate: circular dependencies
                                 (default) plus configurable layer rules
-                                (imports.deny). Per-file cycles are tree-wide.
+                                (imports.deny). Resolves tsconfig path aliases.
+                                Per-file cycles are tree-wide.
   check-docs.mjs                Docs gate: fails when exports lack a one-line
                                 "When to use" JSDoc. Per-file mode for hooks.
   check-encoding.mjs            Encoding guard: fails on double-encoded UTF-8
@@ -626,6 +628,12 @@ your tuning. Editor autocomplete:
   importing a file matching `forbid` is a violation. With no rules, the import
   gate still detects circular dependencies and says so. Deny violations are
   never baselined.
+- **`imports.aliases`** — a `paths`-style map (`{ "@/*": ["src/*"] }`) relative
+  to the repo root, for projects that keep path aliases somewhere other than
+  `tsconfig*.json`. Aliases are read from the root `tsconfig*.json` first and
+  used by both the import gate and the reuse usage tiers, so an `@/` import
+  counts exactly like its relative form. Only the single-`*` pattern is
+  supported.
 - **`review`** — the optional independent reviewer, not a gate:
   `enabled` (default true) is the global switch — `false` means "this repo
   already has a review system", and `review-scope.mjs` then prints
