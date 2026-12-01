@@ -2,7 +2,7 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-34 modules, 136 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
+34 modules, 137 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
 
 | Module | Exports |
 |---|---|
@@ -12,7 +12,7 @@
 | `anti-slop/check-docs-links.mjs` | 5: repoMarkdownFiles, githubSlug, headingSlugs, extractLinks, checkMarkdown |
 | `anti-slop/check-encoding.mjs` | 5: isSuspectMojibake, hasCorruptionMarkers, utf8ToCp1252String, repairDoubleEncodedUtf8, hasUtf8Bom |
 | `anti-slop/check-imports.mjs` | 4: loadAliases, resolveSpecifier, buildImportGraph, findCycles |
-| `anti-slop/check-ui-guidelines.mjs` | 6: detect, ruleSeverity, validateRules, applySeverity, collectFindings, RULES |
+| `anti-slop/check-ui-guidelines.mjs` | 7: detect, ruleSeverity, validateRules, applySeverity, collectFindings, vendorIgnorePaths, RULES |
 | `anti-slop/cli.mjs` | 9: parseFlags, bootstrapGate, collectPathFiles, toScanRelative, resolveScanTarget, gateArgs, applyIgnorePaths, globToRegex, … (9) |
 | `anti-slop/config.mjs` | 2: scanExtensions, loadConfig |
 | `anti-slop/eval-reuse.mjs` | 1: scoreRanking |

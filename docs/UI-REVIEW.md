@@ -38,6 +38,17 @@ Every rule defaults to `warn`; opt in per rule:
 On an existing repo, `--update-baseline` records current `error` counts so
 adoption needs no cleanup PR; new debt still fails.
 
+`ignorePaths` (globs) exempts files, and the exemption is printed:
+
+```jsonc
+"uiGuidelines": { "ignorePaths": ["**/components/ui/**", "vendor/**"] }
+```
+
+Omitted, and a shadcn `components.json` present? Its `aliases.ui` directory is
+exempted automatically, with a note saying so — vendored primitives are fixed
+upstream, and silencing a rule would hide the same defect in first-party code.
+`"ignorePaths": []` disables even that default.
+
 ## Advisory checklist (not the gate)
 
 Typography and layout — `text-wrap: balance`, heading hierarchy, safe areas,

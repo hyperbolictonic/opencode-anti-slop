@@ -12,7 +12,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-import { applySeverity, detect, RULES, validateRules } from './check-ui-guidelines.mjs';
+import { applySeverity, detect, RULES, validateRules, vendorIgnorePaths } from './check-ui-guidelines.mjs';
 
 const GATE = fileURLToPath(new URL('./check-ui-guidelines.mjs', import.meta.url));
 const ids = (source) => detect(source).map((finding) => finding.rule);
@@ -121,6 +121,67 @@ test('CLI: --list prints every rule', () => {
     const list = run(root, ['--list']);
     assert.equal(list.status, 0);
     for (const rule of RULES) assert.match(list.stdout, new RegExp(rule.id.replace(/\./g, '\\.')));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('CLI: uiGuidelines.ignorePaths exempts files and prints the exemption', () => {
+  const root = fixture({
+    'src/app/panel.tsx': '<img src="a" />',
+    'src/vendor/widget.tsx': '<img src="b" />',
+  });
+  try {
+    writeFileSync(
+      path.join(root, 'anti-slop.config.json'),
+      JSON.stringify({ uiGuidelines: { ignorePaths: ['vendor/**'] } }),
+    );
+    const run1 = run(root);
+    assert.equal(run1.status, 0, run1.stderr);
+    assert.match(run1.stdout, /Ignoring 1 file\(s\) matching uiGuidelines\.ignorePaths \(vendor\/\*\*\)/);
+    assert.match(run1.stdout, /app\/panel\.tsx/);
+    assert.doesNotMatch(run1.stdout, /vendor\/widget\.tsx/, 'an ignored file must not report findings');
+    assert.match(run1.stdout, /in 1 file\(s\)/, 'the scanned count must exclude ignored files');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('vendorIgnorePaths: the shadcn marker names the vendor dir, no marker means no exemption', () => {
+  const root = fixture({ 'src/app/panel.tsx': '<div />' });
+  try {
+    assert.deepEqual(vendorIgnorePaths(root), [], 'no components.json -> no default exemption');
+    writeFileSync(
+      path.join(root, 'components.json'),
+      JSON.stringify({ aliases: { ui: '@/components/ui' } }),
+    );
+    assert.deepEqual(vendorIgnorePaths(root), ['**/components/ui/**']);
+    writeFileSync(path.join(root, 'components.json'), '{ broken');
+    assert.deepEqual(vendorIgnorePaths(root), [], 'a broken marker must not invent an exemption');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('CLI: the shadcn vendor default applies, and an explicit [] turns it off', () => {
+  const root = fixture({
+    'components.json': JSON.stringify({ aliases: { ui: '@/components/ui' } }),
+    'src/components/ui/button.tsx': '<img src="x" />',
+    'src/app/panel.tsx': '<img src="y" alt="" width={1} height={1} />',
+  });
+  try {
+    const byDefault = run(root);
+    assert.equal(byDefault.status, 0, byDefault.stderr);
+    assert.match(byDefault.stdout, /components\.json found: ignoring \*\*\/components\/ui\/\*\*/);
+    assert.doesNotMatch(byDefault.stdout, /components\/ui\/button\.tsx/);
+
+    writeFileSync(
+      path.join(root, 'anti-slop.config.json'),
+      JSON.stringify({ uiGuidelines: { ignorePaths: [] } }),
+    );
+    const disabled = run(root);
+    assert.match(disabled.stdout, /components\/ui\/button\.tsx/, '[] means no exemptions at all');
+    assert.doesNotMatch(disabled.stdout, /components\.json found/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

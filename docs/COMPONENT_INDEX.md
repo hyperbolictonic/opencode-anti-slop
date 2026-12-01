@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 34 files, 136 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 34 files, 137 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (136)
+## Modules (137)
 
 | File | Export | When to use |
 |---|---|---|
@@ -45,6 +45,7 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/check-ui-guidelines.mjs` | `validateRules` | Config problems a typo would otherwise hide: an unknown rule id (disabled |
 | `anti-slop/check-ui-guidelines.mjs` | `applySeverity` | Apply config severities; `off` rules are skipped, default is warn. |
 | `anti-slop/check-ui-guidelines.mjs` | `collectFindings` | All findings under a scan root, with severities applied. |
+| `anti-slop/check-ui-guidelines.mjs` | `vendorIgnorePaths` | Vendor roots detected from a marker, never guessed from a folder name. |
 | `anti-slop/check-ui-guidelines.mjs` | `RULES` | Rule table. Each check returns [{ line, message }]. |
 | `anti-slop/cli.mjs` | `parseFlags` | Parse CLI flags uniformly across gate scripts. |
 | `anti-slop/cli.mjs` | `bootstrapGate` | Common gate bootstrap: handle -h/--help with `usage`, parse flags per `spec`, |

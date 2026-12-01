@@ -180,6 +180,11 @@
       "description": "Deterministic UI checks lifted from the MIT Web Interface Guidelines (pinned commit 434b7f9). Every rule defaults to warn; set a rule to \"error\" to fail or \"off\" to disable it.",
       "properties": {
         "src": { "type": "string", "default": "src" },
+        "ignorePaths": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "globs excluded from the scan, printed like the other gates. Omit it and a components.json shadcn marker defaults to its aliases.ui directory; [] disables even that default."
+        },
         "rules": {
           "type": "object",
           "description": "per-rule severity: warn (default), error, or off. Unknown rule ids are ignored with a warning.",

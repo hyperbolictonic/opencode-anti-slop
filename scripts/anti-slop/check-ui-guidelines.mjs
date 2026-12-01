@@ -27,7 +27,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { walk } from './lib.mjs';
-import { gateArgs } from './cli.mjs';
+import { applyIgnorePaths, gateArgs } from './cli.mjs';
 import { loadConfig } from './config.mjs';
 import { baselineGate } from './baseline.mjs';
 
@@ -308,14 +308,82 @@ export function applySeverity(findings, rules = {}) {
 }
 
 /** All findings under a scan root, with severities applied. */
-export function collectFindings(srcAbs, rules = {}) {
-  const files = walk(srcAbs, srcAbs, { extensions: EXTENSIONS });
+export function collectFindings(srcAbs, rules = {}, { ignorePaths = [] } = {}) {
+  const walked = walk(srcAbs, srcAbs, { extensions: EXTENSIONS });
+  // Same helper the other gates use, so the exemption is printed rather than
+  // silent: "Ignoring N file(s) matching uiGuidelines.ignorePaths (...)".
+  const files = applyIgnorePaths(walked, ignorePaths, {
+    label: 'uiGuidelines.ignorePaths',
+    src: srcAbs,
+  });
   const findings = [];
   for (const file of files) {
     const source = readFileSync(file.full, 'utf8');
     findings.push(...applySeverity(detect(source, file.rel), rules));
   }
   return { findings, scanned: files.length };
+}
+
+/**
+ * Vendor roots detected from a marker, never guessed from a folder name.
+ *
+ * A shadcn install ships `components.json` naming where its primitives live
+ * (`aliases.ui`, e.g. `@/components/ui`). Those files are vendored: a missing
+ * focus ring is fixed upstream, and a repo adopting the gate should not have to
+ * rediscover that on day one. Derived from the project's own alias, so the
+ * exemption follows its layout; a repo without the marker gets no exemption.
+ */
+export function vendorIgnorePaths(root) {
+  const marker = path.join(root, 'components.json');
+  if (!existsSync(marker)) return [];
+  try {
+    const config = JSON.parse(readFileSync(marker, 'utf8').replace(/^\uFEFF/, ''));
+    const ui = config?.aliases?.ui;
+    if (typeof ui !== 'string' || ui.trim() === '') return [];
+    const aliased = ui.startsWith('@') || ui.startsWith('~');
+    const tail = (aliased ? ui.slice(ui.indexOf('/') + 1) : ui).replace(/^\/+|\/+$/g, '');
+    return tail ? [`**/${tail}/**`] : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Config problems a typo would otherwise hide: an unknown rule id (which would
+ * silently disable nothing) and an unknown severity (which would behave as warn
+ * while printing the misspelling). Reported, never fatal.
+ */
+function reportConfigProblems(rules) {
+  const { unknownRules, badSeverities } = validateRules(rules);
+  if (unknownRules.length > 0) {
+    console.error(
+      `[warn] uiGuidelines.rules: unknown rule id(s): ${unknownRules.join(', ')} - ignored. ` +
+        'Run with --list to see the ids.',
+    );
+  }
+  if (badSeverities.length > 0) {
+    console.error(
+      `[warn] uiGuidelines.rules: severity must be "warn", "error" or "off": ${badSeverities.join(', ')} - treated as warn.`,
+    );
+  }
+}
+
+/**
+ * Ignore globs: an explicit `ignorePaths` wins (`[]` means "no exemptions at
+ * all"); otherwise a shadcn marker exempts its own primitives, announced once so
+ * the exemption is never silent.
+ */
+function resolveIgnorePaths(cfg) {
+  const configured = Array.isArray(cfg.ignorePaths) ? cfg.ignorePaths : null;
+  if (configured !== null) return configured;
+  const vendor = vendorIgnorePaths(process.cwd());
+  if (vendor.length > 0) {
+    console.log(
+      `[note] components.json found: ignoring ${vendor.join(', ')} by default (vendored shadcn\n` +
+        '       primitives - fixes belong upstream). Set uiGuidelines.ignorePaths to change it, or [] to disable.',
+    );
+  }
+  return vendor;
 }
 
 function main() {
@@ -352,19 +420,9 @@ function main() {
   }
 
   const rules = cfg.rules && typeof cfg.rules === 'object' ? cfg.rules : {};
-  const { unknownRules, badSeverities } = validateRules(rules);
-  if (unknownRules.length > 0) {
-    console.error(
-      `[warn] uiGuidelines.rules: unknown rule id(s): ${unknownRules.join(', ')} - ignored. ` +
-        'Run with --list to see the ids.',
-    );
-  }
-  if (badSeverities.length > 0) {
-    console.error(
-      `[warn] uiGuidelines.rules: severity must be "warn", "error" or "off": ${badSeverities.join(', ')} - treated as warn.`,
-    );
-  }
-  const { findings, scanned } = collectFindings(srcAbs, rules);
+  const ignorePaths = resolveIgnorePaths(cfg);
+  reportConfigProblems(rules);
+  const { findings, scanned } = collectFindings(srcAbs, rules, { ignorePaths });
 
   const errors = findings.filter((finding) => finding.severity === 'error');
   const byFile = {};

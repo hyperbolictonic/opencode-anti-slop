@@ -193,6 +193,33 @@ skills, commands, agents, the CI template), writing the marker **last**.
 If your repo is marked 0.6.1 but `scripts/anti-slop/check-affordances.mjs` is
 missing, that is this bug - one re-run of the same command repairs it.
 
+### 9. Vendored UI components are exempted, and say so
+
+`uiGuidelines` now takes `ignorePaths` (globs), printed like every other gate's
+exemption:
+
+```
+Ignoring 31 file(s) matching uiGuidelines.ignorePaths (**/components/ui/**).
+```
+
+When `ignorePaths` is **omitted** and a shadcn `components.json` exists, the
+directory named by its `aliases.ui` is exempted automatically, with a note:
+
+```
+[note] components.json found: ignoring **/components/ui/** by default (vendored shadcn
+       primitives - fixes belong upstream). Set uiGuidelines.ignorePaths to change it, or [] to disable.
+```
+
+- Vendored component libraries are the common first-day case: a missing focus
+  ring in `components/ui/dialog.tsx` is fixed upstream, and silencing the rule
+  instead would also hide the same defect in your own code.
+- The exemption follows the marker's own alias, so a project that keeps its
+  primitives elsewhere is handled without a hard-coded folder name.
+- `"ignorePaths": []` turns the default off. Other vendor roots (`vendor/**`,
+  `third_party/**`) are one config line away rather than guessed from a name: a
+  first-party folder called `vendor/` would otherwise be exempted silently.
+- `--report-only` still reports, so nothing starts failing on upgrade.
+
 ## Verify
 
 ```sh
