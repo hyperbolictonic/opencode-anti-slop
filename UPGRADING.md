@@ -160,7 +160,7 @@ export  export:src/lib/date.ts#formatDate  Format a date.  shared
   `toLocale*` without a locale, and flex-1 truncation without min-w-0. Adopt
   with `--update-baseline`, then opt a rule into failing:
   `"uiGuidelines": { "rules": { "ui.outline-none": "error" } }`. Judgement rules
-  and the MIT attribution are in [docs/UI-REVIEW.md](UI-REVIEW.md).
+  and the MIT attribution are in [docs/UI-REVIEW.md](docs/UI-REVIEW.md).
 
 ## Verify
 
