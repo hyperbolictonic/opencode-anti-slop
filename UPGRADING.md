@@ -135,7 +135,7 @@ export  export:src/lib/date.ts#formatDate  Format a date.  shared
 - Ranking now breaks coverage ties toward shared entries; the previous ranking
   is otherwise unchanged.
 
-### 6. Adopting aliases and the affordance gate
+### 6. Adopting aliases, the affordance gate and UI guidelines
 
 - **Aliases** are read from the root `tsconfig*.json` automatically (single-`*`
   patterns). If aliases live somewhere else, add
@@ -152,6 +152,15 @@ export  export:src/lib/date.ts#formatDate  Format a date.  shared
   `check-affordances.mjs --candidates` (advisory list), tag the real owners or
   add genuine exceptions to `affordances.allow`, then run the gate.
   `--write` generates `docs/AFFORDANCES.md`.
+- **UI guidelines** is a new gate that warns by default, so it does not fail an
+  existing repo on day one. Its 13 rules cover outline-none without a focus
+  ring, transition-all, icon-only buttons without a label, clickable divs,
+  blocked paste, img alt/dimensions, disabled zoom, `...` literals, pointer
+  drags without select-none/touch-none, animation without reduced-motion,
+  `toLocale*` without a locale, and flex-1 truncation without min-w-0. Adopt
+  with `--update-baseline`, then opt a rule into failing:
+  `"uiGuidelines": { "rules": { "ui.outline-none": "error" } }`. Judgement rules
+  and the MIT attribution are in [docs/UI-REVIEW.md](UI-REVIEW.md).
 
 ## Verify
 
