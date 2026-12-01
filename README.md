@@ -60,8 +60,14 @@ npx opencode-anti-slop --hooks
 > **npm >= 11 and installing from GitHub instead of npm?** Use
 > `npx --allow-git=all github:hyperbolictonic/opencode-anti-slop --hooks`.
 > The `--allow-git=all` flag is npm's gate for git-hosted packages; older npm
-> runs without it. `--force` overwrites previously installed kit files; an
-> explicit target dir can be passed as the first argument.
+> runs without it. An explicit target dir can be passed as the first argument.
+>
+> **Upgrading:** re-running the same command on a repo that already has
+> `scripts/anti-slop/kit-version.json` replaces the kit-owned files — scripts,
+> skills, commands, agents and the CI template — and leaves `AGENTS.md`,
+> `opencode.json` and `anti-slop.config.json` alone. `--force` is only needed
+> when there is no marker (a repo that already has a `.opencode/` from somewhere
+> else).
 
 Manual equivalent (clone first, no npm involvement):
 
@@ -798,7 +804,8 @@ warning on non-JS languages instead of passing silently.
 
 Everyday use is identical to the default install — agents follow the skills,
 pre-commit/pre-push enforce, `/audit-ui` sweeps. Updating a preset install is
-the same npx command with `--force`; removing it is deleting `.opencode/`,
+the same npx command (no flag: a detected kit is refreshed in place); removing
+it is deleting `.opencode/`,
 `scripts/anti-slop/`, the hooks, and the CI file.
 
 **Preset status:** every manifest carries `"status"`. `stable` presets are

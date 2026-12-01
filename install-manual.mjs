@@ -1,0 +1,110 @@
+/**
+ * install-manual.mjs
+ *
+ * The one-time setup the installer cannot do for you: the AGENTS.md block,
+ * package scripts, lint wiring, baseline commands and hook advice. Kept apart
+ * from install.mjs so the copy logic stays readable and this text can grow
+ * without pushing the installer over the file budget.
+ *
+ * The text is split into sections rather than one 87-line template literal:
+ * a single function that long trips the function line budget, and the fix is a
+ * smaller function, never a bigger budget.
+ */
+
+/** Step 1: the protocol block to paste into AGENTS.md. */
+const AGENTS_SECTION = `1. AGENTS.md — add:
+   ${'```markdown'}
+   ## Anti-slop skills
+   - Before creating any new component, hook, or utility: load the \`reuse-before-create\` skill.
+   - When building/refactoring React UI: load \`react-composition-patterns\`.
+   - When touching state/effects/memo/context: load \`react-state-and-effects\`.
+   - Before marking any coding task complete: run the \`verify-clean-code\` checklist.
+   - A cited blocker is a claim: reproduce it before acting (\`verify-claims\`) — no
+     \`--no-verify\`, no weakened gate, no fix for an unverified "bug".
+   - Before adding a file, export or dependency: state the job in user terms and run
+     \`node scripts/anti-slop/find-reuse.mjs "<job>"\`; extend a match or say why it is new.
+     Every new dialog/view/pane/sheet also needs \`@surface <capability> - <summary>\`.
+     A component that implements a drag, split, tab strip, modal or menu owns it with
+     \`@affordance <capability> - <summary>\`; if an owner already exists, reuse it.
+   - When adding or extending a feature: load \`feature-architecture\`; keep it additive
+     (one slice + one registration) and reversible, with characterisation tests for any
+     changed behaviour.
+   ${'```'}
+
+`;
+
+/** Step 2: the npm script aliases for the gates. */
+const SCRIPTS_SECTION = `2. package.json scripts:
+   ${'```json'}
+   "scripts:anti-slop": {
+     "index": "node scripts/anti-slop/generate-component-index.mjs",
+     "dupes": "node scripts/anti-slop/check-duplicates.mjs",
+     "surfaces": "node scripts/anti-slop/check-surfaces.mjs",
+     "find:surface": "node scripts/anti-slop/check-surfaces.mjs --find",
+     "affordances": "node scripts/anti-slop/check-affordances.mjs",
+     "ui:guidelines": "node scripts/anti-slop/check-ui-guidelines.mjs",
+     "reuse": "node scripts/anti-slop/find-reuse.mjs",
+     "reuse:scope": "node scripts/anti-slop/reuse-scope.mjs"
+   }
+   ${'```'}
+   (flatten to plain keys if you prefer: "index:components", "check:dupes")
+
+`;
+
+/** Steps 3-6: lint wiring, baseline commands, hooks, layer rules. */
+const WORKFLOW_SECTION = `3. ESLint: enable eslint-plugin-react-hooks (and the React Compiler eslint
+   plugin if the project uses the compiler) so hook misuse fails in the linter.
+   Consider ignoring the vendored gate scripts from your repo lint:
+   \`{ ignores: ['scripts/anti-slop/**'] }\` in eslint.config — they are
+   self-linted by this kit's own CI.
+
+4. Generate the first inventory:  node scripts/anti-slop/generate-component-index.mjs
+   Generate the surface catalog:   node scripts/anti-slop/check-surfaces.mjs --write
+   Generate the affordance ledger: node scripts/anti-slop/check-affordances.mjs --write
+   Untagged gestures, advisory:    node scripts/anti-slop/check-affordances.mjs --candidates
+   UI guidelines (warn-first):     node scripts/anti-slop/check-ui-guidelines.mjs
+   Per-rule opt-in: anti-slop.config.json "uiGuidelines": { "rules": { "ui.outline-none": "error" } }
+   Adopt on an existing repo:       node scripts/anti-slop/check-ui-guidelines.mjs --update-baseline
+   Existing repo with untagged dialogs? Grandfather them once:
+   node scripts/anti-slop/check-surfaces.mjs --update-baseline
+   UI built from .ts/HTML instead of JSX? Find the entry points first:
+   node scripts/anti-slop/check-surfaces.mjs --candidates
+   Add --classify to filter non-UI candidates with a model (cached in .anti-slop/,
+   which belongs in .gitignore).
+   Experimental reuse finder:      node scripts/anti-slop/find-reuse.mjs "<job>"
+   Dead exports (nothing imports):  node scripts/anti-slop/find-reuse.mjs --unused
+   (--list adds a usage tier per export: shared 2+, local 1, unused 0.)
+   Without OpenCode Go, keys go in anti-slop.local.json (gitignored):
+   { "reuse": { "apiKey": "..." } }
+
+5. Git gates (recommended):  git init && node scripts/anti-slop/install-hooks.mjs
+   - pre-commit: modularity + docs on staged files (blocking), duplicate/import reports
+   - pre-push: full duplicate + import gates + lint/typecheck/test via run-project-checks
+   - /audit-ui in OpenCode produces a prioritized refactor plan from the same checks
+
+6. Layer direction (imports.deny): the import gate detects cycles out of the box;
+   it enforces layer direction once you declare rules in anti-slop.config.json.
+   Starter rules to adapt (paths must match your layout):
+
+   "imports": { "deny": [
+     { "from": "src/components/**", "forbid": "src/collections/**" },
+     { "from": "src/app/**", "forbid": "src/collections/**" },
+     { "from": "src/access/**", "forbid": "src/app/**" }
+   ] }
+
+   With no rules the gate prints a cycles-only notice so a green result is never
+   mistaken for full architectural enforcement.
+
+Found a flaw in the anti-slop system itself - a misleading rule, a gate false
+positive/negative, a broken installer or preset? (Not this project's own code.)
+Ask your human to file it at the kit's queue, with the command and output:
+https://github.com/hyperbolictonic/opencode-anti-slop/issues
+`;
+
+/** Print the manual setup steps for `target`. */
+export function printManualSteps(target) {
+  console.log(`
+Manual setup in ${target} (one-time):
+
+${AGENTS_SECTION}${SCRIPTS_SECTION}${WORKFLOW_SECTION}`);
+}

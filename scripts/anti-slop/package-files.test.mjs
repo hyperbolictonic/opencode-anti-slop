@@ -29,6 +29,8 @@ const RUNTIME_FILES = [
   '.opencode/agents/code-reviewer.md',
   '.opencode/agents/reuse-guru.md',
   'scripts/anti-slop/config.mjs',
+  'install-gitignore.mjs',
+  'install-manual.mjs',
 ];
 
 /** True when a `files` entry ships the given repo-relative path. */
@@ -190,6 +192,71 @@ test('installer: the retired deslop-reviewer agent is removed on upgrade', () =>
       'two reviewers side by side is the failure mode the retirement exists to prevent',
     );
     assert.ok(existsSync(path.join(dir, '.opencode', 'agents', 'code-reviewer.md')));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('installer: a detected kit is upgraded in place, not just re-stamped', () => {
+  // Regression: 0.6.0 wrote kit-version.json before copying the kit-owned files
+  // and skipped every existing one, so `npx opencode-anti-slop@latest` on an
+  // existing install stamped the new version while scripts/anti-slop stayed old.
+  // check-affordances.mjs simply did not exist afterwards.
+  const dir = installInto();
+  try {
+    const scripts = path.join(dir, 'scripts', 'anti-slop');
+    const marker = path.join(scripts, 'kit-version.json');
+    const newGate = path.join(scripts, 'check-affordances.mjs');
+    assert.ok(existsSync(newGate), 'the fresh install must ship the new gate');
+
+    // Recreate the damaged state: old marker, new gate missing, a stale script.
+    writeFileSync(marker, JSON.stringify({ version: '0.5.0' }));
+    rmSync(newGate);
+    writeFileSync(path.join(scripts, 'config.mjs'), '// stale 0.5.0 body\n');
+    // Files the installer must never take over:
+    writeFileSync(path.join(dir, 'AGENTS.md'), '# hand-written protocol\n');
+    writeFileSync(path.join(dir, 'anti-slop.config.json'), JSON.stringify({ modularity: { maxFileLines: 300 } }));
+
+    const run = spawnSync(process.execPath, [path.join(ROOT, 'install.mjs'), '.', '--for', 'default'], {
+      cwd: dir,
+      encoding: 'utf8',
+    });
+    assert.equal(run.status, 0, run.stderr);
+
+    assert.match(run.stdout, /\[upgrade\] 0\.5\.0 -> /, 'an upgrade must be announced, not a silent skip');
+    assert.ok(existsSync(newGate), 'the gate added in the new version must arrive');
+    assert.doesNotMatch(
+      readFileSync(path.join(scripts, 'config.mjs'), 'utf8'),
+      /stale 0\.5\.0 body/,
+      'gate scripts must be replaced, not skipped',
+    );
+    assert.equal(JSON.parse(readFileSync(marker, 'utf8')).version, pkg.version);
+    assert.equal(readFileSync(path.join(dir, 'AGENTS.md'), 'utf8'), '# hand-written protocol\n');
+    assert.deepEqual(
+      JSON.parse(readFileSync(path.join(dir, 'anti-slop.config.json'), 'utf8')),
+      { modularity: { maxFileLines: 300 } },
+      'a tuned config must survive an upgrade',
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('installer: without a kit marker, existing files are still skipped', () => {
+  // The upgrade rule must not become "clobber anything": a repo that has its own
+  // .opencode/commands (no kit marker) keeps them unless --force.
+  const dir = installInto((d) => {
+    const commands = path.join(d, '.opencode', 'commands');
+    mkdirSync(commands, { recursive: true });
+    writeFileSync(path.join(commands, 'audit-ui.md'), 'team-owned command\n');
+    rmSync(path.join(d, 'scripts'), { recursive: true, force: true });
+  }, ['.', '--for', 'default']);
+  try {
+    assert.equal(
+      readFileSync(path.join(dir, '.opencode', 'commands', 'audit-ui.md'), 'utf8'),
+      'team-owned command\n',
+      'no marker means no kit-owned overwrite',
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

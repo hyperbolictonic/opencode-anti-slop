@@ -33,6 +33,8 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statS
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { availablePresetNames, resolvePreset, mergeStarterConfig } from './presets/resolve.mjs';
+import { ensureGitignore } from './install-gitignore.mjs';
+import { printManualSteps } from './install-manual.mjs';
 
 const kitRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)));
 const presetsDir = path.join(kitRoot, 'presets');
@@ -45,7 +47,7 @@ function printHelp() {
     '',
     '  target-dir      defaults to the current directory',
     `  --for           install a framework preset (available: ${names.join(', ')})`,
-    '  --force         overwrite kit files that already exist in the target',
+    '  --force         overwrite existing files even when no installed kit is detected',
     '  --hooks         also install the git pre-commit gate (requires .git)',
     '  --review-model  model for the optional deslop-reviewer subagent (default: inherit the session model)',
     '  --no-reviewer   skip the reviewer agent entirely',
@@ -105,6 +107,38 @@ if (kitTarget === target) {
   process.exit(1);
 }
 
+// --- installed-kit detection --------------------------------------------------
+// kit-version.json is written by a completed install and is the marker /upgrade
+// reads. Its presence means the repo already runs the kit, so kit-owned files are
+// refreshed in place: an upgrade must never stamp the new version while leaving
+// the old gates behind. (0.6.0 could: the marker said 0.6.1 while
+// scripts/anti-slop was still 0.5.0 and check-affordances.mjs was absent.)
+const kitPackage = JSON.parse(readFileSync(path.join(kitRoot, 'package.json'), 'utf8'));
+const markerPath = path.join(target, 'scripts', 'anti-slop', 'kit-version.json');
+
+/** Version recorded by a completed install, or null when there is no marker. */
+function installedVersion() {
+  try {
+    return JSON.parse(readFileSync(markerPath, 'utf8').replace(/^\uFEFF/, '')).version ?? null;
+  } catch {
+    return null;
+  }
+}
+
+const installed = installedVersion();
+const upgrading = installed !== null;
+if (upgrading) {
+  const label =
+    installed === kitPackage.version
+      ? `[reinstall] ${installed}`
+      : `[upgrade] ${installed} -> ${kitPackage.version}`;
+  console.log(
+    `${label}: replacing kit-owned files (scripts/anti-slop, .opencode/skills, ` +
+      '.opencode/commands, .opencode/agents, the CI template).',
+  );
+  console.log('            AGENTS.md, opencode.json and anti-slop.config.json are left alone.');
+}
+
 // --- preset selection ---------------------------------------------------------
 let selectedSkills = null; // null = every skill in the kit
 let preset = null;
@@ -125,8 +159,18 @@ if (forPreset) {
   }
 }
 
-const copyOverwrite = (src, dest) => {
-  if (existsSync(dest) && !force) {
+/**
+ * Copy a kit-owned path into the target.
+ *
+ * `kitOwned` paths are the kit's to replace, but only once a kit install is
+ * detected: a fresh install still must not stamp over a file the target already
+ * has (another skills pack, a hand-written command), and --force still overrides
+ * everything. Local edits inside `scripts/anti-slop` are not preserved on
+ * upgrade - that is what "kit-owned" means here.
+ */
+const copyOverwrite = (src, dest, { kitOwned = false } = {}) => {
+  const replace = force || (kitOwned && upgrading);
+  if (existsSync(dest) && !replace) {
     console.error(`[skip] ${dest} already exists (use --force to overwrite)`);
     return false;
   }
@@ -143,7 +187,7 @@ mkdirSync(skillsDest, { recursive: true });
 for (const entry of readdirSync(skillsSrc, { withFileTypes: true })) {
   if (!entry.isDirectory() || !existsSync(path.join(skillsSrc, entry.name, 'SKILL.md'))) continue;
   if (selectedSkills && !selectedSkills.has(entry.name)) continue;
-  copyOverwrite(path.join(skillsSrc, entry.name), path.join(skillsDest, entry.name));
+  copyOverwrite(path.join(skillsSrc, entry.name), path.join(skillsDest, entry.name), { kitOwned: true });
 }
 if (selectedSkills) {
   for (const name of selectedSkills) {
@@ -162,7 +206,7 @@ if (preset?.skillsDir && existsSync(preset.skillsDir)) {
   console.log(`[preset] installing preset-local skills from ${path.relative(kitRoot, preset.skillsDir)}`);
   for (const entry of readdirSync(preset.skillsDir, { withFileTypes: true })) {
     if (entry.isDirectory() && existsSync(path.join(preset.skillsDir, entry.name, 'SKILL.md'))) {
-      copyOverwrite(path.join(preset.skillsDir, entry.name), path.join(skillsDest, entry.name));
+      copyOverwrite(path.join(preset.skillsDir, entry.name), path.join(skillsDest, entry.name), { kitOwned: true });
     }
   }
 }
@@ -171,23 +215,14 @@ if (preset?.skillsDir && existsSync(preset.skillsDir)) {
 const scriptsSrc = path.join(kitRoot, 'scripts', 'anti-slop');
 const scriptsDest = path.join(target, 'scripts', 'anti-slop');
 mkdirSync(path.dirname(scriptsDest), { recursive: true });
-copyOverwrite(scriptsSrc, scriptsDest);
-
-// Record what was installed so /upgrade can tell whether the repo is behind.
-// The kit's own scripts directory never carries this file.
-const kitPackage = JSON.parse(readFileSync(path.join(kitRoot, 'package.json'), 'utf8'));
-writeFileSync(
-  path.join(scriptsDest, 'kit-version.json'),
-  `${JSON.stringify({ version: kitPackage.version }, null, 2)}\n`,
-);
-console.log(`[ok] kit ${kitPackage.version} installed (scripts/anti-slop/kit-version.json)`);
+copyOverwrite(scriptsSrc, scriptsDest, { kitOwned: true });
 
 // --- CI workflow template -----------------------------------------------------
 const templateSrc = path.join(kitRoot, 'templates', 'anti-slop-ci.yml');
 const templateDest = path.join(target, '.github', 'workflows', 'anti-slop.yml');
 if (existsSync(templateSrc)) {
   mkdirSync(path.dirname(templateDest), { recursive: true });
-  copyOverwrite(templateSrc, templateDest);
+  copyOverwrite(templateSrc, templateDest, { kitOwned: true });
 }
 
 // --- commands ----------------------------------------------------------------
@@ -198,7 +233,7 @@ const commandsDest = path.join(target, '.opencode', 'commands');
 mkdirSync(commandsDest, { recursive: true });
 for (const entry of readdirSync(commandsSrc, { withFileTypes: true })) {
   if (entry.isFile() && entry.name.endsWith('.md')) {
-    copyOverwrite(path.join(commandsSrc, entry.name), path.join(commandsDest, entry.name));
+    copyOverwrite(path.join(commandsSrc, entry.name), path.join(commandsDest, entry.name), { kitOwned: true });
   }
 }
 
@@ -242,7 +277,7 @@ if (wantReviewer) {
 
     for (const entry of readdirSync(agentsSrc, { withFileTypes: true })) {
       if (!entry.isFile() || !entry.name.endsWith('.md')) continue;
-      copyOverwrite(path.join(agentsSrc, entry.name), path.join(agentsDest, entry.name));
+      copyOverwrite(path.join(agentsSrc, entry.name), path.join(agentsDest, entry.name), { kitOwned: true });
     }
 
     const reviewerFile = path.join(agentsDest, 'code-reviewer.md');
@@ -262,6 +297,14 @@ if (wantReviewer) {
 } else {
   console.log('[skip] optional code reviewer — review.enabled will be false in the starter config');
 }
+
+// --- install marker ------------------------------------------------------------
+// Record what was installed so /upgrade can tell whether the repo is behind.
+// Written LAST, after every kit-owned copy: the marker is the completion stamp,
+// not an aspiration. Stamping it before the copies is how 0.6.0 could leave a
+// repo marked 0.6.1 whose gate scripts were still 0.5.0.
+writeFileSync(markerPath, `${JSON.stringify({ version: kitPackage.version }, null, 2)}\n`);
+console.log(`[ok] kit ${kitPackage.version} installed (scripts/anti-slop/kit-version.json)`);
 
 // --- starter config -----------------------------------------------------------
 // Scaffold anti-slop.config.json when the target has none, so the tuning
@@ -354,116 +397,10 @@ function ensureOpencodeInstructions(target) {
 ensureOpencodeInstructions(target);
 
 // --- .gitignore ---------------------------------------------------------------
-// Keys and the model cache must never be committed. Respect an existing file:
-// append only the missing entries, never rewrite or duplicate.
-const IGNORE_ENTRIES = ['anti-slop.local.json', '.anti-slop/'];
-
-function ensureGitignore(dir) {
-  const file = path.join(dir, '.gitignore');
-  const existing = existsSync(file) ? readFileSync(file, 'utf8') : '';
-  const withoutSlash = (line) => line.trim().replace(/\/+$/, '');
-  const present = new Set(existing.split(/\r?\n/).map(withoutSlash));
-  const missing = IGNORE_ENTRIES.filter((entry) => !present.has(withoutSlash(entry)));
-  if (missing.length === 0) {
-    console.log('[ok] .gitignore already ignores anti-slop.local.json and .anti-slop/');
-    return;
-  }
-  const lead = existing && !existing.endsWith('\n') ? '\n' : '';
-  const gap = existing ? '\n' : '';
-  writeFileSync(
-    file,
-    `${existing}${lead}${gap}# anti-slop: local keys and model cache\n${missing.join('\n')}\n`,
-  );
-  console.log(`[ok] ${file} (ignores ${missing.join(', ')})`);
-}
-
 ensureGitignore(target);
 
-console.log(`
-Manual setup in ${target} (one-time):
-
-1. AGENTS.md — add:
-   ${'```markdown'}
-   ## Anti-slop skills
-   - Before creating any new component, hook, or utility: load the \`reuse-before-create\` skill.
-   - When building/refactoring React UI: load \`react-composition-patterns\`.
-   - When touching state/effects/memo/context: load \`react-state-and-effects\`.
-   - Before marking any coding task complete: run the \`verify-clean-code\` checklist.
-   - A cited blocker is a claim: reproduce it before acting (\`verify-claims\`) — no
-     \`--no-verify\`, no weakened gate, no fix for an unverified "bug".
-   - Before adding a file, export or dependency: state the job in user terms and run
-     \`node scripts/anti-slop/find-reuse.mjs "<job>"\`; extend a match or say why it is new.
-     Every new dialog/view/pane/sheet also needs \`@surface <capability> - <summary>\`.
-     A component that implements a drag, split, tab strip, modal or menu owns it with
-     \`@affordance <capability> - <summary>\`; if an owner already exists, reuse it.
-   - When adding or extending a feature: load \`feature-architecture\`; keep it additive
-     (one slice + one registration) and reversible, with characterisation tests for any
-     changed behaviour.
-   ${'```'}
-
-2. package.json scripts:
-   ${'```json'}
-   "scripts:anti-slop": {
-     "index": "node scripts/anti-slop/generate-component-index.mjs",
-     "dupes": "node scripts/anti-slop/check-duplicates.mjs",
-     "surfaces": "node scripts/anti-slop/check-surfaces.mjs",
-     "find:surface": "node scripts/anti-slop/check-surfaces.mjs --find",
-     "affordances": "node scripts/anti-slop/check-affordances.mjs",
-      "ui:guidelines": "node scripts/anti-slop/check-ui-guidelines.mjs",
-     "reuse": "node scripts/anti-slop/find-reuse.mjs",
-     "reuse:scope": "node scripts/anti-slop/reuse-scope.mjs"
-   }
-   ${'```'}
-   (flatten to plain keys if you prefer: "index:components", "check:dupes")
-
-3. ESLint: enable eslint-plugin-react-hooks (and the React Compiler eslint
-   plugin if the project uses the compiler) so hook misuse fails in the linter.
-   Consider ignoring the vendored gate scripts from your repo lint:
-   \`{ ignores: ['scripts/anti-slop/**'] }\` in eslint.config — they are
-   self-linted by this kit's own CI.
-
-4. Generate the first inventory:  node scripts/anti-slop/generate-component-index.mjs
-   Generate the surface catalog:   node scripts/anti-slop/check-surfaces.mjs --write
-   Generate the affordance ledger: node scripts/anti-slop/check-affordances.mjs --write
-   Untagged gestures, advisory:    node scripts/anti-slop/check-affordances.mjs --candidates
-   UI guidelines (warn-first):     node scripts/anti-slop/check-ui-guidelines.mjs
-   Per-rule opt-in: anti-slop.config.json "uiGuidelines": { "rules": { "ui.outline-none": "error" } }
-   Adopt on an existing repo:       node scripts/anti-slop/check-ui-guidelines.mjs --update-baseline
-   Existing repo with untagged dialogs? Grandfather them once:
-   node scripts/anti-slop/check-surfaces.mjs --update-baseline
-   UI built from .ts/HTML instead of JSX? Find the entry points first:
-   node scripts/anti-slop/check-surfaces.mjs --candidates
-   Add --classify to filter non-UI candidates with a model (cached in .anti-slop/,
-   which belongs in .gitignore).
-   Experimental reuse finder:      node scripts/anti-slop/find-reuse.mjs "<job>"
-   Dead exports (nothing imports):  node scripts/anti-slop/find-reuse.mjs --unused
-   (--list adds a usage tier per export: shared 2+, local 1, unused 0.)
-   Without OpenCode Go, keys go in anti-slop.local.json (gitignored):
-   { "reuse": { "apiKey": "..." } }
-
-5. Git gates (recommended):  git init && node scripts/anti-slop/install-hooks.mjs
-   - pre-commit: modularity + docs on staged files (blocking), duplicate/import reports
-   - pre-push: full duplicate + import gates + lint/typecheck/test via run-project-checks
-   - /audit-ui in OpenCode produces a prioritized refactor plan from the same checks
-
-6. Layer direction (imports.deny): the import gate detects cycles out of the box;
-   it enforces layer direction once you declare rules in anti-slop.config.json.
-   Starter rules to adapt (paths must match your layout):
-
-   "imports": { "deny": [
-     { "from": "src/components/**", "forbid": "src/collections/**" },
-     { "from": "src/app/**", "forbid": "src/collections/**" },
-     { "from": "src/access/**", "forbid": "src/app/**" }
-   ] }
-
-   With no rules the gate prints a cycles-only notice so a green result is never
-   mistaken for full architectural enforcement.
-
-Found a flaw in the anti-slop system itself - a misleading rule, a gate false
-positive/negative, a broken installer or preset? (Not this project's own code.)
-Ask your human to file it at the kit's queue, with the command and output:
-https://github.com/hyperbolictonic/opencode-anti-slop/issues
-`);
+// --- manual steps -------------------------------------------------------------
+printManualSteps(target);
 
 // --- optional hooks ------------------------------------------------------------
 if (wantHooks) {

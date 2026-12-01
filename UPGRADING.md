@@ -21,7 +21,9 @@ current pre-commit/pre-push gates.
 
 ## What updates itself
 
-Re-running the installer overwrites kit-owned files:
+Re-running the installer overwrites kit-owned files, as long as the target already
+carries `scripts/anti-slop/kit-version.json` (the marker a completed install
+writes):
 
 - `scripts/anti-slop/*` (including `find-reuse`, `reuse-scope`, the split modules
   and `kit-version.json`, which records what was installed);
@@ -33,6 +35,8 @@ Re-running the installer overwrites kit-owned files:
   nothing.
 
 It does **not** rewrite `anti-slop.config.json`, `AGENTS.md`, or `.git/hooks`.
+Without the marker (a repo whose `.opencode/` came from somewhere else) existing
+files are still skipped; pass `--force` for that first install.
 
 ## What you must do by hand
 
@@ -175,6 +179,19 @@ export  export:src/lib/date.ts#formatDate  Format a date.  shared
   (`jobTokens`, `rankSurfaces`). The gate file still re-exports all four names,
   so an import from `check-surfaces.mjs` keeps working; pointing at the new
   module is only necessary if you want the scan without the CLI.
+
+### 8. The upgrade command now actually upgrades
+
+`upgrade-check` tells you to re-run `npx opencode-anti-slop@latest`. Through
+0.6.1 that command skipped every existing file, so it stamped `kit-version.json`
+with the new version while `scripts/anti-slop` stayed old - a repo "upgraded"
+from 0.5.0 was marked 0.6.1 with no `check-affordances.mjs` at all.
+
+The installer now detects the marker and replaces kit-owned files (scripts,
+skills, commands, agents, the CI template), writing the marker **last**.
+`AGENTS.md`, `opencode.json` and `anti-slop.config.json` are still left alone.
+If your repo is marked 0.6.1 but `scripts/anti-slop/check-affordances.mjs` is
+missing, that is this bug - one re-run of the same command repairs it.
 
 ## Verify
 
