@@ -162,6 +162,20 @@ export  export:src/lib/date.ts#formatDate  Format a date.  shared
   `"uiGuidelines": { "rules": { "ui.outline-none": "error" } }`. Judgement rules
   and the MIT attribution are in [docs/UI-REVIEW.md](docs/UI-REVIEW.md).
 
+### 7. Config with a byte-order mark, and the split surface modules
+
+- A config file saved with a **UTF-8 BOM** is now read normally. Before, the BOM
+  made the JSON invalid, so `loadConfig` fell back to defaults and every
+  `"error"` rule quietly stopped enforcing. PowerShell 5.1
+  `Set-Content -Encoding utf8` and several editors write that BOM, which is why
+  it is worth re-running your gates after upgrading - they may now enforce what
+  you thought you had already opted into.
+- `check-surfaces.mjs` was split: `surface-extract.mjs` holds the parsing
+  (`extractSurfaces`, `collectSurfaces`) and `surface-rank.mjs` the ranking
+  (`jobTokens`, `rankSurfaces`). The gate file still re-exports all four names,
+  so an import from `check-surfaces.mjs` keeps working; pointing at the new
+  module is only necessary if you want the scan without the CLI.
+
 ## Verify
 
 ```sh

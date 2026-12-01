@@ -16,7 +16,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { buildRegistry, rankReuse } from './reuse-registry.mjs';
-import { rankSurfaces } from './check-surfaces.mjs';
+import { rankSurfaces } from './surface-rank.mjs';
 
 const DEFAULT_LABELS = path.join(
   path.dirname(fileURLToPath(import.meta.url)),

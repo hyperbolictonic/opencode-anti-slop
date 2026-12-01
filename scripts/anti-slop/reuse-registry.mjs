@@ -12,7 +12,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { walk, extractExports } from './lib.mjs';
-import { collectSurfaces, rankSurfaces } from './check-surfaces.mjs';
+import { collectSurfaces } from './surface-extract.mjs';
+import { rankSurfaces } from './surface-rank.mjs';
 import { loadAliases } from './check-imports.mjs';
 import { buildUsage, usageFor } from './reuse-usage.mjs';
 

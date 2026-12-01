@@ -245,6 +245,33 @@ test('config: known keys produce no warning', () => {
   assert.equal(stderr.trim(), '');
 });
 
+test('config: a UTF-8 BOM is tolerated, so error rules still enforce', () => {
+  // PowerShell 5.1 `Set-Content -Encoding utf8` and several editors add one.
+  // Rejecting the file silently restores defaults and stops all enforcement.
+  const dir = mkdtempSync(path.join(tmpdir(), 'antislop-bom-'));
+  // Write the BOM explicitly: writeFileSync with 'utf8' would not add one.
+  writeFileSync(
+    path.join(dir, 'anti-slop.config.json'),
+    `\uFEFF${JSON.stringify({ uiGuidelines: { rules: { 'ui.outline-none': 'error' } } })}`,
+  );
+  try {
+    const run = spawnSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `import { loadConfig } from ${JSON.stringify(CLI_URL)};` +
+          `const c = loadConfig(); console.log(JSON.stringify(c.uiGuidelines?.rules ?? null));`,
+      ],
+      { cwd: dir, encoding: 'utf8' },
+    );
+    assert.doesNotMatch(run.stderr, /Could not parse/);
+    assert.deepEqual(JSON.parse(run.stdout), { 'ui.outline-none': 'error' });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 // --- baseline --update-baseline guard (relocated debt) -----------------------
 
 function captureErrors(fn) {

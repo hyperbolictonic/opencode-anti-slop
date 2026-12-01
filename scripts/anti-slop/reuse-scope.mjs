@@ -20,7 +20,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { loadConfig } from './config.mjs';
-import { extractSurfaces } from './check-surfaces.mjs';
+import { extractSurfaces } from './surface-extract.mjs';
 import { SIGNATURES, newSignatures } from './check-affordances.mjs';
 import { resolveBase } from './review-scope.mjs';
 import { buildRegistry, rankReuse } from './reuse-registry.mjs';

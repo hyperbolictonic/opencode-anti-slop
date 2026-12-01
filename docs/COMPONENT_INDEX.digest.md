@@ -2,7 +2,7 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-32 modules, 136 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
+34 modules, 136 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
 
 | Module | Exports |
 |---|---|
@@ -12,7 +12,6 @@
 | `anti-slop/check-docs-links.mjs` | 5: repoMarkdownFiles, githubSlug, headingSlugs, extractLinks, checkMarkdown |
 | `anti-slop/check-encoding.mjs` | 5: isSuspectMojibake, hasCorruptionMarkers, utf8ToCp1252String, repairDoubleEncodedUtf8, hasUtf8Bom |
 | `anti-slop/check-imports.mjs` | 4: loadAliases, resolveSpecifier, buildImportGraph, findCycles |
-| `anti-slop/check-surfaces.mjs` | 4: extractSurfaces, jobTokens, rankSurfaces, collectSurfaces |
 | `anti-slop/check-ui-guidelines.mjs` | 6: detect, ruleSeverity, validateRules, applySeverity, collectFindings, RULES |
 | `anti-slop/cli.mjs` | 9: parseFlags, bootstrapGate, collectPathFiles, toScanRelative, resolveScanTarget, gateArgs, applyIgnorePaths, globToRegex, … (9) |
 | `anti-slop/config.mjs` | 2: scanExtensions, loadConfig |
@@ -28,7 +27,9 @@
 | `anti-slop/run-project-checks.mjs` | 3: detectPackageManager, typecheckCommand, cleanGitEnv |
 | `anti-slop/surface-candidates.mjs` | 4: findCandidates, collectCandidates, printCandidates, CANDIDATE_EXT |
 | `anti-slop/surface-classify.mjs` | 11: buildClassifyItems, parseDecisions, verifyDecisions, askChat, buildClassifyHttpBody, parseHttpDecisions, loadCache, saveCache, … (11) |
+| `anti-slop/surface-extract.mjs` | 2: extractSurfaces, collectSurfaces |
 | `anti-slop/surface-groups.mjs` | 10: purposeAbove, buildGroupItems, parseJobs, ensureJobs, buildSameScreenBody, buildSameScreenHttpBody, loadGroupCache, suggestGroups, … (10) |
+| `anti-slop/surface-rank.mjs` | 2: jobTokens, rankSurfaces |
 | `anti-slop/surface-reach.mjs` | 3: findRoots, reachability, tierFor |
 | `anti-slop/surface-scan.mjs` | 1: scanDeclarations |
 | `anti-slop/surface-screens.mjs` | 3: extractArtifacts, buildFamilies, screenMap |

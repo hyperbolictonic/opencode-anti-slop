@@ -369,6 +369,10 @@ scripts/anti-slop/
                                 .ts/.js/HTML UIs that have no JSX export to match.
   surface-scan.mjs              Token-level export scan shared by the gate and
                                 the candidate finder (no line regexes).
+  surface-extract.mjs           Source -> surface records: `@surface`/`@primitive`
+                                tags plus JSX suffix detection, with the file walk.
+  surface-rank.mjs              Offline lexical ranking of the catalog against a
+                                plain-language job ("does this already exist?").
   surface-candidates.mjs        Advisory candidate discovery: rendered markup,
                                 injected `window.<name>` entry points, a UI-ish
                                 export name, and `init*`/`boot*` modules that

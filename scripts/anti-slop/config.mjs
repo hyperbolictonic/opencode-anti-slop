@@ -158,9 +158,13 @@ function validateConfig(parsed) {
 export function loadConfig() {
   const file = path.join(process.cwd(), 'anti-slop.config.json');
   if (!existsSync(file)) return {};
+  // A BOM is invisible but makes JSON.parse reject the whole file, which would
+  // silently fall back to defaults - so every `"error"` rule stops enforcing.
+  // PowerShell 5.1 `Set-Content -Encoding utf8` and several editors write one.
+  const raw = readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
   let parsed;
   try {
-    parsed = JSON.parse(readFileSync(file, 'utf8'));
+    parsed = JSON.parse(raw);
   } catch (err) {
     console.error(`[warn] Could not parse anti-slop.config.json (${err.message}); using defaults.`);
     return {};

@@ -2,7 +2,7 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 32 files, 136 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 34 files, 136 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
@@ -40,10 +40,6 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/check-imports.mjs` | `resolveSpecifier` | Resolve an import specifier to a file inside `root`; null for packages/misses. |
 | `anti-slop/check-imports.mjs` | `buildImportGraph` | Build the internal import graph: relFile -> Set<relFile> (relative and aliased imports). |
 | `anti-slop/check-imports.mjs` | `findCycles` | Find circular dependencies. Returns each cycle once, as a chain |
-| `anti-slop/check-surfaces.mjs` | `extractSurfaces` | Every surface declaration in one file. An explicit `@surface`/`@primitive` |
-| `anti-slop/check-surfaces.mjs` | `jobTokens` | Lowercase word tokens, minus stopwords. |
-| `anti-slop/check-surfaces.mjs` | `rankSurfaces` | Rank declared surfaces against a plain-language job description. |
-| `anti-slop/check-surfaces.mjs` | `collectSurfaces` | Every declared surface, primitive and undeclared surface under `srcAbs`. |
 | `anti-slop/check-ui-guidelines.mjs` | `detect` | Every finding in one source, with the rule id attached. |
 | `anti-slop/check-ui-guidelines.mjs` | `ruleSeverity` | Severity for one rule; anything unrecognised falls back to warn. |
 | `anti-slop/check-ui-guidelines.mjs` | `validateRules` | Config problems a typo would otherwise hide: an unknown rule id (disabled |
@@ -126,6 +122,8 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/surface-classify.mjs` | `ageOf` | Human age of an ISO timestamp: '0m', '25m', '2h', '3d'. |
 | `anti-slop/surface-classify.mjs` | `classifyCandidates` | Filter system-reachable candidates with the first model that answers. |
 | `anti-slop/surface-classify.mjs` | `CLASSIFY_MODELS` | Free models, then the paid fallback, then the session model — the same |
+| `anti-slop/surface-extract.mjs` | `extractSurfaces` | Every surface declaration in one file. An explicit `@surface`/`@primitive` |
+| `anti-slop/surface-extract.mjs` | `collectSurfaces` | Every declared surface, primitive and undeclared surface under `srcAbs`. |
 | `anti-slop/surface-groups.mjs` | `purposeAbove` | The "When to use" line above a declaration, or its first doc line. |
 | `anti-slop/surface-groups.mjs` | `buildGroupItems` | One item per candidate file, seeded with a job when classification wrote one. |
 | `anti-slop/surface-groups.mjs` | `parseJobs` | `[{id:"g1",job:"..."}]` from a transcript; tolerant of unquoted keys. |
@@ -136,6 +134,8 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/surface-groups.mjs` | `suggestGroups` | Propose groupings: the DOM map first (deterministic), then the decision model |
 | `anti-slop/surface-groups.mjs` | `printGroups` | Print the proposals, with the files each one covers. |
 | `anti-slop/surface-groups.mjs` | `SAME_JOB_THRESHOLD` | A calibrated decision below this is not treated as "same job". |
+| `anti-slop/surface-rank.mjs` | `jobTokens` | Lowercase word tokens, minus stopwords. |
+| `anti-slop/surface-rank.mjs` | `rankSurfaces` | Rank declared surfaces against a plain-language job description. |
 | `anti-slop/surface-reach.mjs` | `findRoots` | UI and system roots. `files` are the scan entries, so a name heuristic only |
 | `anti-slop/surface-reach.mjs` | `reachability` | Reach sets for the scan root. `ui` is reachable from a UI root, `system` from |
 | `anti-slop/surface-reach.mjs` | `tierFor` | Candidate tier: ui, system (reachable, but not from a UI root), unreached. |
