@@ -131,6 +131,11 @@
       "additionalProperties": false,
       "properties": {
         "src": { "type": "string", "default": "src" },
+        "aliases": {
+          "type": "object",
+          "description": "path aliases for this project, a tsconfig `paths`-style map relative to the repo root. `tsconfig*.json` paths are read automatically; use this only for projects that keep aliases elsewhere.",
+          "additionalProperties": { "type": "array", "items": { "type": "string" } }
+        },
         "deny": {
           "type": "array",
           "description": "dependency-direction rules: a file matching `from` importing a file matching `forbid` is a violation. Never baselined.",

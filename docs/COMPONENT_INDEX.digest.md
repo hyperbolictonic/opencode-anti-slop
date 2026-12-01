@@ -2,7 +2,7 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-30 modules, 120 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
+30 modules, 122 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
 
 | Module | Exports |
 |---|---|
@@ -10,7 +10,7 @@
 | `anti-slop/check-class-literals.mjs` | 2: normaliseClassList, extractClassLiterals |
 | `anti-slop/check-docs-links.mjs` | 5: repoMarkdownFiles, githubSlug, headingSlugs, extractLinks, checkMarkdown |
 | `anti-slop/check-encoding.mjs` | 5: isSuspectMojibake, hasCorruptionMarkers, utf8ToCp1252String, repairDoubleEncodedUtf8, hasUtf8Bom |
-| `anti-slop/check-imports.mjs` | 3: resolveSpecifier, buildImportGraph, findCycles |
+| `anti-slop/check-imports.mjs` | 4: loadAliases, resolveSpecifier, buildImportGraph, findCycles |
 | `anti-slop/check-surfaces.mjs` | 4: extractSurfaces, jobTokens, rankSurfaces, collectSurfaces |
 | `anti-slop/cli.mjs` | 9: parseFlags, bootstrapGate, collectPathFiles, toScanRelative, resolveScanTarget, gateArgs, applyIgnorePaths, globToRegex, … (9) |
 | `anti-slop/config.mjs` | 2: scanExtensions, loadConfig |
@@ -21,7 +21,7 @@
 | `anti-slop/reuse-decision.mjs` | 10: loadReuseConfig, resolveOpencode, buildDecisionBody, buildHttpBody, askOpencode, parseDecision, askHttp, askDecision, … (10) |
 | `anti-slop/reuse-registry.mjs` | 3: buildRegistry, rankReuse, shortlist |
 | `anti-slop/reuse-scope.mjs` | 5: isSurfacePath, nameStatus, capabilitiesIn, newCapabilities, scopeDecision |
-| `anti-slop/reuse-usage.mjs` | 4: parseImports, isWired, buildUsage, usageFor |
+| `anti-slop/reuse-usage.mjs` | 5: parseImports, parseReExports, isWired, buildUsage, usageFor |
 | `anti-slop/review-scope.mjs` | 3: resolveBase, changedFiles, reviewDecision |
 | `anti-slop/run-project-checks.mjs` | 2: detectPackageManager, typecheckCommand |
 | `anti-slop/surface-candidates.mjs` | 4: findCandidates, collectCandidates, printCandidates, CANDIDATE_EXT |

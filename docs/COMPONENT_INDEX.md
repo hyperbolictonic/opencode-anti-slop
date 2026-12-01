@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 30 files, 120 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 30 files, 122 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (120)
+## Modules (122)
 
 | File | Export | When to use |
 |---|---|---|
@@ -29,8 +29,9 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/check-encoding.mjs` | `utf8ToCp1252String` | Simulate the PowerShell failure for tests: decode UTF-8 bytes as CP1252. |
 | `anti-slop/check-encoding.mjs` | `repairDoubleEncodedUtf8` | Reverse UTF-8-as-CP1252 double encoding. Returns the repaired text, or |
 | `anti-slop/check-encoding.mjs` | `hasUtf8Bom` | True when the decoded text starts with a UTF-8 BOM (U+FEFF). |
-| `anti-slop/check-imports.mjs` | `resolveSpecifier` | Resolve a relative specifier to a file inside `root`; null for packages/misses. |
-| `anti-slop/check-imports.mjs` | `buildImportGraph` | Build the internal import graph: relFile -> Set<relFile> (relative imports only). |
+| `anti-slop/check-imports.mjs` | `loadAliases` | Path aliases the project itself declares, most specific first. Reads every |
+| `anti-slop/check-imports.mjs` | `resolveSpecifier` | Resolve an import specifier to a file inside `root`; null for packages/misses. |
+| `anti-slop/check-imports.mjs` | `buildImportGraph` | Build the internal import graph: relFile -> Set<relFile> (relative and aliased imports). |
 | `anti-slop/check-imports.mjs` | `findCycles` | Find circular dependencies. Returns each cycle once, as a chain |
 | `anti-slop/check-surfaces.mjs` | `extractSurfaces` | Every surface declaration in one file. An explicit `@surface`/`@primitive` |
 | `anti-slop/check-surfaces.mjs` | `jobTokens` | Lowercase word tokens, minus stopwords. |
@@ -87,6 +88,7 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/reuse-scope.mjs` | `newCapabilities` | Capabilities declared now but not in the base version of the file. |
 | `anti-slop/reuse-scope.mjs` | `scopeDecision` | Pure decision: which reuse reasons the change produces. |
 | `anti-slop/reuse-usage.mjs` | `parseImports` | Import clauses in one source: [{ spec, names: [{ imported, local }] }]. |
+| `anti-slop/reuse-usage.mjs` | `parseReExports` | Named re-exports in one source: `export { a, b as c } from './x'`. A barrel |
 | `anti-slop/reuse-usage.mjs` | `isWired` | Whether a local binding is referenced outside its own import clause. |
 | `anti-slop/reuse-usage.mjs` | `buildUsage` | Usage per `file#export`: `{ importers, wired }` where both are sets of |
 | `anti-slop/reuse-usage.mjs` | `usageFor` | Usage for one entry: shared (2+ importers), local (1), unused (0). |
