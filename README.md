@@ -410,6 +410,10 @@ scripts/anti-slop/
   upgrade-check.mjs             Read-only upgrade advisor: installed vs latest,
                                 hooks current, AGENTS.md protocol present. Points
                                 at UPGRADING.md; never installs anything.
+  check-affordances.mjs         Interaction gate: a component implementing a
+                                drag, split, tab strip, modal or menu owns it
+                                with @affordance; two owners of one capability
+                                fail. Writes docs/AFFORDANCES.md.
   check-modularity.mjs          Monolith gate: file >500 / function >80 lines,
                                 class >10 methods. Per-file mode for git hooks.
   check-imports.mjs             Import-boundary gate: circular dependencies
@@ -457,6 +461,7 @@ install.mjs                     Installs skills + commands + scripts + CI
 | Duplicates gate (script) | Built-in clone detector fails on duplication above threshold | Duplicates that slip past the model |
 | Modularity gate (script) | Size budgets: file >500 lines, function >80, class >10 methods | Monolithic files, god classes/functions |
 | Import gate (script) | Cycle detection + configurable `imports.deny` layer rules | Circular dependencies, domain logic importing transport |
+| Affordance gate (script) | Components implementing a drag, split, tab strip, modal or menu must own it via `@affordance`; one owner per capability | Two hand-rolled versions of the same gesture |
 | Git hooks (target repo) | pre-commit checks staged files only (modularity + docs); pre-push runs full gates | New violations and undocumented exports at commit time without blocking on legacy code |
 | ESLint (config, target repo) | `eslint-plugin-react-hooks`, React Compiler rules | Hook dependency errors, redundant memoization |
 
@@ -523,6 +528,14 @@ your tuning. Editor autocomplete:
   `*.test.*`/`*.spec.*` files — copy-pasted test scaffolding is logic that
   drifts, but intentional fixture/table-test similarity adds noise, so it is
   opt-in. Exclusions are printed on every run.
+- **`affordances`** — `src`: directory scanned for interaction
+  implementations and `@affordance` tags. A component that implements a
+  pointer drag, a resizable split, a tab strip, a modal or a menu declares the
+  capability it owns (`@affordance <capability> - <summary>`); two owners of one
+  capability fail, and an implementation with no owner fails unless its path is
+  in `allow` (globs, for vendored or generated code). `reportPath` is the ledger
+  `--write` generates, default `docs/AFFORDANCES.md`. `--candidates` lists
+  untagged implementations without failing.
 - **`surfaces`** — `src`: directory scanned for `*Dialog`/`*View`/`*Pane`/
   `*Sheet` exports in `.tsx` and `.jsx`, plus **any export tagged `@surface` or
   `@primitive` in `.tsx`, `.jsx`, `.ts`, `.js`, `.mjs` or `.cjs`**. Declarations
