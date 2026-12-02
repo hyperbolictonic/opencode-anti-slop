@@ -420,6 +420,10 @@ scripts/anti-slop/
   upgrade-check.mjs             Read-only upgrade advisor: installed vs latest,
                                 hooks current, AGENTS.md protocol present. Points
                                 at UPGRADING.md; never installs anything.
+  measure-context.mjs           Advisory: what the kit costs in always-on context
+                                (instruction files plus skill/command/agent
+                                name+description), and an opt-in --max-tokens
+                                budget. See docs/CONTEXT.md.
   check-affordances.mjs         Interaction gate: a component implementing a
                                 drag, split, tab strip, modal or menu owns it
                                 with @affordance; two owners of one capability

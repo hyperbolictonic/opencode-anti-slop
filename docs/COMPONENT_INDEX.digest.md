@@ -2,7 +2,7 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-34 modules, 137 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
+35 modules, 140 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
 
 | Module | Exports |
 |---|---|
@@ -19,6 +19,7 @@
 | `anti-slop/eval-surfaces.mjs` | 2: scoreCandidates, scoreGroups |
 | `anti-slop/find-reuse.mjs` | 1: advise |
 | `anti-slop/lib.mjs` | 17: isGenerated, walk, stripNoise, stripComments, tokenize, lineOf, parseLimitExceptions, isControlFlow, … (17) |
+| `anti-slop/measure-context.mjs` | 3: estimateTokens, parseFrontmatter, collectContext |
 | `anti-slop/reuse-decision.mjs` | 10: loadReuseConfig, resolveOpencode, buildDecisionBody, buildHttpBody, askOpencode, parseDecision, askHttp, askDecision, … (10) |
 | `anti-slop/reuse-registry.mjs` | 3: buildRegistry, rankReuse, shortlist |
 | `anti-slop/reuse-scope.mjs` | 5: isSurfacePath, nameStatus, capabilitiesIn, newCapabilities, scopeDecision |
