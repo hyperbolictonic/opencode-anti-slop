@@ -286,6 +286,35 @@ now indexed by `find-reuse` (as `class:` entries), with the comment directly abo
 them as the description. A new dialog that duplicates a class chain should find the
 existing utility instead.
 
+### 13. Deep reuse mode, and a doc-collision advisory
+
+`find-reuse --deep` adds an opt-in retrieval mode: lexical top-10 union
+embedding(prose + source excerpt) top-10, judged by the decision model. On 48
+independently phrased jobs across two repos it measured 71% precision@3, against
+25% for lexical, 44% for the decision model over lexical candidates, and 54% for
+embeddings alone. The default is unchanged: lexical, free and offline.
+
+- Cost: one embedding pass over the registry (a fraction of a cent at
+  `qwen3-embedding-8b`, $0.01/1M) plus one decision call per query. The judge is
+  the free decision model unless the cascade says otherwise.
+- The corpus is cached at `.anti-slop/embeddings/<content-hash>.json`, keyed by
+  every entry's text + model, so edits to documentation re-embed and reordering
+  does nothing. `.anti-slop/` is gitignored by the installer.
+- It degrades instead of failing: no embedding credential falls back to
+  `--semantic` (lexical candidates); no decision model falls back to lexical +
+  usage ordering inside the union.
+
+Configure the provider under `reuse.embedding` (`model`, `endpoint`,
+`apiKeyEnv`, `batch`, `useSession`); with OpenCode signed in, no exported key is
+needed. Any OpenAI-compatible embeddings endpoint works.
+
+`npm run docs:collisions` lists same-file surfaces/exports whose summaries share
+their distinctive words, so only the names separate them. It is advisory (exit
+0) unless `--fail-over N` is set. The fix is to state the behaviour in the words
+the asker would use - "so two handles never clash", not "the taken set" - because
+a summary that omits a behaviour cannot be retrieved, and one that states it in
+implementation vocabulary usually is not either.
+
 ## Verify
 
 ```sh
