@@ -4,41 +4,124 @@
   "type": "object",
   "additionalProperties": false,
   "properties": {
-    "$schema": { "type": "string" },
-    "_comment": { "type": "string" },
+    "$schema": {
+      "type": "string"
+    },
+    "_comment": {
+      "type": "string"
+    },
     "duplicates": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "src": { "type": "string", "default": "src", "description": "directory scanned for copy/paste clones" },
-        "minTokens": { "type": "integer", "default": 50, "minimum": 10, "description": "clone window size in normalized tokens; lower = more sensitive" },
-        "threshold": { "type": "number", "default": 3, "minimum": 0, "description": "max allowed duplicated-lines percent across the scanned tree; 0 disables failing (report only). A RATIO: adding a large clean file lowers it without removing a clone, so set maxDuplicatedLines too, or keep a baseline" },
-        "maxDuplicatedLines": { "type": "integer", "minimum": 0, "description": "absolute ceiling on total duplicated lines (unset by default); immune to ratio dilution by large clean files" },
-        "ignore": { "type": "array", "items": { "type": "string" }, "description": "globs relative to the scan root for framework-idiomatic declarative files (e.g. collections/**); their repetition is shape, not logic" },
-        "includeTests": { "type": "boolean", "default": false, "description": "include *.test.*/*.spec.* files in the clone scan; catches copy-pasted test scaffolding, but table-driven tests and intentional fixture similarity add noise" }
+        "src": {
+          "type": "string",
+          "default": "src",
+          "description": "directory scanned for copy/paste clones"
+        },
+        "minTokens": {
+          "type": "integer",
+          "default": 50,
+          "minimum": 10,
+          "description": "clone window size in normalized tokens; lower = more sensitive"
+        },
+        "threshold": {
+          "type": "number",
+          "default": 3,
+          "minimum": 0,
+          "description": "max allowed duplicated-lines percent across the scanned tree; 0 disables failing (report only). A RATIO: adding a large clean file lowers it without removing a clone, so set maxDuplicatedLines too, or keep a baseline"
+        },
+        "maxDuplicatedLines": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "absolute ceiling on total duplicated lines (unset by default); immune to ratio dilution by large clean files"
+        },
+        "ignore": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "globs relative to the scan root for framework-idiomatic declarative files (e.g. collections/**); their repetition is shape, not logic"
+        },
+        "includeTests": {
+          "type": "boolean",
+          "default": false,
+          "description": "include *.test.*/*.spec.* files in the clone scan; catches copy-pasted test scaffolding, but table-driven tests and intentional fixture similarity add noise"
+        }
       }
     },
     "modularity": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "src": { "type": "string", "default": "src" },
-        "maxFileLines": { "type": "integer", "default": 500, "description": "files over this many lines are flagged; a file over budget is decomposed by responsibility, never exempted per file" },
-        "maxFunctionLines": { "type": "integer", "default": 80, "description": "functions/methods over this many lines are flagged" },
-        "maxClassMethods": { "type": "integer", "default": 10, "description": "classes with more public methods are flagged" },
-        "maxExportsPerFile": { "type": "integer", "default": 20, "description": "declared exports per file (re-exports belong to barrels and are not counted); a junk drawer is a junk drawer even under the line budget" },
-        "softFactor": { "type": "number", "minimum": 0.1, "maximum": 1, "default": 0.8, "description": "fraction of the hard cap at which a finding starts printing a soft-band note (exit 0). Pressure without a cliff" },
-        "maxExceptions": { "type": "integer", "minimum": 0, "default": 3, "description": "per-repo cap on `// anti-slop: <limit> <value> — <reason>` declarations; more than this is a pattern, not an exception" },
-        "ignorePaths": { "type": "array", "items": { "type": "string" }, "description": "globs (scan-root- or repo-relative) for files exempt from size budgets" }
+        "src": {
+          "type": "string",
+          "default": "src"
+        },
+        "maxFileLines": {
+          "type": "integer",
+          "default": 500,
+          "description": "files over this many lines are flagged; a file over budget is decomposed by responsibility, never exempted per file"
+        },
+        "maxFunctionLines": {
+          "type": "integer",
+          "default": 80,
+          "description": "functions/methods over this many lines are flagged"
+        },
+        "maxClassMethods": {
+          "type": "integer",
+          "default": 10,
+          "description": "classes with more public methods are flagged"
+        },
+        "maxExportsPerFile": {
+          "type": "integer",
+          "default": 20,
+          "description": "declared exports per file (re-exports belong to barrels and are not counted); a junk drawer is a junk drawer even under the line budget"
+        },
+        "softFactor": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 1,
+          "default": 0.8,
+          "description": "fraction of the hard cap at which a finding starts printing a soft-band note (exit 0). Pressure without a cliff"
+        },
+        "maxExceptions": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 3,
+          "description": "per-repo cap on `// anti-slop: <limit> <value> — <reason>` declarations; more than this is a pattern, not an exception"
+        },
+        "ignorePaths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "globs (scan-root- or repo-relative) for files exempt from size budgets"
+        }
       }
     },
     "docs": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "src": { "type": "string", "default": "src" },
-        "ignorePaths": { "type": "array", "items": { "type": "string" }, "description": "globs for files exempt from the docs gate and excluded from the component index" },
-        "ignoreExports": { "type": "array", "items": { "type": "string" }, "description": "export names that are framework configuration, not shared surface (Next.js segment config is auto-defaulted when next.config.* exists)" }
+        "src": {
+          "type": "string",
+          "default": "src"
+        },
+        "ignorePaths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "globs for files exempt from the docs gate and excluded from the component index"
+        },
+        "ignoreExports": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "export names that are framework configuration, not shared surface (Next.js segment config is auto-defaulted when next.config.* exists)"
+        }
       }
     },
     "encoding": {
@@ -48,7 +131,9 @@
       "properties": {
         "ignorePaths": {
           "type": "array",
-          "items": { "type": "string" },
+          "items": {
+            "type": "string"
+          },
           "description": "globs (scan-root- or repo-relative) exempt from the encoding gate; printed on every run like every other exemption"
         }
       }
@@ -63,16 +148,29 @@
           "default": true,
           "description": "Global switch for the optional reviewer. false = the same as uninstalling it for this repo: review-scope prints [review] disabled and no cadence is offered. Set at install time (or --no-reviewer) for teams with their own review system."
         },
-        "maxFiles": { "type": "integer", "default": 5, "description": "changed files at or above which review is proposed" },
-        "maxLines": { "type": "integer", "default": 200, "description": "added+deleted lines at or above which review is proposed" },
+        "maxFiles": {
+          "type": "integer",
+          "default": 5,
+          "description": "changed files at or above which review is proposed"
+        },
+        "maxLines": {
+          "type": "integer",
+          "default": 200,
+          "description": "added+deleted lines at or above which review is proposed"
+        },
         "riskPaths": {
           "type": "array",
-          "items": { "type": "string" },
+          "items": {
+            "type": "string"
+          },
           "description": "globs that warrant review regardless of size, e.g. src/**/access/**, src/**/payments/**, **/migrations/**, .github/workflows/**"
         },
         "autonomy": {
           "type": "string",
-          "enum": ["ask", "auto"],
+          "enum": [
+            "ask",
+            "auto"
+          ],
           "default": "ask",
           "description": "ask: propose /review and wait for the human. auto: run it at the cadence agreed for the batch (autopilot) without asking again"
         }
@@ -83,25 +181,106 @@
       "additionalProperties": false,
       "description": "EXPERIMENTAL. Reuse finder (find-reuse.mjs): one registry over surfaces, documented exports and dependencies. Lexical ranking is stable; --semantic and the decision-model cascade are experimental and opt-in. Advisory only.",
       "properties": {
-        "src": { "type": "string", "default": "src", "description": "directory scanned for surfaces and documented exports" },
-        "candidates": { "type": "integer", "default": 12, "minimum": 1, "maximum": 40, "description": "top exports/dependencies included beside every surface in the semantic pass" },
+        "src": {
+          "type": "string",
+          "default": "src",
+          "description": "directory scanned for surfaces and documented exports"
+        },
+        "candidates": {
+          "type": "integer",
+          "default": 12,
+          "minimum": 1,
+          "maximum": 40,
+          "description": "top exports/dependencies included beside every surface in the semantic pass"
+        },
         "decisionModels": {
           "type": "array",
-          "items": { "type": "string" },
-          "default": ["jev-1.13-free", "jev-1.14"],
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "jev-1.13-free",
+            "jev-1.14"
+          ],
           "description": "tried in order; free models first, paid fallback on any failure (unavailable, rate limit, transport)"
         },
         "guruModels": {
           "type": "array",
-          "items": { "type": "string" },
-          "default": ["opencode/deepseek-v4.1-flash-free", "opencode/glm-5.3-flash-free", "opencode-go/claude-haiku-5-5"],
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "opencode/deepseek-v4.1-flash-free",
+            "opencode/glm-5.3-flash-free",
+            "opencode-go/claude-haiku-5-5"
+          ],
           "description": "EXPERIMENTAL chat-model chain for @reuse-guru: free models first, then the paid fallback, then the session default. Any unavailable model falls through to the next. Provider/model refs, e.g. opencode/glm-5.3-flash-free"
         },
-        "endpoint": { "type": "string", "default": "https://opencode.ai/inference/go/systemone/v1/systemone", "description": "direct System One endpoint used when no local OpenCode CLI is available or a CLI model fails" },
-        "apiKeyEnv": { "type": "string", "default": "OPENCODE_API_KEY", "description": "environment variable holding the key for the direct endpoint" },
-        "apiKey": { "type": "string", "description": "direct key. Strongly discouraged in the committed config: put it in anti-slop.local.json (gitignored) or apiKeyEnv" },
-        "enabled": { "type": "boolean", "default": true, "description": "reuse-scope switch. false disables the diff trigger; find-reuse still works when invoked" },
-        "autonomy": { "type": "string", "enum": ["ask", "auto"], "default": "ask", "description": "ask: propose /reuse once and wait. auto: run it at the cadence agreed for the batch (autopilot)" }
+        "endpoint": {
+          "type": "string",
+          "default": "https://opencode.ai/inference/go/systemone/v1/systemone",
+          "description": "direct System One endpoint used when no local OpenCode CLI is available or a CLI model fails"
+        },
+        "apiKeyEnv": {
+          "type": "string",
+          "default": "OPENCODE_API_KEY",
+          "description": "environment variable holding the key for the direct endpoint"
+        },
+        "apiKey": {
+          "type": "string",
+          "description": "direct key. Strongly discouraged in the committed config: put it in anti-slop.local.json (gitignored) or apiKeyEnv"
+        },
+        "enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "reuse-scope switch. false disables the diff trigger; find-reuse still works when invoked"
+        },
+        "autonomy": {
+          "type": "string",
+          "enum": [
+            "ask",
+            "auto"
+          ],
+          "default": "ask",
+          "description": "ask: propose /reuse once and wait. auto: run it at the cadence agreed for the batch (autopilot)"
+        },
+        "embedding": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Optional embeddings provider for the reuse eval (and a future semantic index). Off unless a credential is available: the stored OpenCode session is used when present, like decision models. Any OpenAI-compatible /embeddings endpoint works.",
+          "properties": {
+            "model": {
+              "type": "string",
+              "default": "qwen3-embedding-8b"
+            },
+            "endpoint": {
+              "type": "string",
+              "default": "https://opencode.ai/inference/go/openai/v1/embeddings"
+            },
+            "apiKeyEnv": {
+              "type": "string",
+              "default": "OPENCODE_API_KEY"
+            },
+            "apiKey": {
+              "type": "string",
+              "description": "discouraged: put it in anti-slop.local.json (gitignored)"
+            },
+            "dim": {
+              "type": "integer",
+              "description": "optional dimensions override, when the model supports it"
+            },
+            "batch": {
+              "type": "integer",
+              "default": 64,
+              "description": "inputs per request"
+            },
+            "useSession": {
+              "type": "boolean",
+              "default": true,
+              "description": "fall back to the stored OpenCode session"
+            }
+          }
+        }
       }
     },
     "scan": {
@@ -111,7 +290,10 @@
       "properties": {
         "extensions": {
           "type": "array",
-          "items": { "type": "string", "pattern": "^\\.[A-Za-z0-9]+$" },
+          "items": {
+            "type": "string",
+            "pattern": "^\\.[A-Za-z0-9]+$"
+          },
           "description": "File extensions every gate scans, e.g. [\".cpp\", \".h\"] for JUCE. Clone detection is near-universal; the modularity brace-matcher works for C-family; the docs/import gates parse JS/TS only and print a warning when they are inert."
         }
       }
@@ -121,20 +303,42 @@
       "additionalProperties": false,
       "description": "Design-system drift: counts normalised className literals (whitespace-split, sorted, interpolations stripped) and flags ones repeated across components - the skeleton the 50-token clone window cannot see.",
       "properties": {
-        "src": { "type": "string", "default": "src" },
-        "minOccurrences": { "type": "integer", "default": 4, "minimum": 2, "description": "repetitions before a literal is flagged; raising it to pass is the lazy fix" },
-        "allow": { "type": "array", "items": { "type": "string" }, "description": "globs for modules that legitimately own a literal (e.g. components/ui/**); printed like every other exemption" }
+        "src": {
+          "type": "string",
+          "default": "src"
+        },
+        "minOccurrences": {
+          "type": "integer",
+          "default": 4,
+          "minimum": 2,
+          "description": "repetitions before a literal is flagged; raising it to pass is the lazy fix"
+        },
+        "allow": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "globs for modules that legitimately own a literal (e.g. components/ui/**); printed like every other exemption"
+        }
       }
     },
     "imports": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "src": { "type": "string", "default": "src" },
+        "src": {
+          "type": "string",
+          "default": "src"
+        },
         "aliases": {
           "type": "object",
           "description": "path aliases for this project, a tsconfig `paths`-style map relative to the repo root. `tsconfig*.json` paths are read automatically; use this only for projects that keep aliases elsewhere.",
-          "additionalProperties": { "type": "array", "items": { "type": "string" } }
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
         },
         "deny": {
           "type": "array",
@@ -143,10 +347,17 @@
             "type": "object",
             "additionalProperties": false,
             "properties": {
-              "from": { "type": "string" },
-              "forbid": { "type": "string" }
+              "from": {
+                "type": "string"
+              },
+              "forbid": {
+                "type": "string"
+              }
             },
-            "required": ["from", "forbid"]
+            "required": [
+              "from",
+              "forbid"
+            ]
           }
         }
       }
@@ -156,8 +367,16 @@
       "additionalProperties": false,
       "description": "Product-surface gate: every *Dialog/*View/*Pane/*Sheet declares @surface <capability> - <summary> (or @primitive <reason>), and one capability owns exactly one surface.",
       "properties": {
-        "src": { "type": "string", "default": "src", "description": "directory scanned for surface declarations. .tsx/.jsx use name suffixes (Dialog/View/Pane/Sheet) or explicit tags; .ts/.js/.mjs/.cjs require an explicit @surface/@primitive tag. The --candidates mode is advisory discovery for non-JSX UIs." },
-        "reportPath": { "type": "string", "default": "docs/SURFACES.md", "description": "generated catalog written by --write" }
+        "src": {
+          "type": "string",
+          "default": "src",
+          "description": "directory scanned for surface declarations. .tsx/.jsx use name suffixes (Dialog/View/Pane/Sheet) or explicit tags; .ts/.js/.mjs/.cjs require an explicit @surface/@primitive tag. The --candidates mode is advisory discovery for non-JSX UIs."
+        },
+        "reportPath": {
+          "type": "string",
+          "default": "docs/SURFACES.md",
+          "description": "generated catalog written by --write"
+        }
       }
     },
     "affordances": {
@@ -165,18 +384,30 @@
       "additionalProperties": false,
       "description": "Interaction gate: a component that implements a drag, split, tab strip, modal or menu owns it with @affordance <capability> - <summary>, and one capability has exactly one owner.",
       "properties": {
-        "src": { "type": "string", "default": "src" },
-        "reportPath": { "type": "string", "default": "docs/AFFORDANCES.md", "description": "generated ledger written by --write" },
+        "src": {
+          "type": "string",
+          "default": "src"
+        },
+        "reportPath": {
+          "type": "string",
+          "default": "docs/AFFORDANCES.md",
+          "description": "generated ledger written by --write"
+        },
         "allow": {
           "type": "array",
-          "items": { "type": "string" },
+          "items": {
+            "type": "string"
+          },
           "description": "globs of files allowed to implement an interaction without declaring an owner (vendored or generated code)."
         }
       }
     },
     "output": {
       "type": "string",
-      "enum": ["full", "summary"],
+      "enum": [
+        "full",
+        "summary"
+      ],
       "default": "full",
       "description": "Report verbosity for every gate: full lists every finding, summary prints counts plus the first occurrence per rule and says how many rows are hidden. Hooks call gates bare, so this is the only way to make them terse; --summary/--no-summary override it per invocation. Exit codes are identical in both modes."
     },
@@ -185,16 +416,27 @@
       "additionalProperties": false,
       "description": "Deterministic UI checks lifted from the MIT Web Interface Guidelines (pinned commit 434b7f9). Every rule defaults to warn; set a rule to \"error\" to fail or \"off\" to disable it.",
       "properties": {
-        "src": { "type": "string", "default": "src" },
+        "src": {
+          "type": "string",
+          "default": "src"
+        },
         "ignorePaths": {
           "type": "array",
-          "items": { "type": "string" },
+          "items": {
+            "type": "string"
+          },
           "description": "globs excluded from the scan, printed like the other gates. Omit it and a components.json shadcn marker defaults to its aliases.ui directory; [] disables even that default."
         },
         "rules": {
           "type": "object",
           "description": "per-rule severity: warn (default), error, or off. Unknown rule ids are ignored with a warning.",
-          "additionalProperties": { "enum": ["warn", "error", "off"] }
+          "additionalProperties": {
+            "enum": [
+              "warn",
+              "error",
+              "off"
+            ]
+          }
         }
       }
     }
