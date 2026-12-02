@@ -14,6 +14,14 @@ import { fileURLToPath } from 'node:url';
 
 const INSTALLER = fileURLToPath(new URL('../../install.mjs', import.meta.url));
 
+// Kit-only suite: an installed copy has scripts/ but not the installer or
+// presets. Skip rather than fail, so a consumer running the shipped tests does
+// not read a layout assumption as a broken install.
+const KIT_REPO = existsSync(INSTALLER);
+const kitTest = (name, fn) =>
+  test(name, { skip: KIT_REPO ? false : 'not the kit repository (no install.mjs)' }, fn);
+
+
 const install = (dir) =>
   spawnSync(process.execPath, [INSTALLER, dir, '--for', 'default'], {
     cwd: dir,
@@ -21,7 +29,7 @@ const install = (dir) =>
     timeout: 60000,
   });
 
-test('installer: a fresh install ignores the local key file and the cache', () => {
+kitTest('installer: a fresh install ignores the local key file and the cache', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'antislop-gitignore-'));
   try {
     const result = install(dir);
@@ -34,7 +42,7 @@ test('installer: a fresh install ignores the local key file and the cache', () =
   }
 });
 
-test('installer: an existing .gitignore is preserved and not duplicated', () => {
+kitTest('installer: an existing .gitignore is preserved and not duplicated', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'antislop-gitignore-'));
   try {
     const file = path.join(dir, '.gitignore');
@@ -55,7 +63,7 @@ test('installer: an existing .gitignore is preserved and not duplicated', () => 
   }
 });
 
-test('installer: a file missing its trailing newline is handled', () => {
+kitTest('installer: a file missing its trailing newline is handled', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'antislop-gitignore-'));
   try {
     const file = path.join(dir, '.gitignore');

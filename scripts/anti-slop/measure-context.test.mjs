@@ -5,7 +5,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -202,7 +202,7 @@ test('CLI: --write without a marker block fails instead of appending silently', 
   }
 });
 
-test('the kit measures its own context without crashing', () => {
+test('the kit measures its own context without crashing', { skip: !existsSync(path.resolve(fileURLToPath(new URL('../..', import.meta.url)), 'AGENTS.md')) && 'no AGENTS.md: not the kit repository' }, () => {
   const root = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
   const result = spawnSync(process.execPath, [GATE, '--json'], { cwd: root, encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
