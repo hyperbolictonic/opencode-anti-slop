@@ -139,3 +139,32 @@ test('embedTexts: an explicit key still wins over the session', async () => {
   );
   assert.equal(authorization, 'Bearer explicit-key');
 });
+
+test('entryText: summary by default, code and both when asked', () => {
+  const entry = { name: 'FileViewer', summary: 'The selected workspace file.' };
+  const excerpt = 'export function FileViewer({ path }) {\n  ...\n}';
+  assert.equal(entryText(entry), 'FileViewer: The selected workspace file.');
+  assert.equal(entryText(entry, 'code', excerpt), `FileViewer\n${excerpt}`);
+  assert.equal(
+    entryText(entry, 'both', excerpt),
+    `FileViewer: The selected workspace file.\n\n${excerpt}`,
+  );
+});
+
+test('embedCorpus: deps.text chooses the entry text, batching stays the same', async () => {
+  const seen = [];
+  const fetchImpl = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    seen.push(...body.input);
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        data: body.input.map((_text, index) => ({ index, embedding: [1, 0] })),
+      }),
+    };
+  };
+  const entries = [{ name: 'A', summary: 'first' }, { name: 'B', summary: 'second' }];
+  await embedCorpus(entries, { apiKey: 'k' }, { fetch: fetchImpl, text: (entry) => `CODE:${entry.name}` });
+  assert.deepEqual(seen, ['CODE:A', 'CODE:B']);
+});
