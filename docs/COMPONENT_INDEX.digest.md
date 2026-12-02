@@ -2,7 +2,7 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-38 modules, 156 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
+40 modules, 160 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
 
 | Module | Exports |
 |---|---|
@@ -17,14 +17,15 @@
 | `anti-slop/config.mjs` | 2: scanExtensions, loadConfig |
 | `anti-slop/css-utilities.mjs` | 1: extractCssUtilities |
 | `anti-slop/embeddings.mjs` | 7: opencodeSessionKey, embedTexts, cosine, entryText, embedCorpus, rankWithCorpus, EMBEDDING_DEFAULTS |
-| `anti-slop/eval-reuse.mjs` | 3: acceptedIds, scoreRanking, unresolvedLabels |
 | `anti-slop/eval-surfaces.mjs` | 2: scoreCandidates, scoreGroups |
 | `anti-slop/find-reuse.mjs` | 1: advise |
 | `anti-slop/lib.mjs` | 17: isGenerated, walk, stripNoise, stripComments, tokenize, lineOf, parseLimitExceptions, isControlFlow, … (17) |
 | `anti-slop/measure-context.mjs` | 6: estimateTokens, parseFrontmatter, collectContext, renderBlock, writeContextBlock, blockMatches |
+| `anti-slop/reuse-arms.mjs` | 3: hybridOrdering, measureArms, EMBEDDING_TEXT_MODES |
 | `anti-slop/reuse-decision.mjs` | 10: loadReuseConfig, resolveOpencode, buildDecisionBody, buildHttpBody, askOpencode, parseDecision, askHttp, askDecision, … (10) |
 | `anti-slop/reuse-registry.mjs` | 3: buildRegistry, rankReuse, shortlist |
 | `anti-slop/reuse-scope.mjs` | 5: isSurfacePath, nameStatus, capabilitiesIn, newCapabilities, scopeDecision |
+| `anti-slop/reuse-scoring.mjs` | 4: acceptedIds, unresolvedLabels, scoreRanking, combineScores |
 | `anti-slop/reuse-usage.mjs` | 5: parseImports, parseReExports, isWired, buildUsage, usageFor |
 | `anti-slop/review-scope.mjs` | 3: resolveBase, changedFiles, reviewDecision |
 | `anti-slop/run-project-checks.mjs` | 3: detectPackageManager, typecheckCommand, cleanGitEnv |

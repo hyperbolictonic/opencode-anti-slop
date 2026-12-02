@@ -122,14 +122,24 @@ export function cosine(a, b) {
   return denom === 0 ? 0 : dot / denom;
 }
 
-/** The text a registry entry is embedded as: what it is, and what it is for. */
-export function entryText(entry) {
-  return `${entry.name}: ${entry.summary ?? ''}`.trim();
+/** The text a registry entry is embedded as: what it is, and what it is for.
+ * `mode` picks the signal - `summary` (purpose prose, the default), `code` (a
+ * source excerpt), or `both`. A code excerpt can separate two entries whose
+ * summaries read alike; prose alone keeps the query and the entry the same kind
+ * of text. */
+export function entryText(entry, mode = 'summary', excerpt = '') {
+  const prose = `${entry.name}: ${entry.summary ?? ''}`.trim();
+  if (mode === 'code') return `${entry.name}\n${excerpt}`.trim();
+  if (mode === 'both') return `${prose}\n\n${excerpt}`.trim();
+  return prose;
 }
 
-/** Embed every entry once, so N jobs do not re-embed the corpus. */
+/** Embed every entry once, so N jobs do not re-embed the corpus. `deps.text`
+ * overrides the entry text, which is how the eval compares summary/code/both
+ * without duplicating the batching. */
 export async function embedCorpus(entries, cfg = {}, deps = {}) {
-  const vectors = await embedTexts(entries.map(entryText), cfg, deps);
+  const text = deps.text ?? ((entry) => entryText(entry));
+  const vectors = await embedTexts(entries.map(text), cfg, deps);
   return entries.map((entry, index) => ({ entry, vector: vectors[index] }));
 }
 

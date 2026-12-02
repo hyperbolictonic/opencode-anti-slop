@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 38 files, 156 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 40 files, 160 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (156)
+## Modules (160)
 
 | File | Export | When to use |
 |---|---|---|
@@ -63,12 +63,9 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/embeddings.mjs` | `embedTexts` | Embed `texts`, in batches, preserving order. Throws on a missing key rather |
 | `anti-slop/embeddings.mjs` | `cosine` | Cosine similarity of two equal-length vectors. |
 | `anti-slop/embeddings.mjs` | `entryText` | The text a registry entry is embedded as: what it is, and what it is for. |
-| `anti-slop/embeddings.mjs` | `embedCorpus` | Embed every entry once, so N jobs do not re-embed the corpus. |
+| `anti-slop/embeddings.mjs` | `embedCorpus` | Embed every entry once, so N jobs do not re-embed the corpus. `deps.text` |
 | `anti-slop/embeddings.mjs` | `rankWithCorpus` | Rank a pre-embedded corpus against one job description. |
 | `anti-slop/embeddings.mjs` | `EMBEDDING_DEFAULTS` | Defaults chosen for cost: the cheapest Go embedding model. |
-| `anti-slop/eval-reuse.mjs` | `acceptedIds` | Every id a label accepts: `expected` (id or array) plus `also`. |
-| `anti-slop/eval-reuse.mjs` | `scoreRanking` | Precision@k for a list of labelled jobs; `rank` maps (entries, job) to ids. |
-| `anti-slop/eval-reuse.mjs` | `unresolvedLabels` | Labels whose accepted ids are all absent from the registry. That is a |
 | `anti-slop/eval-surfaces.mjs` | `scoreCandidates` | Score a candidate list against labels; pure, so it is unit-testable. |
 | `anti-slop/eval-surfaces.mjs` | `scoreGroups` | Score capability groupings against labelled groups; proposals are id-based. |
 | `anti-slop/find-reuse.mjs` | `advise` | Map a decision onto advice; thresholds are deliberately conservative. |
@@ -95,6 +92,9 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/measure-context.mjs` | `renderBlock` | The generated markdown block, markers included. |
 | `anti-slop/measure-context.mjs` | `writeContextBlock` | Rewrite the generated block in `file`, leaving the prose around it alone. |
 | `anti-slop/measure-context.mjs` | `blockMatches` | True when the block in `file` already matches `report` (the CI check). |
+| `anti-slop/reuse-arms.mjs` | `hybridOrdering` | The hybrid ordering: embeddings choose the pool (recall), the lexical + usage |
+| `anti-slop/reuse-arms.mjs` | `measureArms` | Run every requested arm for one labelled repo: lexical baseline first, then |
+| `anti-slop/reuse-arms.mjs` | `EMBEDDING_TEXT_MODES` | Embedding signal variants: purpose prose, source excerpt, or both. |
 | `anti-slop/reuse-decision.mjs` | `loadReuseConfig` | Reuse config with the local override merged in. `anti-slop.local.json` is for |
 | `anti-slop/reuse-decision.mjs` | `resolveOpencode` | Resolve a runnable `opencode` (Node cannot spawn the Windows .cmd shims). |
 | `anti-slop/reuse-decision.mjs` | `buildDecisionBody` | One System One choice over the candidates, plus an explicit "none". |
@@ -113,6 +113,10 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/reuse-scope.mjs` | `capabilitiesIn` | Every @surface capability in a source string. |
 | `anti-slop/reuse-scope.mjs` | `newCapabilities` | Capabilities declared now but not in the base version of the file. |
 | `anti-slop/reuse-scope.mjs` | `scopeDecision` | Pure decision: which reuse reasons the change produces. |
+| `anti-slop/reuse-scoring.mjs` | `acceptedIds` | Every id a label accepts: `expected` (id or array) plus `also`. |
+| `anti-slop/reuse-scoring.mjs` | `unresolvedLabels` | Labels whose accepted ids are all absent from the registry. That is a |
+| `anti-slop/reuse-scoring.mjs` | `scoreRanking` | Precision@k for a list of labelled jobs; `rank` maps (entries, job) to ids. |
+| `anti-slop/reuse-scoring.mjs` | `combineScores` | Merge per-repo scores into one figure. Hits and jobs are summed, so a repo |
 | `anti-slop/reuse-usage.mjs` | `parseImports` | Import clauses in one source: [{ spec, names: [{ imported, local }] }]. |
 | `anti-slop/reuse-usage.mjs` | `parseReExports` | Named re-exports in one source: `export { a, b as c } from './x'`. A barrel |
 | `anti-slop/reuse-usage.mjs` | `isWired` | Whether a local binding is referenced outside its own import clause. |

@@ -49,6 +49,7 @@
     "reuse": "node scripts/anti-slop/find-reuse.mjs",
     "reuse:scope": "node scripts/anti-slop/reuse-scope.mjs",
     "context": "node scripts/anti-slop/measure-context.mjs",
-    "context:write": "node scripts/anti-slop/measure-context.mjs --write docs/CONTEXT.md"
+    "context:write": "node scripts/anti-slop/measure-context.mjs --write docs/CONTEXT.md",
+    "eval:reuse": "node scripts/anti-slop/eval-reuse.mjs --suite eval-suite.json --semantic --embeddings --hybrid"
   }
 }

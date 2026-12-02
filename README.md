@@ -413,7 +413,13 @@ scripts/anti-slop/
                                 binding is used (wiring) or only imported. Counts
                                 path aliases and named re-exports.
   eval-reuse.mjs                Scores the reuse shortlist on a labelled job set:
-                                precision@k with and without the usage tie-break.
+                                precision@k with and without the usage tie-break,
+                                plus opt-in decision-model, embedding and hybrid
+                                arms (embeddings pick a pool, lexical orders it).
+                                `--suite eval-suite.json` measures several repos
+                                and prints the combined table; `--embedding-text`
+                                picks summary prose, a source excerpt, or both.
+                                See eval-suite.example.json.
   reuse-scope.mjs               Free diff trigger: flags a new surface file, a
                                 newly declared @surface or a rename, and prints
                                 the closest existing entries. Advisory; no model.
