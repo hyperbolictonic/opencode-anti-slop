@@ -103,7 +103,10 @@ function surfaceEntries(root) {
 export function collectContext(root = process.cwd()) {
   const entries = [];
   for (const file of instructionFiles(root)) {
-    const text = readFileSync(path.join(root, file), 'utf8');
+    // Normalise line endings: chars is the unit, and a CRLF checkout would
+    // otherwise measure differently from an LF one (Windows vs CI), making a
+    // committed baseline impossible to match on both.
+    const text = readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n');
     entries.push({ group: 'instructions', label: file, chars: text.length, tokens: estimateTokens(text) });
   }
   entries.push(...surfaceEntries(root));
@@ -142,13 +145,23 @@ export function renderBlock(report) {
   ].join('\n');
 }
 
-/** The block currently in `file`, or null when the markers are absent. */
+/** The block currently in `file`, or null when the markers are absent.
+ * Line endings are normalised for comparison: the same block checked out as
+ * LF (CI) and CRLF (Windows) must be judged equal. */
 function blockIn(file) {
-  const text = readFileSync(file, 'utf8');
+  const raw = readFileSync(file, 'utf8');
+  const crlf = raw.includes('\r\n');
+  const text = crlf ? raw.replace(/\r\n/g, '\n') : raw;
   const start = text.indexOf(BLOCK_START);
   const end = text.indexOf(BLOCK_END);
   if (start === -1 || end === -1 || end < start) return null;
-  return { text, start, end: end + BLOCK_END.length, block: text.slice(start, end + BLOCK_END.length) };
+  return {
+    crlf,
+    text,
+    start,
+    end: end + BLOCK_END.length,
+    block: text.slice(start, end + BLOCK_END.length),
+  };
 }
 
 /** Rewrite the generated block in `file`, leaving the prose around it alone. */
@@ -156,7 +169,7 @@ export function writeContextBlock(file, report) {
   const found = blockIn(file);
   if (!found) throw new Error(`${file} has no context:begin … context:end block to update`);
   const next = `${found.text.slice(0, found.start)}${renderBlock(report)}${found.text.slice(found.end)}`;
-  writeFileSync(file, next);
+  writeFileSync(file, found.crlf ? next.replace(/\n/g, '\r\n') : next);
   return next !== found.text;
 }
 
