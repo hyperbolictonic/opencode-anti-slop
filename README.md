@@ -27,40 +27,16 @@ the skills use the standard Agent Skills format, so they also work with Claude
 Code by copying them into `.claude/skills/`. The scripts and git hooks are
 agent-agnostic.
 
-## Deep reuse search
-
-Lexical matching finds an entry when the job shares its words; it misses when you
-phrase the job differently. `find-reuse --deep` unions lexical and embedding
-candidates, then has a decision model judge them:
-
-```sh
-node scripts/anti-slop/find-reuse.mjs --deep "move a session into a project"
-```
-
-Measured on 48 independently phrased jobs across two repos (precision@3):
-
-| Mode | precision@3 |
-|---|---|
-| lexical (default, free, offline) | 25% |
-| `--semantic` (model judges lexical candidates) | 44% |
-| embeddings alone (summary + source excerpt) | 54% |
-| `--deep` (union + judgement) | **71%** |
-
-It costs one embedding pass per registry state — about 0.1–0.3¢ at
-`qwen3-embedding-8b` ($0.01/1M) — plus one decision call per query. The corpus is
-cached under `.anti-slop/embeddings`, keyed by entry text, so documentation edits
-re-embed and nothing else does. Without an embedding credential it falls back to
-`--semantic`; without a decision model it falls back to lexical + usage ordering.
-The default path never calls anything.
-
-Details: `UPGRADING.md` §13.
+For reuse, `find-reuse` runs lexically by default — free and offline — and adds
+`--deep` (embeddings + a decision-model judgement) when a job is phrased in words
+the code never uses. See [What it catches](#what-it-catches).
 
 ## Contents
 
-- [Deep reuse search](#deep-reuse-search)
 - [Quick start](#quick-start)
 - [The problem](#the-problem)
 - [What it catches](#what-it-catches)
+- [Deep reuse search](#deep-reuse-search)
 - [What a session looks like](#what-a-session-looks-like)
 - [What's inside](#whats-inside)
 - [How enforcement works](#how-enforcement-works)
@@ -155,7 +131,7 @@ non-zero — so this kit pairs model-level skills with deterministic gates:
 | Splits that redistribute slop under new file names | `deslopping` skill: band map + redistribution test |
 | Undocumented shared exports, stale component inventory | docs gate + index generator |
 | Two user-facing entry points for one job (a second "new chat" beside "new session") | surface gate (one capability, one surface) |
-| Reinventing an existing helper, surface or installed library | `find-reuse` (lexical registry + optional decision model) |
+| Reinventing an existing helper, surface or installed library | `find-reuse` (lexical registry; `--deep` adds embeddings + judgement) |
 | Features that require edits across unrelated modules | `feature-architecture` skill (change budget) |
 | Load-bearing domain rules buried in UI components | `abstraction-review` skill (post-refactor) |
 
@@ -175,6 +151,36 @@ src/lib/monolith.ts (612 lines):
 
 Every failure message names the fix and the skill that owns it. Gate thresholds
 are per-repo tunable; weakening the check to pass it is the one forbidden fix.
+
+## Deep reuse search
+
+The reuse flow above starts with `find-reuse`, and its default ranking is lexical:
+an entry is found when the job shares its words. That fails when you phrase the
+job differently — "change where downloaded media is saved" against a summary that
+says "settings tab: media". `--deep` unions lexical and embedding candidates,
+then has a decision model judge them:
+
+```sh
+node scripts/anti-slop/find-reuse.mjs --deep "move a session into a project"
+```
+
+Measured on 48 independently phrased jobs across two repos (precision@3):
+
+| Mode | precision@3 |
+|---|---|
+| lexical (default, free, offline) | 25% |
+| `--semantic` (model judges lexical candidates) | 44% |
+| embeddings alone (summary + source excerpt) | 54% |
+| `--deep` (union + judgement) | **71%** |
+
+It costs one embedding pass per registry state — about 0.1–0.3¢ at
+`qwen3-embedding-8b` ($0.01/1M) — plus one decision call per query. The corpus is
+cached under `.anti-slop/embeddings`, keyed by entry text, so documentation edits
+re-embed and nothing else does. Without an embedding credential it falls back to
+`--semantic`; without a decision model it falls back to lexical + usage ordering.
+The default path never calls anything.
+
+Details: `UPGRADING.md` §13.
 
 ## What a session looks like
 
