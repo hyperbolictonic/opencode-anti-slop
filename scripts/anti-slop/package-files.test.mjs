@@ -16,6 +16,14 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url)).replace(/[\\/]$/, '');
+
+// Kit-only suite: an installed copy has scripts/ but not the installer or
+// presets. Skip rather than fail, so a consumer running the shipped tests does
+// not read a layout assumption as a broken install.
+const KIT_REPO = existsSync(path.join(ROOT, 'install.mjs'));
+const kitTest = (name, fn) =>
+  test(name, { skip: KIT_REPO ? false : 'not the kit repository (no install.mjs)' }, fn);
+
 const pkg = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 
 /** Paths install.mjs (and the presets it resolves) must find after install. */
@@ -41,20 +49,20 @@ function shipped(rel) {
   });
 }
 
-test('package files: every runtime dependency of the installer is shipped', () => {
+kitTest('package files: every runtime dependency of the installer is shipped', () => {
   for (const rel of RUNTIME_FILES) {
     assert.ok(existsSync(path.join(ROOT, rel)), `${rel} does not exist`);
     assert.ok(shipped(rel), `${rel} exists but is NOT in package.json "files" — npx install would crash`);
   }
 });
 
-test('package files: the installer itself and the bin are shipped', () => {
+kitTest('package files: the installer itself and the bin are shipped', () => {
   const binTargets = typeof pkg.bin === 'string' ? [pkg.bin] : Object.values(pkg.bin ?? {});
   assert.ok(binTargets.includes('install.mjs'), 'bin must point at install.mjs');
   for (const target of binTargets) assert.ok(shipped(target), `bin target ${target} is not shipped`);
 });
 
-test('installer: --help exits 0 (a missing import must not reach users)', () => {
+kitTest('installer: --help exits 0 (a missing import must not reach users)', () => {
   const run = spawnSync(process.execPath, [path.join(ROOT, 'install.mjs'), '--help'], {
     cwd: ROOT,
     encoding: 'utf8',
@@ -64,7 +72,7 @@ test('installer: --help exits 0 (a missing import must not reach users)', () => 
   assert.match(run.stdout, /available: default/);
 });
 
-test('starter config: the file budget matches the schema default and the default preset', () => {  const dir = mkdtempSync(path.join(tmpdir(), 'antislop-starter-'));
+kitTest('starter config: the file budget matches the schema default and the default preset', () => {  const dir = mkdtempSync(path.join(tmpdir(), 'antislop-starter-'));
   try {
     const run = spawnSync(
       process.execPath,
@@ -99,7 +107,7 @@ function installInto(prepare = () => {}, args = ['.', '--for', 'default']) {
   return dir;
 }
 
-test('installer: the component index is registered as an always-loaded instruction', () => {
+kitTest('installer: the component index is registered as an always-loaded instruction', () => {
   const dir = installInto();
   try {
     const config = JSON.parse(readFileSync(path.join(dir, 'opencode.json'), 'utf8'));
@@ -115,7 +123,7 @@ test('installer: the component index is registered as an always-loaded instructi
   }
 });
 
-test('installer: an existing opencode.json is merged, not overwritten', () => {
+kitTest('installer: an existing opencode.json is merged, not overwritten', () => {
   const dir = installInto((d) => {
     writeFileSync(
       path.join(d, 'opencode.json'),
@@ -131,7 +139,7 @@ test('installer: an existing opencode.json is merged, not overwritten', () => {
   }
 });
 
-test('installer: an unparsable opencode.json is left alone', () => {
+kitTest('installer: an unparsable opencode.json is left alone', () => {
   const dir = installInto((d) => {
     writeFileSync(path.join(d, 'opencode.json'), '{ not json');
   });
@@ -142,7 +150,7 @@ test('installer: an unparsable opencode.json is left alone', () => {
   }
 });
 
-test('installer: the reviewer agent is installed by default, dormant, and skippable', () => {
+kitTest('installer: the reviewer agent is installed by default, dormant, and skippable', () => {
   const dir = installInto();
   try {
     const file = path.join(dir, '.opencode', 'agents', 'code-reviewer.md');
@@ -164,7 +172,7 @@ test('installer: the reviewer agent is installed by default, dormant, and skippa
   }
 });
 
-test('installer: an existing config is never rewritten, but the switch is named', () => {
+kitTest('installer: an existing config is never rewritten, but the switch is named', () => {
   const dir = installInto((d) => {
     writeFileSync(
       path.join(d, 'anti-slop.config.json'),
@@ -179,7 +187,7 @@ test('installer: an existing config is never rewritten, but the switch is named'
   }
 });
 
-test('installer: the retired deslop-reviewer agent is removed on upgrade', () => {
+kitTest('installer: the retired deslop-reviewer agent is removed on upgrade', () => {
   const dir = installInto((d) => {
     const agents = path.join(d, '.opencode', 'agents');
     mkdirSync(agents, { recursive: true });
@@ -197,7 +205,7 @@ test('installer: the retired deslop-reviewer agent is removed on upgrade', () =>
   }
 });
 
-test('installer: a detected kit is upgraded in place, not just re-stamped', () => {
+kitTest('installer: a detected kit is upgraded in place, not just re-stamped', () => {
   // Regression: 0.6.0 wrote kit-version.json before copying the kit-owned files
   // and skipped every existing one, so `npx opencode-anti-slop@latest` on an
   // existing install stamped the new version while scripts/anti-slop stayed old.
@@ -242,7 +250,7 @@ test('installer: a detected kit is upgraded in place, not just re-stamped', () =
   }
 });
 
-test('installer: without a kit marker, existing files are still skipped', () => {
+kitTest('installer: without a kit marker, existing files are still skipped', () => {
   // The upgrade rule must not become "clobber anything": a repo that has its own
   // .opencode/commands (no kit marker) keeps them unless --force.
   const dir = installInto((d) => {
@@ -262,7 +270,7 @@ test('installer: without a kit marker, existing files are still skipped', () => 
   }
 });
 
-test('installer: --review-model pins the reviewer model in the agent frontmatter', () => {
+kitTest('installer: --review-model pins the reviewer model in the agent frontmatter', () => {
   const dir = installInto(() => {}, ['.', '--for', 'default', '--review-model', 'anthropic/claude-sonnet-5-5']);
   try {
     const text = readFileSync(path.join(dir, '.opencode', 'agents', 'code-reviewer.md'), 'utf8');

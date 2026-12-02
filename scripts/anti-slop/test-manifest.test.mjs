@@ -11,15 +11,19 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url)).replace(/[\\/]$/, '');
 
-/** Test files in a scan dir, as repo-relative POSIX paths. */
+/** Test files in a scan dir, as repo-relative POSIX paths. An installed copy has
+ * `scripts/` without the kit's `presets/`, so a missing directory means "none",
+ * not a crash that makes the install look broken. */
 function testFilesIn(dir) {
-  return readdirSync(path.join(ROOT, dir))
+  const abs = path.join(ROOT, dir);
+  if (!existsSync(abs)) return [];
+  return readdirSync(abs)
     .filter((f) => f.endsWith('.test.mjs'))
     .map((f) => `${dir}/${f}`)
     .sort();
