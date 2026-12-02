@@ -14,7 +14,7 @@ import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
 import {
-  bootstrapGate, globToRegex, matchesAnyGlob, parseFlags, gateArgs, applyIgnorePaths,
+  bootstrapGate, globToRegex, matchesAnyGlob, parseFlags, gateArgs, applyIgnorePaths, outputMode,
 } from './cli.mjs';
 import {
   baselineGate, compareCounts, compareKindCounts, compareSets, loadBaseline, saveBaseline,
@@ -243,6 +243,19 @@ test('config: known keys produce no warning', () => {
     modularity: { maxFileLines: 500, ignorePaths: ['src/generated/**'] },
   });
   assert.equal(stderr.trim(), '');
+});
+
+test('config: output must be "full" or "summary"', () => {
+  assert.match(configWarning({ output: 'terse' }), /output must be "full" or "summary"/);
+  assert.equal(configWarning({ output: 'summary' }).trim(), '');
+});
+
+test('outputMode: flags win over config, and the default is full', () => {
+  assert.equal(outputMode({}, {}), 'full');
+  assert.equal(outputMode({}, { output: 'summary' }), 'summary');
+  assert.equal(outputMode({}, { output: 'terse' }), 'full', 'an unknown value must not silence output');
+  assert.equal(outputMode({ summary: true }, {}), 'summary');
+  assert.equal(outputMode({ noSummary: true }, { output: 'summary' }), 'full');
 });
 
 test('config: a UTF-8 BOM is tolerated, so error rules still enforce', () => {

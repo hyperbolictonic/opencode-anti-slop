@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 35 files, 140 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 36 files, 142 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (140)
+## Modules (142)
 
 | File | Export | When to use |
 |---|---|---|
@@ -46,13 +46,13 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/check-ui-guidelines.mjs` | `applySeverity` | Apply config severities; `off` rules are skipped, default is warn. |
 | `anti-slop/check-ui-guidelines.mjs` | `collectFindings` | All findings under a scan root, with severities applied. |
 | `anti-slop/check-ui-guidelines.mjs` | `vendorIgnorePaths` | Vendor roots detected from a marker, never guessed from a folder name. |
-| `anti-slop/check-ui-guidelines.mjs` | `RULES` | Rule table. Each check returns [{ line, message }]. |
 | `anti-slop/cli.mjs` | `parseFlags` | Parse CLI flags uniformly across gate scripts. |
 | `anti-slop/cli.mjs` | `bootstrapGate` | Common gate bootstrap: handle -h/--help with `usage`, parse flags per `spec`, |
 | `anti-slop/cli.mjs` | `collectPathFiles` | Resolve explicit path arguments (files or directories) into { full, rel } |
 | `anti-slop/cli.mjs` | `toScanRelative` | Rewrite per-file `rel` to be relative to the scan root, matching what the |
 | `anti-slop/cli.mjs` | `resolveScanTarget` | Resolve the scan root given to a gate (--src): accepts a directory (walked) |
 | `anti-slop/cli.mjs` | `gateArgs` | bootstrapGate plus the standard positional validation most gates share. |
+| `anti-slop/cli.mjs` | `outputMode` | `full` \| `summary` for a gate's report. A flag wins over the repo default so |
 | `anti-slop/cli.mjs` | `applyIgnorePaths` | Filter resolved files by a docs/duplicates-style ignore-path config: |
 | `anti-slop/cli.mjs` | `globToRegex` | Convert a glob (`**`, `*`, `?`) into a RegExp tested against '/'-separated |
 | `anti-slop/cli.mjs` | `matchesAnyGlob` | True when relPath matches any ignore glob. |
@@ -147,6 +147,8 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/surface-screens.mjs` | `extractArtifacts` | Ids a file declares and ids it looks up, both with provenance. |
 | `anti-slop/surface-screens.mjs` | `buildFamilies` | Cluster ids by longest common prefix. Returns [{ prefix, ids }]; a cluster |
 | `anti-slop/surface-screens.mjs` | `screenMap` | Proposed screen groups for a candidate set. |
+| `anti-slop/ui-rules.mjs` | `context` | Shared context: source, scanned tags and a line helper. |
+| `anti-slop/ui-rules.mjs` | `RULES` | Rule table. Each check returns [{ line, message }]. |
 | `anti-slop/upgrade-check.mjs` | `compareVersions` | Numeric semver comparison; pre-release tags are ignored. |
 | `anti-slop/upgrade-check.mjs` | `upgradeState` | Pure upgrade state from the facts the caller gathered. |
 | `anti-slop/upgrade-check.mjs` | `latestVersion` | Latest published version, or null when offline / npm fails. |

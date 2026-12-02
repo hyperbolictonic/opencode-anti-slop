@@ -535,7 +535,12 @@ your tuning. Editor autocomplete:
 }
 ```
 
-- **`duplicates`** — `minTokens`: clone window size in normalized tokens
+- **`output`** - `"full"` (default) or `"summary"`. Summary prints counts plus the
+  first occurrence per rule and says how many rows are hidden; `full` lists every
+  finding. Hooks call the gates bare, so this is how a repo makes their output
+  terse without changing exit codes (they are identical in both modes).
+  `--summary` / `--no-summary` override it per invocation.
+- **`duplicates`** - `minTokens`: clone window size in normalized tokens
   (lower = more sensitive). `threshold`: max duplicated-lines **percent across
   the scanned tree**; `0` disables failing (report only). It is a **ratio**:
   adding a large clean file lowers it without removing a clone, so
