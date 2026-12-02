@@ -22,7 +22,11 @@
     },
     {
       "job": "send the host browser's stealth headers",
-      "expected": "export:main/browser/stealth.ts#applyStealthHeaders"
+      "expected": "export:main/browser/stealth.ts#applyStealthHeaders",
+      "also": [
+        "export:main/browser/stealth.ts#applyHostProfile"
+      ],
+      "note": "Confirmed by the H-Gateway session: stealthHeaders only builds the header object and never attaches or sends anything, so it is not a correct answer alone. applyStealthHeaders installs the onBeforeSendHeaders handler that sends them. applyHostProfile is a genuine alternate - it calls applyStealthHeaders and applies the full host profile (UA + headers)."
     },
     {
       "job": "detect ffmpeg for the current settings",
