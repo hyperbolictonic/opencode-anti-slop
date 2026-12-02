@@ -62,6 +62,7 @@ function parseArgs(argv) {
     k: 3,
     json: false,
     semantic: false,
+    semanticUnion: false,
     embeddings: false,
     hybrid: false,
     hybridSizes: [],
@@ -76,6 +77,10 @@ function parseArgs(argv) {
     else if (flag === '--k') args.k = Number(argv[++i]) || 3;
     else if (flag === '--json') args.json = true;
     else if (flag === '--semantic') args.semantic = true;
+    else if (flag === '--semantic-union') {
+      args.semantic = true;
+      args.semanticUnion = true;
+    }
     else if (flag === '--embeddings') args.embeddings = true;
     else if (flag === '--hybrid') args.hybrid = true;
     else if (flag === '--embedding-text') {
@@ -95,6 +100,7 @@ function parseArgs(argv) {
       console.log('Usage: node eval-reuse.mjs [--repo path] [--labels file] [--src src] [--k 3] [--json] [--semantic] [--embeddings] [--hybrid [--hybrid-sizes 10,20,50]] [--embedding-text summary|code|both]');
       console.log('       node eval-reuse.mjs --suite eval-suite.json [same arms]');
       console.log('  --semantic: decision model picks among the top-10 candidates (one model call per job)');
+      console.log('  --semantic-union: decision model picks among the union of lexical and embedding top-10 (implies --embeddings)');
       console.log('  --embeddings: cosine over embedded entries and jobs (one batched pass + one call per job)');
       console.log('  --hybrid: embeddings choose a pool, lexical + usage order it (default pools 10,20,50)');
       console.log('  --embedding-text: what an entry is embedded as - purpose prose (default), source excerpt, or both');
@@ -112,6 +118,7 @@ function armTitle(arm) {
   if (arm === 'without') return 'lexical, no usage';
   if (arm === 'withUsage') return 'lexical + usage';
   if (arm === 'semantic') return 'semantic';
+  if (arm === 'semantic@union') return 'semantic (union)';
   if (arm === 'embeddings') return 'embeddings';
   const hybrid = /^hybrid@(\d+)$/.exec(arm);
   if (hybrid) return `hybrid (pool ${hybrid[1]})`;
@@ -163,59 +170,56 @@ function printCombined(results, combined, k) {
   }
 }
 
-async function main() {
-  const args = parseArgs(process.argv.slice(2));
-  const hybridSizes = args.hybrid
-    ? args.hybridSizes.length > 0
-      ? args.hybridSizes
-      : [10, 20, 50]
-    : [];
-
-  if (args.suite) {
-    let repos;
-    try {
-      repos = loadSuite(args.suite);
-    } catch (err) {
-      console.error(`[error] ${err.message}`);
-      console.error('See eval-suite.example.json: copy it to eval-suite.json and set each path.');
-      process.exit(2);
-    }
-    const results = [];
-    for (const { repoPath, fixture, name } of repos) {
-      results.push(
-        await measureArms({
-          repoPath,
-          fixture,
-          name,
-          k: args.k,
-          semantic: args.semantic,
-          embeddings: args.embeddings,
-          hybridSizes,
-          embeddingText: args.embeddingText,
-        }),
-      );
-    }
-    const combined = combineScores(results);
-    if (args.json) {
-      console.log(JSON.stringify({ repos: results, combined }, null, 2));
-      return;
-    }
-    results.forEach((result) => printRepo(result, args.k));
-    printCombined(results, combined, args.k);
+/** Run every labelled repo in the suite file, then the combined table. */
+async function runSuite(args, hybridSizes) {
+  let repos;
+  try {
+    repos = loadSuite(args.suite);
+  } catch (err) {
+    console.error(`[error] ${err.message}`);
+    console.error('See eval-suite.example.json: copy it to eval-suite.json and set each path.');
+    process.exit(2);
+  }
+  const results = [];
+  for (const { repoPath, fixture, name } of repos) {
+    results.push(
+      await measureArms({
+        repoPath,
+        fixture,
+        name,
+        k: args.k,
+        semantic: args.semantic,
+        semanticUnion: args.semanticUnion,
+        embeddings: args.embeddings,
+        hybridSizes,
+        embeddingText: args.embeddingText,
+      }),
+    );
+  }
+  const combined = combineScores(results);
+  if (args.json) {
+    console.log(JSON.stringify({ repos: results, combined }, null, 2));
     return;
   }
+  results.forEach((result) => printRepo(result, args.k));
+  printCombined(results, combined, args.k);
+}
 
+/** Run one repo from --repo/--labels, preserving the long-standing JSON shape. */
+async function runSingle(args, hybridSizes) {
   const labels = JSON.parse(readFileSync(path.resolve(args.labels), 'utf8'));
   const result = await measureArms({
     repoPath: args.repo,
     fixture: args.src ? { ...labels, src: args.src } : labels,
     k: args.k,
     semantic: args.semantic,
+    semanticUnion: args.semanticUnion,
     embeddings: args.embeddings,
     hybridSizes,
     embeddingText: args.embeddingText,
   });
   const { without, withUsage, semantic, embeddings } = result.scores;
+  const semanticUnionArm = result.scores['semantic@union'] ?? null;
   const hybrid = Object.fromEntries(
     Object.entries(result.scores).filter(([arm]) => arm.startsWith('hybrid@')),
   );
@@ -230,6 +234,7 @@ async function main() {
           withUsage,
           without,
           semantic,
+          semanticUnion: semanticUnionArm,
           embeddings,
           hybrid,
         },
@@ -241,6 +246,13 @@ async function main() {
   }
 
   printRepo(result, args.k);
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  const hybridSizes = args.hybrid ? (args.hybridSizes.length > 0 ? args.hybridSizes : [10, 20, 50]) : [];
+  if (args.suite) return runSuite(args, hybridSizes);
+  return runSingle(args, hybridSizes);
 }
 
 const isMain =

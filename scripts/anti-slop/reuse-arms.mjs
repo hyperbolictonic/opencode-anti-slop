@@ -33,6 +33,23 @@ export function hybridOrdering(pool, job) {
 }
 
 /**
+ * Merge two candidate lists, first occurrence first (lexical before embeddings).
+ * This is the union pool: each retriever misses jobs the other finds, so the
+ * union covers more of the answer set than either alone - the earlier analysis
+ * measured 29/29 versus 27/29 and 28/29.
+ */
+export function unionPool(first, second, limit = 10) {
+  const seen = new Set();
+  const merged = [];
+  for (const entry of [...first.slice(0, limit), ...second.slice(0, limit)]) {
+    if (seen.has(entry.id)) continue;
+    seen.add(entry.id);
+    merged.push(entry);
+  }
+  return merged;
+}
+
+/**
  * A cached reader for source excerpts, used by the `code` and `both` embedding
  * signals. One file may own many entries, and the eval may be a little wasteful
  * but not re-read the tree per entry.
@@ -66,11 +83,11 @@ function rankWithoutUsage(entries, job, limit) {
  * candidates lexical would rank, then order by its probabilities. This measures
  * "model picks from candidates", not embeddings.
  */
-async function semanticOrderings(labels, entries, cfg, limit = 10) {
+async function semanticOrderings(labels, entries, cfg, baseFor) {
   const orderings = new Map();
   const models = new Set();
   for (const { job } of labels) {
-    const base = rankReuse(entries, job, limit);
+    const base = baseFor(job);
     if (base.length === 0) {
       orderings.set(job, []);
       continue;
@@ -107,6 +124,30 @@ async function embeddingOrderings(labels, entries, cfg, text) {
     orderings.set(job, await rankWithCorpus(corpus, job, cfg));
   }
   return { orderings, model: cfg.model ?? EMBEDDING_DEFAULTS.model };
+}
+
+/**
+ * One embedding pass, then the cosine and hybrid arms. Returns `embedded: null`
+ * when no credential is available, so the caller can fall back to the lexical
+ * pool for the semantic arm instead of aborting the run.
+ */
+async function embeddingArms({ repoPath, fixture, entries, k, embeddings, hybridSizes, embeddingText }) {
+  try {
+    const excerpt =
+      embeddingText === 'summary' ? () => '' : excerptReader(repoPath, fixture.src ?? 'src');
+    const orderings = await embeddingOrderings(
+      fixture.jobs,
+      entries,
+      loadReuseConfig().embedding ?? {},
+      (entry) => entryText(entry, embeddingText, excerpt(entry)),
+    );
+    const embedded = { ...orderings, embeddings, hybridSizes };
+    const scores = await embeddingScores({ entries, jobs: fixture.jobs, k, embeddingText, embedded });
+    return { embedded, scores };
+  } catch (err) {
+    console.error(`[warn] embedding arms unavailable: ${err.message}`);
+    return { embedded: null, scores: {} };
+  }
 }
 
 /** Score the cosine arm and every hybrid pool from one embedding pass. */
@@ -151,6 +192,7 @@ export async function measureArms({
   fixture,
   k = 3,
   semantic = false,
+  semanticUnion = false,
   embeddings = false,
   hybridSizes = [],
   embeddingText = 'summary',
@@ -173,40 +215,35 @@ export async function measureArms({
     withUsage: scoreRanking(fixture.jobs, rankReuse, entries, k),
   };
 
-  if (embeddings || hybridSizes.length > 0) {
-    try {
-      const excerpt =
-        embeddingText === 'summary' ? () => '' : excerptReader(repoPath, fixture.src ?? 'src');
-      const orderings = await embeddingOrderings(
-        fixture.jobs,
-        entries,
-        loadReuseConfig().embedding ?? {},
-        (entry) => entryText(entry, embeddingText, excerpt(entry)),
-      );
-      Object.assign(
-        scores,
-        await embeddingScores({
-          entries,
-          jobs: fixture.jobs,
-          k,
-          embeddingText,
-          embedded: { ...orderings, embeddings, hybridSizes },
-        }),
-      );
-    } catch (err) {
-      console.error(`[warn] embedding arms unavailable: ${err.message}`);
-    }
+  let embedded = null;
+  const needsEmbedding = embeddings || hybridSizes.length > 0 || (semantic && semanticUnion);
+  if (needsEmbedding) {
+    const arms = await embeddingArms({ repoPath, fixture, entries, k, embeddings, hybridSizes, embeddingText });
+    embedded = arms.embedded;
+    Object.assign(scores, arms.scores);
   }
 
   if (semantic) {
-    const { orderings, models } = await semanticOrderings(fixture.jobs, entries, loadReuseConfig());
-    scores.semantic = scoreRanking(
+    // Judging the union pool is the design the analysis points at: both
+    // retrievers' misses are covered, so a model that reads all 20 candidates
+    // has the headroom the lexical top-10 does not.
+    const baseFor =
+      semanticUnion && embedded
+        ? (job) =>
+            hybridOrdering(
+              unionPool(rankReuse(entries, job, 10), embedded.orderings.get(job) ?? []),
+              job,
+            )
+        : (job) => rankReuse(entries, job, 10);
+    const { orderings, models } = await semanticOrderings(fixture.jobs, entries, loadReuseConfig(), baseFor);
+    const key = semanticUnion && embedded ? 'semantic@union' : 'semantic';
+    scores[key] = scoreRanking(
       fixture.jobs,
       (all, job) => orderings.get(job) ?? rankReuse(all, job, 10),
       entries,
       k,
     );
-    scores.semantic.models = models;
+    scores[key].models = models;
   }
 
   return {
