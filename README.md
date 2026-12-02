@@ -406,9 +406,12 @@ scripts/anti-slop/
                                 carries a usage tier: shared (2+ importing
                                 modules), local (1), unused (0); ties rank
                                 toward shared, `--unused` lists dead exports.
-                                Lexical is stable; `--semantic` is experimental:
-                                free decision model first, paid fallback,
-                                direct endpoint when no OpenCode CLI.
+                                Lexical is stable and offline. `--deep` is the
+                                measured design: lexical top-10 union embedding
+                                top-10 (summary + source excerpt), judged by the
+                                decision model; the corpus is cached under
+                                .anti-slop/embeddings. `--semantic` judges only
+                                the lexical candidates (experimental).
   reuse-usage.mjs               Who imports which export, and whether the imported
                                 binding is used (wiring) or only imported. Counts
                                 path aliases and named re-exports.

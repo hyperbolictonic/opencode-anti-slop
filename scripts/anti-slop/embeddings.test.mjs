@@ -4,6 +4,9 @@
  */
 
 import test from 'node:test';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import assert from 'node:assert/strict';
 
 import {
@@ -14,6 +17,8 @@ import {
   entryText,
   opencodeSessionKey,
   rankWithCorpus,
+  cachedCorpus,
+  corpusKey,
 } from './embeddings.mjs';
 
 /** A fake OpenAI-compatible endpoint: one vector per input, derived from the text. */
@@ -167,4 +172,50 @@ test('embedCorpus: deps.text chooses the entry text, batching stays the same', a
   const entries = [{ name: 'A', summary: 'first' }, { name: 'B', summary: 'second' }];
   await embedCorpus(entries, { apiKey: 'k' }, { fetch: fetchImpl, text: (entry) => `CODE:${entry.name}` });
   assert.deepEqual(seen, ['CODE:A', 'CODE:B']);
+});
+
+test('corpusKey: changes with the text and the model, not with the order', () => {
+  const entries = [{ id: 'a', name: 'A', summary: 'first' }, { id: 'b', name: 'B', summary: 'second' }];
+  const text = (entry) => entry.summary;
+  const base = corpusKey(entries, { model: 'm1' }, text);
+  assert.equal(corpusKey([...entries], { model: 'm1' }, text), base);
+  assert.notEqual(corpusKey(entries, { model: 'm2' }, text), base);
+  const changed = [{ ...entries[0], summary: 'changed' }, entries[1]];
+  assert.notEqual(corpusKey(changed, { model: 'm1' }, text), base);
+});
+
+test('cachedCorpus: the second call is served from disk, a changed text re-embeds', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'antislop-corpus-'));
+  const entries = [{ id: 'a', name: 'A', summary: 'first' }];
+  let calls = 0;
+  const fetchImpl = async (_url, init) => {
+    calls += 1;
+    const body = JSON.parse(init.body);
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ data: body.input.map((_text, index) => ({ index, embedding: [1, 0] })) }),
+    };
+  };
+  const first = await cachedCorpus(entries, { apiKey: 'k' }, {
+    text: (entry) => entry.summary,
+    cacheDir: dir,
+    deps: { fetch: fetchImpl },
+  });
+  const second = await cachedCorpus(entries, { apiKey: 'k' }, {
+    text: (entry) => entry.summary,
+    cacheDir: dir,
+    deps: { fetch: fetchImpl },
+  });
+  assert.equal(first.cached, false);
+  assert.equal(second.cached, true);
+  assert.equal(calls, 1, 'the cached corpus is not re-embedded');
+  assert.deepEqual(second.corpus[0].vector, [1, 0]);
+
+  await cachedCorpus(entries, { apiKey: 'k' }, {
+    text: () => 'different text',
+    cacheDir: dir,
+    deps: { fetch: fetchImpl },
+  });
+  assert.equal(calls, 2, 'a changed entry text invalidates the cache');
 });
