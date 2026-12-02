@@ -22,7 +22,7 @@ the pins exist so drift between this list and upstream is visible.
 `ui.outline-none`, `ui.transition-all`, `ui.icon-button-label`, `ui.click-div`,
 `ui.paste-blocked`, `ui.img-alt`, `ui.img-dimensions`, `ui.zoom-disabled`,
 `ui.ellipsis`, `ui.drag-affordance`, `ui.reduced-motion`, `ui.hardcoded-intl`,
-`ui.min-w-0`.
+`ui.min-w-0`, `ui.class-list-bulk`.
 
 Every rule defaults to `warn`; opt in per rule:
 
@@ -48,6 +48,32 @@ Omitted, and a shadcn `components.json` present? Its `aliases.ui` directory is
 exempted automatically, with a note saying so — vendored primitives are fixed
 upstream, and silencing a rule would hide the same defect in first-party code.
 `"ignorePaths": []` disables even that default.
+
+## Composition: utilities before markup
+
+A long literal `className` is where maintainability goes first: it cannot be
+reused, only copied. The gate flags one past `bulkClassTokens` (default 14) and
+names the families it contains (layout, spacing, surface, type, interaction), so
+the fix is **several small utilities by concern**, not one monolith:
+
+```css
+/* Tailwind 4 */
+@utility pane-fill { flex: 1; min-height: 0; }
+@utility surface-card { @apply rounded-lg border bg-card p-4; }
+```
+
+```html
+<div className="pane-fill surface-card">...</div>
+```
+
+Tailwind 3 uses `@layer components { .name { @apply ... } }` instead; with no
+Tailwind, one class per concern in a CSS module or your framework's style
+primitive. Splitting by concern is what makes them mix: a monolith utility moves
+the unmaintainable list into CSS and still cannot be composed.
+
+Project-defined `@utility`, `@layer` and CSS-module classes are indexed by the
+reuse registry, so `find-reuse "<job>"` returns them and the answer is "extend
+this utility", not "write the list again".
 
 ## Advisory checklist (not the gate)
 

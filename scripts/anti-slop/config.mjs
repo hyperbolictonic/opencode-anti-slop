@@ -44,7 +44,7 @@ const KNOWN_SECTION_KEYS = {
   scan: new Set(['extensions']),
   surfaces: new Set(['src', 'reportPath']),
   affordances: new Set(['src', 'reportPath', 'allow']),
-  uiGuidelines: new Set(['src', 'rules', 'ignorePaths']),
+  uiGuidelines: new Set(['src', 'rules', 'ignorePaths', 'bulkClassTokens']),
   reuse: new Set(['src', 'candidates', 'decisionModels', 'guruModels', 'endpoint', 'apiKeyEnv', 'apiKey', 'enabled', 'autonomy']),
 };
 
@@ -90,6 +90,7 @@ function validateKeyTypes(parsed, warns) {
   arr('modularity', 'ignorePaths');
   arr('docs', 'ignorePaths');
   arr('uiGuidelines', 'ignorePaths');
+  num('uiGuidelines', 'bulkClassTokens');
   arr('docs', 'ignoreExports');
   arr('encoding', 'ignorePaths');
   num('classLiterals', 'minOccurrences');

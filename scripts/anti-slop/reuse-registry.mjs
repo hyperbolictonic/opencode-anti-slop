@@ -13,12 +13,32 @@ import path from 'node:path';
 
 import { walk, extractExports } from './lib.mjs';
 import { collectSurfaces } from './surface-extract.mjs';
+import { extractCssUtilities } from './css-utilities.mjs';
 import { rankSurfaces } from './surface-rank.mjs';
 import { loadAliases } from './check-imports.mjs';
 import { buildUsage, usageFor } from './reuse-usage.mjs';
 
 const EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.mts'];
-const KIND_WEIGHT = { surface: 0, export: 1, dependency: 2 };
+const KIND_WEIGHT = { surface: 0, class: 1, export: 2, dependency: 3 };
+
+/** Project-defined CSS utilities and shared classes as registry entries. */
+function cssUtilityEntries(srcDir) {
+  const entries = [];
+  for (const file of walk(srcDir, srcDir, { extensions: ['.css'] })) {
+    for (const util of extractCssUtilities(readFileSync(file.full, 'utf8'), file.rel)) {
+      entries.push({
+        kind: 'class',
+        id: `class:${file.rel}#${util.name}`,
+        capability: util.name,
+        name: util.name,
+        summary: util.desc || `${util.kind} ${util.name}`,
+        file: file.rel,
+        line: util.line,
+      });
+    }
+  }
+  return entries;
+}
 
 /** Every registry entry: surfaces, documented exports and installed dependencies. */
 export function buildRegistry(root, cfg = {}) {
@@ -61,6 +81,9 @@ export function buildRegistry(root, cfg = {}) {
       }
     }
   }
+
+
+    entries.push(...cssUtilityEntries(srcDir));
 
   const pkgFile = path.resolve(root, 'package.json');
   if (existsSync(pkgFile)) {

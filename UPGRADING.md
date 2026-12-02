@@ -263,6 +263,29 @@ Two kit-owned artifacts that failed silently:
 To pick up both: re-run `node scripts/anti-slop/install-hooks.mjs` (or the installer
 with `--hooks`). Nothing has to be deleted.
 
+### 12. Long class lists, and CSS utilities in the reuse registry
+
+`ui.class-list-bulk` warns when a literal `className` has 14 or more utility
+tokens. The message counts the families (layout, spacing, surface, type,
+interaction) so the fix is several small utilities by concern - not one monolith
+that moves the list into CSS and still cannot compose.
+
+- Tailwind 4: `@utility pane-fill { ... }`, then `className="pane-fill surface-card"`.
+- Tailwind 3: `@layer components { .pane-fill { @apply ... } }`.
+- No Tailwind: one class per concern in a CSS module, or a component variant.
+
+The gate prints the target for the detected stack once per run. Tune the threshold
+with `"uiGuidelines": { "bulkClassTokens": 18 }`; disable it like any other rule
+(`"ui.class-list-bulk": "off"`).
+
+`cn()`/`cva()` composition is not counted: those strings are alternatives, not one
+simultaneous list, so a variant-heavy component does not trip the rule.
+
+Project-defined `@utility`, `@layer components|utilities` and CSS-module classes are
+now indexed by `find-reuse` (as `class:` entries), with the comment directly above
+them as the description. A new dialog that duplicates a class chain should find the
+existing utility instead.
+
 ## Verify
 
 ```sh
