@@ -220,6 +220,30 @@ directory named by its `aliases.ui` is exempted automatically, with a note:
   first-party folder called `vendor/` would otherwise be exempted silently.
 - `--report-only` still reports, so nothing starts failing on upgrade.
 
+### 10. Terser gate output, chosen once
+
+`check-duplicates` already had `--summary`. The kit now also accepts a top-level
+config key, because hooks call the gates bare:
+
+```jsonc
+"output": "summary"   // default "full"
+```
+
+Summary prints counts plus the first occurrence of each rule and always states
+how many rows are hidden:
+
+```
+duplicates: Found 18 clone region(s). Showing up to 3: …
+ui: {rule}  9 findings  first src/x.tsx:1
+0 error, 15 warn in 118 file(s). 11 row(s) hidden; run without --summary for the full list.
+```
+
+- Exit codes are **identical** in both modes: a summary hides rows, never a decision.
+- `--summary` / `--no-summary` override the config per invocation.
+- `check-duplicates` and `check-ui-guidelines` honour it today; the other gates
+  print too few lines for it to matter and are tracked in #46.
+- On the kit, `npm run gates` goes from ~1171 to ~618 tokens with this set.
+
 ## Verify
 
 ```sh

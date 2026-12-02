@@ -115,6 +115,42 @@ test('CLI: --update-baseline lets an existing repo adopt the gate', () => {
   }
 });
 
+test('CLI: --summary shows one row per rule and says how many it hid', () => {
+  const root = fixture({
+    'src/a.tsx': '<img src="a" />',
+    'src/b.tsx': '<img src="b" />',
+    'src/c.tsx': '<img src="c" />',
+  });
+  try {
+    const full = run(root);
+    assert.equal(full.status, 0, full.stderr);
+    assert.equal((full.stdout.match(/ui\.img-alt/g) ?? []).length, 3, 'full mode prints every finding');
+
+    const summary = run(root, ['--summary']);
+    assert.equal(summary.status, full.status, 'rendering must never change the decision');
+    assert.match(summary.stdout, /ui\.img-alt\s+3\s+first a\.tsx:1/);
+    assert.match(summary.stdout, /4 row\(s\) hidden/);
+    assert.ok(summary.stdout.length < full.stdout.length, 'the summary must actually be shorter');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('CLI: config output:summary governs a bare run; --no-summary overrides it', () => {
+  const root = fixture({ 'src/a.tsx': '<img src="a" />', 'src/b.tsx': '<img src="b" />' });
+  try {
+    writeFileSync(path.join(root, 'anti-slop.config.json'), JSON.stringify({ output: 'summary' }));
+    const bare = run(root);
+    assert.match(bare.stdout, /row\(s\) hidden/, 'a hook passes no flags, so config must decide');
+
+    const full = run(root, ['--no-summary']);
+    assert.match(full.stdout, /<img> without alt/, 'per-finding messages come back');
+    assert.equal(bare.status, full.status);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('CLI: --list prints every rule', () => {
   const root = fixture({ 'src/a.tsx': '<div />' });
   try {
