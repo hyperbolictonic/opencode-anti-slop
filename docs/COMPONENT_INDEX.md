@@ -2,14 +2,17 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 42 files, 168 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 43 files, 171 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (168)
+## Modules (171)
 
 | File | Export | When to use |
 |---|---|---|
+| `anti-slop/add-reuse-labels.mjs` | `parseLabelBlocks` | Parse JOB/PRIMARY/ALSO blocks into rows; other lines and blocks are ignored. |
+| `anti-slop/add-reuse-labels.mjs` | `resolveLabel` | Resolve one row's names to registry ids. `surface:x` stays; `path:Name` |
+| `anti-slop/add-reuse-labels.mjs` | `mergeLabels` | Merge rows into a fixture, refusing duplicates and unresolved ids. The batch |
 | `anti-slop/baseline.mjs` | `loadBaseline` | Load a baseline snapshot; null when the file is absent, warn+null when unparsable. |
 | `anti-slop/baseline.mjs` | `saveBaseline` | Write a baseline snapshot with sorted keys so diffs stay stable. Merges with |
 | `anti-slop/baseline.mjs` | `compareCounts` | Compare per-file counts against a baseline { rel: count }. New = file unseen or count grew. |

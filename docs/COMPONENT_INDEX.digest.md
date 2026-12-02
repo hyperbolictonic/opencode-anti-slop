@@ -2,10 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-42 modules, 168 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
+43 modules, 171 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
 
 | Module | Exports |
 |---|---|
+| `anti-slop/add-reuse-labels.mjs` | 3: parseLabelBlocks, resolveLabel, mergeLabels |
 | `anti-slop/baseline.mjs` | 7: loadBaseline, saveBaseline, compareCounts, compareKindCounts, compareSets, baselineGate, BASELINE_FILE |
 | `anti-slop/check-affordances.mjs` | 7: extractAffordances, signaturesIn, newSignatures, collectAffordances, findCollisions, untagged, SIGNATURES |
 | `anti-slop/check-class-literals.mjs` | 2: normaliseClassList, extractClassLiterals |

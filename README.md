@@ -460,6 +460,11 @@ scripts/anti-slop/
                                 `--semantic-union` has the decision model judge
                                 the union of both retrievers' candidates.
                                 See eval-suite.example.json.
+  add-reuse-labels.mjs          Append a batch of labelled jobs to a fixture,
+                                resolving symbol names against the live registry
+                                first. Refuses unresolved ids and duplicate jobs,
+                                and stamps `batch: N` so held-out sets stay
+                                separable. `--dry-run` reports without writing.
   reuse-scope.mjs               Free diff trigger: flags a new surface file, a
                                 newly declared @surface or a rename, and prints
                                 the closest existing entries. Advisory; no model.
