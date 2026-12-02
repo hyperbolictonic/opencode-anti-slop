@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 37 files, 147 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 38 files, 154 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (147)
+## Modules (154)
 
 | File | Export | When to use |
 |---|---|---|
@@ -59,6 +59,13 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/config.mjs` | `scanExtensions` | The scan extension set for a gate run: `config.scan.extensions` (a preset |
 | `anti-slop/config.mjs` | `loadConfig` | Reads `anti-slop.config.json` from process.cwd() (repo root), returning the |
 | `anti-slop/css-utilities.mjs` | `extractCssUtilities` | Utilities and shared classes declared in one stylesheet. |
+| `anti-slop/embeddings.mjs` | `opencodeSessionKey` | Read the OpenCode session token from `opencode auth export`, when usable. |
+| `anti-slop/embeddings.mjs` | `embedTexts` | Embed `texts`, in batches, preserving order. Throws on a missing key rather |
+| `anti-slop/embeddings.mjs` | `cosine` | Cosine similarity of two equal-length vectors. |
+| `anti-slop/embeddings.mjs` | `entryText` | The text a registry entry is embedded as: what it is, and what it is for. |
+| `anti-slop/embeddings.mjs` | `embedCorpus` | Embed every entry once, so N jobs do not re-embed the corpus. |
+| `anti-slop/embeddings.mjs` | `rankWithCorpus` | Rank a pre-embedded corpus against one job description. |
+| `anti-slop/embeddings.mjs` | `EMBEDDING_DEFAULTS` | - |
 | `anti-slop/eval-reuse.mjs` | `scoreRanking` | Precision@k for a list of labelled jobs; `rank` maps (entries, job) to ids. |
 | `anti-slop/eval-surfaces.mjs` | `scoreCandidates` | Score a candidate list against labels; pure, so it is unit-testable. |
 | `anti-slop/eval-surfaces.mjs` | `scoreGroups` | Score capability groupings against labelled groups; proposals are id-based. |

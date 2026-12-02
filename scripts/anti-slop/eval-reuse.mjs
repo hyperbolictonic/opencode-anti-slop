@@ -17,6 +17,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { buildRegistry, rankReuse } from './reuse-registry.mjs';
 import { askDecision, loadReuseConfig } from './reuse-decision.mjs';
+import { EMBEDDING_DEFAULTS, embedCorpus, rankWithCorpus } from './embeddings.mjs';
 import { rankSurfaces } from './surface-rank.mjs';
 
 const DEFAULT_LABELS = path.join(
@@ -89,8 +90,23 @@ async function semanticOrderings(labels, entries, cfg, limit = 10) {
   return { orderings, models: [...models] };
 }
 
+
+/**
+ * The embeddings arm: embed every entry once, then each job, and rank by cosine.
+ * Credentials follow the same chain as decision models - stored OpenCode
+ * session, env var, or an explicit key - so no exported key is required.
+ */
+async function embeddingOrderings(labels, entries, cfg) {
+  const corpus = await embedCorpus(entries, cfg);
+  const orderings = new Map();
+  for (const { job } of labels) {
+    orderings.set(job, await rankWithCorpus(corpus, job, cfg));
+  }
+  return { orderings, model: cfg.model ?? EMBEDDING_DEFAULTS.model };
+}
+
 function parseArgs(argv) {
-  const args = { repo: '.', labels: DEFAULT_LABELS, src: null, k: 3, json: false, semantic: false };
+  const args = { repo: '.', labels: DEFAULT_LABELS, src: null, k: 3, json: false, semantic: false, embeddings: false };
   for (let i = 0; i < argv.length; i += 1) {
     const flag = argv[i];
     if (flag === '--repo') args.repo = argv[++i];
@@ -99,9 +115,11 @@ function parseArgs(argv) {
     else if (flag === '--k') args.k = Number(argv[++i]) || 3;
     else if (flag === '--json') args.json = true;
     else if (flag === '--semantic') args.semantic = true;
+    else if (flag === '--embeddings') args.embeddings = true;
     else if (flag === '-h' || flag === '--help') {
-      console.log('Usage: node eval-reuse.mjs [--repo path] [--labels file] [--src src] [--k 3] [--json] [--semantic]');
-      console.log('  --semantic: third arm - decision model picks among the top-10 candidates (one model call per job)');
+      console.log('Usage: node eval-reuse.mjs [--repo path] [--labels file] [--src src] [--k 3] [--json] [--semantic] [--embeddings]');
+      console.log('  --semantic: decision model picks among the top-10 candidates (one model call per job)');
+      console.log('  --embeddings: cosine over embedded entries and jobs (one batched pass + one call per job)');
       process.exit(0);
     }
   }
@@ -121,6 +139,22 @@ async function main() {
   const withUsage = scoreRanking(labels.jobs, rankReuse, entries, args.k);
   const without = scoreRanking(labels.jobs, rankWithoutUsage, entries, args.k);
 
+  let embeddings = null;
+  if (args.embeddings) {
+    try {
+      const { orderings, model } = await embeddingOrderings(labels.jobs, entries, loadReuseConfig().embedding ?? {});
+      embeddings = scoreRanking(
+        labels.jobs,
+        (all, job) => orderings.get(job) ?? rankReuse(all, job, 10),
+        entries,
+        args.k,
+      );
+      embeddings.model = model;
+    } catch (err) {
+      console.error(`[warn] embeddings arm unavailable: ${err.message}`);
+    }
+  }
+
   let semantic = null;
   if (args.semantic) {
     const { orderings, models } = await semanticOrderings(labels.jobs, entries, loadReuseConfig());
@@ -134,7 +168,7 @@ async function main() {
   }
 
   if (args.json) {
-    console.log(JSON.stringify({ repo: labels.repo, commit: labels.commit, withUsage, without, semantic }, null, 2));
+    console.log(JSON.stringify({ repo: labels.repo, commit: labels.commit, withUsage, without, semantic, embeddings }, null, 2));
     return;
   }
 
@@ -148,6 +182,12 @@ async function main() {
       `  precision@${args.k} semantic      ${pct(semantic.precisionAtK)}  (${semantic.hits}/${semantic.jobs})  [${semantic.models.join(', ') || 'no model'}]`,
     );
     console.log(`  recall@10 semantic            ${semantic.recalledAt10}/${semantic.jobs}`);
+  }
+  if (embeddings) {
+    console.log(
+      `  precision@${args.k} embeddings    ${pct(embeddings.precisionAtK)}  (${embeddings.hits}/${embeddings.jobs})  [${embeddings.model}]`,
+    );
+    console.log(`  recall@10 embeddings          ${embeddings.recalledAt10}/${embeddings.jobs}`);
   }
   console.log('');
   for (const row of withUsage.rows) {
