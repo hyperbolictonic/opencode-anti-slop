@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 40 files, 161 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 42 files, 165 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (161)
+## Modules (165)
 
 | File | Export | When to use |
 |---|---|---|
@@ -59,6 +59,10 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/config.mjs` | `scanExtensions` | The scan extension set for a gate run: `config.scan.extensions` (a preset |
 | `anti-slop/config.mjs` | `loadConfig` | Reads `anti-slop.config.json` from process.cwd() (repo root), returning the |
 | `anti-slop/css-utilities.mjs` | `extractCssUtilities` | Utilities and shared classes declared in one stylesheet. |
+| `anti-slop/doc-collisions.mjs` | `summaryTokens` | Words and identifiers of a summary that could carry meaning. |
+| `anti-slop/doc-collisions.mjs` | `tokenWeights` | Inverse document frequency per token across every summary being compared. |
+| `anti-slop/doc-collisions.mjs` | `overlapScore` | IDF-weighted overlap of two token lists: shared weight / combined weight. |
+| `anti-slop/doc-collisions.mjs` | `findCollisions` | Pairs of entries in one file whose summaries overlap on distinctive words. |
 | `anti-slop/embeddings.mjs` | `opencodeSessionKey` | Read the OpenCode session token from `opencode auth export`, when usable. |
 | `anti-slop/embeddings.mjs` | `embedTexts` | Embed `texts`, in batches, preserving order. Throws on a missing key rather |
 | `anti-slop/embeddings.mjs` | `cosine` | Cosine similarity of two equal-length vectors. |
