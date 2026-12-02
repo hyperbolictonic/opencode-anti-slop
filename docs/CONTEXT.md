@@ -18,15 +18,20 @@ either; it is runtime cost, not always-on cost.
 Tokens are `chars / 4`, within roughly 10–15% of a real tokenizer for prose. The
 number is for comparing versions of the kit, not for billing.
 
-## Baseline — 0.6.2
+## Baseline — master after #48
 
 ```
-instructions  2916 tok  (2)     AGENTS.md 2071, docs/COMPONENT_INDEX.digest.md 845
+instructions  2949 tok  (2)     AGENTS.md 2071, docs/COMPONENT_INDEX.digest.md 878
 skills         801 tok  (10)
 commands       244 tok  (6)
 agents          93 tok  (2)
-total         4054 tok
+total         4087 tok
 ```
+
+At the 0.6.2 release the same tree measured 4054; the 33-token difference is the
+digest gaining one row for `measure-context.mjs` itself. That is the self-reference
+to keep in mind: **a new module is not free**, it adds a line to a file that loads
+in every session. Small, but it is why this number exists.
 
 For an installed repo the figure is lower, because the protocol block replaces
 this repo's `AGENTS.md` (~295 vs ~2071). Re-measure there rather than reusing
