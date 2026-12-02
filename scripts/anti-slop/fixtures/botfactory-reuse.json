@@ -1,0 +1,116 @@
+{
+  "repo": "bot_factory_electron",
+  "commit": "281a2af",
+  "src": "src",
+  "note": "Labels confirmed by the Agent_ session (which owns this repo) on 2026-12-02. Every id is primary + acceptable alternates: some declarations fold into a @surface, and one commit bundled three features so three entries are all fair answers.",
+  "jobs": [
+    {
+      "job": "choose an agent icon style, role and background",
+      "expected": "surface:agent.avatar"
+    },
+    {
+      "job": "create a new agent with its own workspace",
+      "expected": "surface:agent.create"
+    },
+    {
+      "job": "start a conversation with one or many agents",
+      "expected": "surface:conversation.start"
+    },
+    {
+      "job": "move a session into a project",
+      "expected": "surface:session.move"
+    },
+    {
+      "job": "auto-comment only code and scripts",
+      "expected": "export:renderer/src/lib/file-action.ts#canAutoComment",
+      "also": [
+        "export:renderer/src/components/explorer/file-actions.tsx#FileActions"
+      ]
+    },
+    {
+      "job": "one-click review, explain and document in the file viewer",
+      "expected": "export:renderer/src/components/explorer/file-actions.tsx#FileActions",
+      "also": [
+        "export:renderer/src/components/explorer/file-viewer.tsx#FileViewer"
+      ]
+    },
+    {
+      "job": "render markdown in the file viewer with a source toggle",
+      "expected": "export:renderer/src/components/explorer/file-viewer.tsx#FileViewer"
+    },
+    {
+      "job": "quote from either end of a reply, or from selected text",
+      "expected": "export:renderer/src/components/common/selection-quote.tsx#SelectionQuote",
+      "also": [
+        "export:renderer/src/components/chat/chat-pane.tsx#ChatPane",
+        "export:renderer/src/components/explorer/file-viewer.tsx#FileViewer"
+      ]
+    },
+    {
+      "job": "quote replies, right-click copy, and compact reply changes",
+      "expected": "export:renderer/src/components/chat/quote-button.tsx#QuoteButton",
+      "also": [
+        "export:renderer/src/components/chat/turn-diff.tsx#TurnDiff",
+        "export:main/context-menu.ts#installContextMenu"
+      ]
+    },
+    {
+      "job": "viewer wrappers for media and tables",
+      "expected": "export:renderer/src/components/explorer/file-viewer.tsx#FileViewer",
+      "also": [
+        "export:main/workspace-protocol.ts#registerWorkspaceProtocol",
+        "export:main/workspace-protocol.ts#registerWorkspaceScheme"
+      ]
+    },
+    {
+      "job": "resize the stacked explorer split",
+      "expected": "surface:panel.explorer"
+    },
+    {
+      "job": "align explorer status marks and selection cues",
+      "expected": "export:renderer/src/components/explorer/status-mark.ts#statusMark",
+      "also": [
+        "export:renderer/src/components/explorer/status-mark.ts#statusLabel",
+        "export:renderer/src/components/explorer/tree-rows.tsx#TreeRows"
+      ]
+    },
+    {
+      "job": "fold changes into the explorer and give the viewer a diff switch",
+      "expected": "export:renderer/src/components/explorer/file-viewer.tsx#FileViewer",
+      "also": [
+        "export:renderer/src/components/explorer/file-tree.tsx#FileTree"
+      ]
+    },
+    {
+      "job": "expand a reply's diffs inline in the transcript",
+      "expected": "export:renderer/src/components/chat/turn-diff.tsx#TurnDiff",
+      "also": [
+        "export:renderer/src/components/chat/turn-view.tsx#TurnView"
+      ]
+    },
+    {
+      "job": "show dotfiles in the explorer, hiding only .git",
+      "expected": "export:main/computer/workspace-provider.ts#WorkspaceProvider"
+    },
+    {
+      "job": "give legacy workspaces a git repo at startup",
+      "expected": "export:main/workspaces/repos.ts#backfillWorkspaceRepos",
+      "also": [
+        "export:main/workspaces/git.ts#ensureWorkspaceRepo",
+        "export:main/workspaces/git.ts#initializeWorkspaceRepo"
+      ]
+    },
+    {
+      "job": "show one module summary and its toggle",
+      "expected": "surface:module.details"
+    },
+    {
+      "job": "in-app browser tool panel",
+      "expected": "surface:panel.browser"
+    },
+    {
+      "job": "browse the active agent or chat workspace files",
+      "expected": "surface:panel.explorer"
+    }
+  ]
+}

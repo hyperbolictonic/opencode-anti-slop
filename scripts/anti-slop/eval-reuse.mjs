@@ -26,18 +26,32 @@ const DEFAULT_LABELS = path.join(
   'hypagon-reuse.json',
 );
 
-/** Precision@k for a list of labelled jobs; `rank` maps (entries, job) to ids. */
+/** Every id a label accepts: `expected` (id or array) plus `also`. */
+export function acceptedIds(label) {
+  const { expected, also } = label;
+  return [...(Array.isArray(expected) ? expected : [expected]), ...(also ?? [])];
+}
+
+/** Precision@k for a list of labelled jobs; `rank` maps (entries, job) to ids.
+ * `expected` is an id or an array of acceptable ids: some jobs have more than one
+ * right answer (a surface and the export it folds), and scoring only one would
+ * penalise a legitimate result. */
 export function scoreRanking(labels, rank, entries, k = 3) {
   const rows = [];
-  for (const { job, expected } of labels) {
+  for (const label of labels) {
+    const { job, expected } = label;
+    const accepted = acceptedIds(label);
     const ids = rank(entries, job, 10).map((entry) => entry.id);
+    const firstHit = (list) => list.find((id) => accepted.includes(id)) ?? null;
+    const atK = firstHit(ids.slice(0, k));
+    const at10 = firstHit(ids);
     rows.push({
       job,
       expected,
       top: ids.slice(0, k),
-      hitAtK: ids.slice(0, k).includes(expected),
-      hitAt10: ids.includes(expected),
-      rank: ids.indexOf(expected) + 1 || null,
+      hitAtK: atK !== null,
+      hitAt10: at10 !== null,
+      rank: at10 === null ? null : ids.indexOf(at10) + 1,
     });
   }
   const hits = rows.filter((row) => row.hitAtK).length;
@@ -49,6 +63,16 @@ export function scoreRanking(labels, rank, entries, k = 3) {
     recalledAt10: rows.filter((row) => row.hitAt10).length,
     rows,
   };
+}
+
+/** Labels whose accepted ids are all absent from the registry. That is a
+ * labelling error, not a retrieval failure: the fix is to label a surface id
+ * when the declaration carries @surface, not to change the ranker. */
+export function unresolvedLabels(labels, entries) {
+  const ids = new Set(entries.map((entry) => entry.id));
+  return labels
+    .filter((label) => acceptedIds(label).every((id) => !ids.has(id)))
+    .map(({ job }) => job);
 }
 
 /** The previous ranking: coverage only, no usage tie-break. */
@@ -136,6 +160,14 @@ async function main() {
   const entries = buildRegistry(path.resolve(args.repo), { src: args.src ?? labels.src ?? 'src' });
   const elapsed = Date.now() - started;
 
+  const unresolved = unresolvedLabels(labels.jobs, entries);
+  for (const job of unresolved) {
+    console.error(
+      `[warn] label "${job}" expects an id the registry does not emit. ` +
+        'If the declaration carries @surface, label the surface id instead.',
+    );
+  }
+
   const withUsage = scoreRanking(labels.jobs, rankReuse, entries, args.k);
   const without = scoreRanking(labels.jobs, rankWithoutUsage, entries, args.k);
 
@@ -168,7 +200,7 @@ async function main() {
   }
 
   if (args.json) {
-    console.log(JSON.stringify({ repo: labels.repo, commit: labels.commit, withUsage, without, semantic, embeddings }, null, 2));
+    console.log(JSON.stringify({ repo: labels.repo, commit: labels.commit, unresolved, withUsage, without, semantic, embeddings }, null, 2));
     return;
   }
 
