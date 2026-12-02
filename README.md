@@ -27,8 +27,37 @@ the skills use the standard Agent Skills format, so they also work with Claude
 Code by copying them into `.claude/skills/`. The scripts and git hooks are
 agent-agnostic.
 
+## Deep reuse search
+
+Lexical matching finds an entry when the job shares its words; it misses when you
+phrase the job differently. `find-reuse --deep` unions lexical and embedding
+candidates, then has a decision model judge them:
+
+```sh
+node scripts/anti-slop/find-reuse.mjs --deep "move a session into a project"
+```
+
+Measured on 48 independently phrased jobs across two repos (precision@3):
+
+| Mode | precision@3 |
+|---|---|
+| lexical (default, free, offline) | 25% |
+| `--semantic` (model judges lexical candidates) | 44% |
+| embeddings alone (summary + source excerpt) | 54% |
+| `--deep` (union + judgement) | **71%** |
+
+It costs one embedding pass per registry state — about 0.1–0.3¢ at
+`qwen3-embedding-8b` ($0.01/1M) — plus one decision call per query. The corpus is
+cached under `.anti-slop/embeddings`, keyed by entry text, so documentation edits
+re-embed and nothing else does. Without an embedding credential it falls back to
+`--semantic`; without a decision model it falls back to lexical + usage ordering.
+The default path never calls anything.
+
+Details: `UPGRADING.md` §13.
+
 ## Contents
 
+- [Deep reuse search](#deep-reuse-search)
 - [Quick start](#quick-start)
 - [The problem](#the-problem)
 - [What it catches](#what-it-catches)
