@@ -36,7 +36,8 @@
     },
     {
       "job": "render markdown in the file viewer with a source toggle",
-      "expected": "export:renderer/src/components/explorer/file-viewer.tsx#FileViewer"
+      "expected": "export:renderer/src/components/explorer/file-viewer.tsx#FileViewer",
+      "note": "Confirmed by Agent_: FileViewer is the right entry. languageForPath only maps a path to a Shiki id (null means Markdown, which is why it ranks), canAutoComment is unrelated, and streamdown is a dependency, not an entry. The defect is FileViewer's JSDoc; suggested: 'The selected workspace file: renders Markdown (Rendered | Source), tables (Table | Text), media, or its working-tree diff.' No accepted alternate."
     },
     {
       "job": "quote from either end of a reply, or from selected text",
@@ -90,7 +91,8 @@
     },
     {
       "job": "show dotfiles in the explorer, hiding only .git",
-      "expected": "export:main/computer/workspace-provider.ts#WorkspaceProvider"
+      "expected": "export:main/computer/workspace-provider.ts#WorkspaceProvider",
+      "note": "Confirmed by Agent_: WorkspaceProvider owns isHidden (dotfiles shown, only .git hidden); ExplorerView only renders what the provider returns, so it is not an accepted implementation. A human-surface alternate would be surface:panel.explorer, but the rule does not live there. Doc defect; suggested: 'List and read a bot or chat workspace for the explorer: dotfiles are shown and only .git is hidden.'"
     },
     {
       "job": "give legacy workspaces a git repo at startup",
