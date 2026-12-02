@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 36 files, 145 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 37 files, 147 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (145)
+## Modules (147)
 
 | File | Export | When to use |
 |---|---|---|
@@ -58,6 +58,7 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/cli.mjs` | `matchesAnyGlob` | True when relPath matches any ignore glob. |
 | `anti-slop/config.mjs` | `scanExtensions` | The scan extension set for a gate run: `config.scan.extensions` (a preset |
 | `anti-slop/config.mjs` | `loadConfig` | Reads `anti-slop.config.json` from process.cwd() (repo root), returning the |
+| `anti-slop/css-utilities.mjs` | `extractCssUtilities` | Utilities and shared classes declared in one stylesheet. |
 | `anti-slop/eval-reuse.mjs` | `scoreRanking` | Precision@k for a list of labelled jobs; `rank` maps (entries, job) to ids. |
 | `anti-slop/eval-surfaces.mjs` | `scoreCandidates` | Score a candidate list against labels; pure, so it is unit-testable. |
 | `anti-slop/eval-surfaces.mjs` | `scoreGroups` | Score capability groupings against labelled groups; proposals are id-based. |
@@ -151,6 +152,7 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/surface-screens.mjs` | `buildFamilies` | Cluster ids by longest common prefix. Returns [{ prefix, ids }]; a cluster |
 | `anti-slop/surface-screens.mjs` | `screenMap` | Proposed screen groups for a candidate set. |
 | `anti-slop/ui-rules.mjs` | `context` | Shared context: source, scanned tags and a line helper. |
+| `anti-slop/ui-rules.mjs` | `classFamilies` | Counts per family for a literal class list: [[family, count]] in fixed order. |
 | `anti-slop/ui-rules.mjs` | `RULES` | Rule table. Each check returns [{ line, message }]. |
 | `anti-slop/upgrade-check.mjs` | `compareVersions` | Numeric semver comparison; pre-release tags are ignored. |
 | `anti-slop/upgrade-check.mjs` | `upgradeState` | Pure upgrade state from the facts the caller gathered. |

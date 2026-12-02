@@ -38,12 +38,12 @@ const EXTENSIONS = ['.tsx', '.jsx', '.html', '.css'];
 export { RULES };
 
 /** Every finding in one source, with the rule id attached. */
-export function detect(source, fileName = 'file.tsx') {
+export function detect(source, fileName = 'file.tsx', options = {}) {
   const known = new Set(RULES.map((rule) => rule.id));
   if (known.size !== RULES.length) throw new Error('duplicate rule id');
   const found = [];
   for (const rule of RULES) {
-    for (const hit of rule.check(context(source))) {
+    for (const hit of rule.check({ ...context(source), options })) {
       found.push({ rule: rule.id, file: fileName, line: hit.line, message: hit.message });
     }
   }
@@ -82,7 +82,7 @@ export function applySeverity(findings, rules = {}) {
 }
 
 /** All findings under a scan root, with severities applied. */
-export function collectFindings(srcAbs, rules = {}, { ignorePaths = [] } = {}) {
+export function collectFindings(srcAbs, rules = {}, { ignorePaths = [], options = {} } = {}) {
   const walked = walk(srcAbs, srcAbs, { extensions: EXTENSIONS });
   // Same helper the other gates use, so the exemption is printed rather than
   // silent: "Ignoring N file(s) matching uiGuidelines.ignorePaths (...)".
@@ -93,7 +93,7 @@ export function collectFindings(srcAbs, rules = {}, { ignorePaths = [] } = {}) {
   const findings = [];
   for (const file of files) {
     const source = readFileSync(file.full, 'utf8');
-    findings.push(...applySeverity(detect(source, file.rel), rules));
+    findings.push(...applySeverity(detect(source, file.rel, options), rules));
   }
   return { findings, scanned: files.length };
 }
@@ -158,6 +158,32 @@ function resolveIgnorePaths(cfg) {
     );
   }
   return vendor;
+}
+
+/**
+ * Where a long class list should go, from the project's own stack. The advice is
+ * deliberate about *several* utilities by concern: one monolith utility just
+ * moves the unmaintainable list into CSS and stops it composing.
+ */
+function styleAdvice(root) {
+  let deps = {};
+  try {
+    const pkg = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8').replace(/^\uFEFF/, ''));
+    deps = { ...(pkg.dependencies ?? {}), ...(pkg.devDependencies ?? {}) };
+  } catch {
+    deps = {};
+  }
+  const tailwind = deps.tailwindcss ?? deps['@tailwindcss/vite'] ?? deps['@tailwindcss/postcss'];
+  if (!tailwind) {
+    return (
+      'No Tailwind detected: extract each concern into a CSS module class or a component variant, ' +
+      'then compose them (e.g. `className={`${layout} ${surface}`}`).'
+    );
+  }
+  const major = Number(String(tailwind).replace(/^[^\d]*/, '').split('.')[0]);
+  return major >= 4
+    ? 'Tailwind 4 detected: one `@utility` per concern (layout, surface, type), then compose them in markup.'
+    : 'Tailwind 3 detected: one `@layer components` class per concern (`@apply` inside), then compose them in markup.';
 }
 
 /**
@@ -236,7 +262,10 @@ function main() {
   const rules = cfg.rules && typeof cfg.rules === 'object' ? cfg.rules : {};
   const ignorePaths = resolveIgnorePaths(cfg);
   reportConfigProblems(rules);
-  const { findings, scanned } = collectFindings(srcAbs, rules, { ignorePaths });
+  const { findings, scanned } = collectFindings(srcAbs, rules, {
+    ignorePaths,
+    options: { bulkClassTokens: cfg.bulkClassTokens },
+  });
 
   const errors = findings.filter((finding) => finding.severity === 'error');
   const byFile = {};
@@ -257,6 +286,10 @@ function main() {
   }
 
   reportFindings({ findings, errors, scanned, mode });
+
+  if (findings.some((finding) => finding.rule === 'ui.class-list-bulk')) {
+    console.log(`\n  ${styleAdvice(process.cwd())}`);
+  }
 
   if (decision === 'fail') process.exit(args.reportOnly ? 0 : 1);
   // No baseline yet: an `error` rule is enforced directly.

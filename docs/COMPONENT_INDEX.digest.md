@@ -2,7 +2,7 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-36 modules, 145 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
+37 modules, 147 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
 
 | Module | Exports |
 |---|---|
@@ -15,6 +15,7 @@
 | `anti-slop/check-ui-guidelines.mjs` | 6: detect, ruleSeverity, validateRules, applySeverity, collectFindings, vendorIgnorePaths |
 | `anti-slop/cli.mjs` | 10: parseFlags, bootstrapGate, collectPathFiles, toScanRelative, resolveScanTarget, gateArgs, outputMode, applyIgnorePaths, … (10) |
 | `anti-slop/config.mjs` | 2: scanExtensions, loadConfig |
+| `anti-slop/css-utilities.mjs` | 1: extractCssUtilities |
 | `anti-slop/eval-reuse.mjs` | 1: scoreRanking |
 | `anti-slop/eval-surfaces.mjs` | 2: scoreCandidates, scoreGroups |
 | `anti-slop/find-reuse.mjs` | 1: advise |
@@ -34,7 +35,7 @@
 | `anti-slop/surface-reach.mjs` | 3: findRoots, reachability, tierFor |
 | `anti-slop/surface-scan.mjs` | 1: scanDeclarations |
 | `anti-slop/surface-screens.mjs` | 3: extractArtifacts, buildFamilies, screenMap |
-| `anti-slop/ui-rules.mjs` | 2: context, RULES |
+| `anti-slop/ui-rules.mjs` | 3: context, classFamilies, RULES |
 | `anti-slop/upgrade-check.mjs` | 3: compareVersions, upgradeState, latestVersion |
 
 > Capped at 120 modules so it can be loaded into every session; the full index is the source of truth.

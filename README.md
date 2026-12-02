@@ -428,11 +428,12 @@ scripts/anti-slop/
                                 drag, split, tab strip, modal or menu owns it
                                 with @affordance; two owners of one capability
                                 fail. Writes docs/AFFORDANCES.md.
-  check-ui-guidelines.mjs       UI gate: 13 source-decidable rules (outline,
+  check-ui-guidelines.mjs       UI gate: 14 source-decidable rules (outline,
                                 transition-all, icon-button labels, clickable
                                 divs, paste blocking, img alt/dimensions, zoom,
                                 ellipsis, drag affordance, reduced motion, intl,
-                                min-w-0). Warn by default; per-rule error/off.
+                                min-w-0, bulk class lists). Warn by default;
+                                per-rule error/off.
   check-modularity.mjs          Monolith gate: file >500 / function >80 lines,
                                 class >10 methods. Per-file mode for git hooks.
   check-imports.mjs             Import-boundary gate: circular dependencies
@@ -561,13 +562,15 @@ your tuning. Editor autocomplete:
   `--write` generates, default `docs/AFFORDANCES.md`. `--candidates` lists
   untagged implementations without failing.
 - **`uiGuidelines`** - `src` (default `src`), `ignorePaths` and `rules`:
-  per-rule severity for the 13 source-decidable UI checks (`warn` default,
+  per-rule severity for the 14 source-decidable UI checks (`warn` default,
   `error` opts in, `off` disables). Covers outline-none without a focus ring,
   transition-all, icon-only buttons without a label, clickable divs, blocked
   paste, missing img alt or dimensions, disabled zoom, `...` literals, pointer
   drags without select-none/touch-none, animation without
   prefers-reduced-motion, `toLocale*` without a locale, and flex-1 truncation
-  without min-w-0. `ignorePaths` is a glob list, printed like the other gates'
+  without min-w-0, and a literal class list past `bulkClassTokens` (default 14)
+  that should be extracted into small named utilities by concern.
+  `ignorePaths` is a glob list, printed like the other gates'
   exemptions; when it is omitted and a shadcn `components.json` exists, the
   directory named by its `aliases.ui` is exempted by default (vendored
   primitives, fixes belong upstream) — set `"ignorePaths": []` to opt out.

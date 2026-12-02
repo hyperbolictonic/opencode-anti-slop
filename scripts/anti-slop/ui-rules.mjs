@@ -61,6 +61,47 @@ export function context(source) {
 
 const has = (text, token) => new RegExp(`(^|[\\s"':])${token}($|[\\s"'.:])`).test(text);
 
+/** Literal className strings only: `className="..."` or a braced literal.
+ * cn()/cva() compose alternatives, so their tokens are not one simultaneous list. */
+const LITERAL_CLASS_RE =
+  /className\s*=\s*(?:"([^"]*)"|'([^']*)'|\{\s*"([^"]*)"\s*\}|\{\s*'([^']*)'\s*\}|\{\s*`([^`]*)`\s*\})/g;
+
+/** The literal class lists in one tag's attributes, longest first. */
+function literalClassLists(attrs) {
+  const lists = [];
+  for (const match of attrs.matchAll(LITERAL_CLASS_RE)) {
+    const value = match[1] ?? match[2] ?? match[3] ?? match[4] ?? match[5] ?? '';
+    if (value.includes('${')) continue; // dynamic: the count is unknown
+    if (value.trim()) lists.push(value.trim());
+  }
+  return lists.sort((a, b) => b.length - a.length);
+}
+
+/**
+ * Tailwind utility families, matched on the base utility (text after the last
+ * `:`), so `md:flex` counts as layout and `hover:bg-x` as surface. The point is
+ * advice, not a schema: a long list is easier to replace with three small
+ * utilities by concern than with one monolith.
+ */
+const CLASS_FAMILIES = [
+  ['layout', /^(?:flex|grid|block|inline(?:-block|-flex)?|hidden|contents|absolute|relative|fixed|sticky|static|inset(?:-[xy])?|top-|right-|bottom-|left-|z-|order-|col-|row-|gap-|space-[xy]-|justify-|items-|content-|self-|place-|w-|h-|min-w-|min-h-|max-w-|max-h-|size-|overflow-|aspect-|shrink|grow|basis-|object-|float-|clear-|columns-|isolate)/],
+  ['spacing', /^(?:p[xytrblse]?-|m[xytrblse]?-)/],
+  ['surface', /^(?:bg-|border(?:-|$)|rounded(?:-|$)|shadow(?:-|$)|ring(?:-|$)|outline(?:-|$)|divide-|fill-|stroke-|opacity-|backdrop-)/],
+  ['type', /^(?:text-|font-|leading-|tracking-|whitespace-|break-|truncate|line-clamp-|uppercase|lowercase|capitalize|italic|not-italic|underline|no-underline|decoration-|align-|list-|indent-|tabular-nums|antialiased|subpixel-antialiased)/],
+  ['interaction', /^(?:cursor-|select-|pointer-events-|touch-|animate-|transition(?:-|$)|duration-|ease-|delay-|scroll-|resize-|snap-)/],
+];
+
+/** Counts per family for a literal class list: [[family, count]] in fixed order. */
+export function classFamilies(list) {
+  const bases = list
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((token) => token.slice(token.lastIndexOf(':') + 1));
+  return CLASS_FAMILIES.map(([family, re]) => [family, bases.filter((base) => re.test(base)).length]).filter(
+    ([, count]) => count > 0,
+  );
+}
+
 /** Rule table. Each check returns [{ line, message }]. */
 export const RULES = [
   {
@@ -233,6 +274,30 @@ export const RULES = [
         if (!/\btruncate\b|\bline-clamp-/.test(classes)) continue;
         if (/\bmin-w-0\b/.test(classes)) continue;
         found.push({ line: tag.line, message: 'flex-1 with truncate/line-clamp needs min-w-0' });
+      }
+      return found;
+    },
+  },
+  {
+    id: 'ui.class-list-bulk',
+    summary: 'a long literal className instead of a named utility or component',
+    check({ tags, options }) {
+      const limit = Number.isInteger(options?.bulkClassTokens) ? options.bulkClassTokens : 14;
+      const found = [];
+      for (const tag of tags) {
+        const [longest] = literalClassLists(tag.attrs);
+        if (!longest) continue;
+        const count = longest.split(/\s+/).filter(Boolean).length;
+        if (count < limit) continue;
+        const groups = classFamilies(longest)
+          .map(([family, n]) => `${family} ${n}`)
+          .join(', ');
+        found.push({
+          line: tag.line,
+          message:
+            `className with ${count} utility classes${groups ? ` (${groups})` : ''}; ` +
+            'extract by concern into small named utilities (@utility / @layer) so they compose',
+        });
       }
       return found;
     },

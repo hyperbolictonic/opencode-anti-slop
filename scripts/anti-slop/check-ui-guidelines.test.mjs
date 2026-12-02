@@ -17,9 +17,9 @@ import { applySeverity, detect, RULES, validateRules, vendorIgnorePaths } from '
 const GATE = fileURLToPath(new URL('./check-ui-guidelines.mjs', import.meta.url));
 const ids = (source) => detect(source).map((finding) => finding.rule);
 
-test('rule table: thirteen rules, unique ids', () => {
-  assert.equal(RULES.length, 13);
-  assert.equal(new Set(RULES.map((rule) => rule.id)).size, 13);
+test('rule table: fourteen rules, unique ids', () => {
+  assert.equal(RULES.length, 14);
+  assert.equal(new Set(RULES.map((rule) => rule.id)).size, 14);
 });
 
 const CASES = [
@@ -146,6 +146,79 @@ test('CLI: config output:summary governs a bare run; --no-summary overrides it',
     const full = run(root, ['--no-summary']);
     assert.match(full.stdout, /<img> without alt/, 'per-finding messages come back');
     assert.equal(bare.status, full.status);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('CLI: ui.class-list-bulk flags a literal list past the threshold, with its families', () => {
+  const long =
+    'flex flex-1 items-center justify-between gap-4 rounded-lg border border-neutral-200 bg-white p-4 text-sm text-neutral-700 shadow-sm transition-colors';
+  const root = fixture({
+    'src/a.tsx': `<div className="${long}" />`,
+    'src/b.tsx': '<div className="flex items-center gap-2" />',
+  });
+  try {
+    const result = run(root);
+    assert.equal(result.status, 0, result.stderr);
+    const bullets = result.stdout.split('\n').filter((line) => line.includes('ui.class-list-bulk'));
+    assert.equal(bullets.length, 1, 'only the long list is flagged');
+    assert.match(bullets[0], /className with 14 utility classes/);
+    assert.match(bullets[0], /\(layout \d+, spacing \d+, surface \d+, type \d+, interaction \d+\)/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('CLI: cn() composition is not counted as one simultaneous list', () => {
+  const root = fixture({
+    'src/a.tsx':
+      '<div className={cn("flex items-center gap-2 rounded-lg border bg-white p-4 text-sm", isOn && "bg-neutral-900 text-white shadow-lg")} />',
+  });
+  try {
+    const result = run(root);
+    assert.doesNotMatch(result.stdout, /ui\.class-list-bulk/, 'variants are alternatives, not a bulk list');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('CLI: bulkClassTokens config raises the bar', () => {
+  const long =
+    'flex flex-1 items-center justify-between gap-4 rounded-lg border border-neutral-200 bg-white p-4 text-sm text-neutral-700 shadow-sm truncate';
+  const root = fixture({ 'src/a.tsx': `<div className="${long}" />` });
+  try {
+    assert.match(run(root).stdout, /ui\.class-list-bulk/);
+    writeFileSync(
+      path.join(root, 'anti-slop.config.json'),
+      JSON.stringify({ uiGuidelines: { bulkClassTokens: 40 } }),
+    );
+    assert.doesNotMatch(run(root).stdout, /ui\.class-list-bulk/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('CLI: the extraction advice names the project stack', () => {
+  const long =
+    'flex flex-1 items-center justify-between gap-4 rounded-lg border border-neutral-200 bg-white p-4 text-sm text-neutral-700 shadow-sm truncate';
+  const root = fixture({ 'src/a.tsx': `<div className="${long}" />` });
+  try {
+    const none = run(root);
+    assert.match(none.stdout, /No Tailwind detected: extract each concern into a CSS module class/);
+
+    writeFileSync(
+      path.join(root, 'package.json'),
+      JSON.stringify({ devDependencies: { tailwindcss: '^4.3.5' } }),
+    );
+    const v4 = run(root);
+    assert.match(v4.stdout, /Tailwind 4 detected: one `@utility` per concern/);
+
+    writeFileSync(
+      path.join(root, 'package.json'),
+      JSON.stringify({ devDependencies: { tailwindcss: '^3.4.0' } }),
+    );
+    assert.match(run(root).stdout, /Tailwind 3 detected: one `@layer components` class per concern/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
