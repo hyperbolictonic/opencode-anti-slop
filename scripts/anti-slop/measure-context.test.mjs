@@ -117,6 +117,24 @@ test('CLI: --max-tokens is opt-in and fails only when exceeded', () => {
   }
 });
 
+test('collectContext: a CRLF checkout measures the same as an LF one', () => {
+  // The baseline is committed and checked in CI. If chars counted the CR, a
+  // Windows checkout and a Linux one would disagree and the check could never
+  // pass in both places.
+  const lf = fixture({ 'AGENTS.md': 'line one\nline two\nline three\n' });
+  const crlf = fixture({ 'AGENTS.md': 'line one\r\nline two\r\nline three\r\n' });
+  try {
+    assert.equal(collectContext(lf).total, collectContext(crlf).total);
+    assert.equal(
+      collectContext(lf).groups.instructions.tokens,
+      collectContext(crlf).groups.instructions.tokens,
+    );
+  } finally {
+    rmSync(lf, { recursive: true, force: true });
+    rmSync(crlf, { recursive: true, force: true });
+  }
+});
+
 test('CLI: --write refreshes only the generated block; --check fails when stale', () => {
   const root = fixture({
     ...REPO,
@@ -151,6 +169,22 @@ test('CLI: --write refreshes only the generated block; --check fails when stale'
 
     const fresh = spawnSync(process.execPath, [GATE, '--check', 'docs/CONTEXT.md'], { cwd: root, encoding: 'utf8' });
     assert.equal(fresh.status, 0, fresh.stderr);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('CLI: a CRLF doc block passes --check after --write and keeps its endings', () => {
+  const doc = ['# Context', '', '<!-- context:begin -->', 'stale', '<!-- context:end -->', ''].join('\r\n');
+  const root = fixture({ ...REPO, 'docs/CONTEXT.md': doc });
+  try {
+    const file = path.join(root, 'docs/CONTEXT.md');
+    const write = spawnSync(process.execPath, [GATE, '--write', 'docs/CONTEXT.md'], { cwd: root, encoding: 'utf8' });
+    assert.equal(write.status, 0, write.stderr);
+    assert.ok(readFileSync(file, 'utf8').includes('\r\n'), 'the file keeps its CRLF endings');
+
+    const check = spawnSync(process.execPath, [GATE, '--check', 'docs/CONTEXT.md'], { cwd: root, encoding: 'utf8' });
+    assert.equal(check.status, 0, check.stderr);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
