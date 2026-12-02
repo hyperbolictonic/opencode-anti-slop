@@ -51,10 +51,10 @@ export function unionPool(first, second, limit = 10) {
 
 /**
  * A cached reader for source excerpts, used by the `code` and `both` embedding
- * signals. One file may own many entries, and the eval may be a little wasteful
- * but not re-read the tree per entry.
+ * signals. One file may own many entries, and the caller may be a little wasteful
+ * but not re-read the tree per entry. Returns `(entry) => excerpt`.
  */
-function excerptReader(root, src) {
+export function sourceExcerptReader(root, src) {
   const files = new Map();
   const linesOf = (file) => {
     if (!files.has(file)) {
@@ -134,7 +134,7 @@ async function embeddingOrderings(labels, entries, cfg, text) {
 async function embeddingArms({ repoPath, fixture, entries, k, embeddings, hybridSizes, embeddingText }) {
   try {
     const excerpt =
-      embeddingText === 'summary' ? () => '' : excerptReader(repoPath, fixture.src ?? 'src');
+      embeddingText === 'summary' ? () => '' : sourceExcerptReader(repoPath, fixture.src ?? 'src');
     const orderings = await embeddingOrderings(
       fixture.jobs,
       entries,

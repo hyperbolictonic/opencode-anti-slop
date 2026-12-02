@@ -18,7 +18,10 @@
  * session is reported as "log in", not retried: refreshing is the CLI's job.
  */
 
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import path from 'node:path';
 
 /** Defaults chosen for cost: the cheapest Go embedding model. */
 export const EMBEDDING_DEFAULTS = {
@@ -141,6 +144,57 @@ export async function embedCorpus(entries, cfg = {}, deps = {}) {
   const text = deps.text ?? ((entry) => entryText(entry));
   const vectors = await embedTexts(entries.map(text), cfg, deps);
   return entries.map((entry, index) => ({ entry, vector: vectors[index] }));
+}
+
+
+/** Stable key for a corpus: the model, the endpoint, and every entry's text.
+ * Changing a summary or adding an export changes the key, so a stale cache can
+ * never be used silently. */
+export function corpusKey(entries, cfg, text) {
+  const hash = createHash('sha256');
+  hash.update(`${cfg.model ?? EMBEDDING_DEFAULTS.model}\n${cfg.endpoint ?? EMBEDDING_DEFAULTS.endpoint}\n`);
+  for (const entry of entries) hash.update(`${entry.id}\u0000${text(entry)}\n`);
+  return hash.digest('hex').slice(0, 32);
+}
+
+/**
+ * Embed a corpus, reusing an on-disk copy when the key matches. A deep query
+ * embeds hundreds of entries; paying that on every invocation would make the
+ * opt-in mode unusable. A cache write failure is never fatal - the vectors are
+ * already in memory, so the query still works uncached.
+ */
+export async function cachedCorpus(entries, cfg, { text, cacheDir = path.join('.anti-slop', 'embeddings'), deps = {} } = {}) {
+  const key = corpusKey(entries, cfg, text);
+  const file = path.join(cacheDir, `${key}.json`);
+  if (existsSync(file)) {
+    try {
+      const data = JSON.parse(readFileSync(file, 'utf8'));
+      const byId = new Map(entries.map((entry) => [entry.id, entry]));
+      if (Array.isArray(data.rows) && data.rows.length === entries.length) {
+        const corpus = data.rows
+          .map((row) => ({ entry: byId.get(row.id), vector: row.vector }))
+          .filter((row) => row.entry && Array.isArray(row.vector));
+        if (corpus.length === entries.length) return { corpus, cached: true, key };
+      }
+    } catch {
+      /* fall through to a fresh embed */
+    }
+  }
+  const corpus = await embedCorpus(entries, cfg, { text, ...deps });
+  try {
+    mkdirSync(cacheDir, { recursive: true });
+    writeFileSync(
+      file,
+      JSON.stringify({
+        key,
+        model: cfg.model ?? EMBEDDING_DEFAULTS.model,
+        rows: corpus.map(({ entry, vector }) => ({ id: entry.id, vector })),
+      }),
+    );
+  } catch {
+    /* a read-only checkout still gets an answer, just not a cached one */
+  }
+  return { corpus, cached: false, key };
 }
 
 /** Rank a pre-embedded corpus against one job description. */

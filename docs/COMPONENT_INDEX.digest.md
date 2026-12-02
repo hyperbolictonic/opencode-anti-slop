@@ -2,7 +2,7 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-42 modules, 165 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
+42 modules, 168 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
 
 | Module | Exports |
 |---|---|
@@ -17,12 +17,12 @@
 | `anti-slop/config.mjs` | 2: scanExtensions, loadConfig |
 | `anti-slop/css-utilities.mjs` | 1: extractCssUtilities |
 | `anti-slop/doc-collisions.mjs` | 4: summaryTokens, tokenWeights, overlapScore, findCollisions |
-| `anti-slop/embeddings.mjs` | 7: opencodeSessionKey, embedTexts, cosine, entryText, embedCorpus, rankWithCorpus, EMBEDDING_DEFAULTS |
+| `anti-slop/embeddings.mjs` | 9: opencodeSessionKey, embedTexts, cosine, entryText, embedCorpus, corpusKey, cachedCorpus, rankWithCorpus, … (9) |
 | `anti-slop/eval-surfaces.mjs` | 2: scoreCandidates, scoreGroups |
 | `anti-slop/find-reuse.mjs` | 1: advise |
 | `anti-slop/lib.mjs` | 17: isGenerated, walk, stripNoise, stripComments, tokenize, lineOf, parseLimitExceptions, isControlFlow, … (17) |
 | `anti-slop/measure-context.mjs` | 6: estimateTokens, parseFrontmatter, collectContext, renderBlock, writeContextBlock, blockMatches |
-| `anti-slop/reuse-arms.mjs` | 4: hybridOrdering, unionPool, measureArms, EMBEDDING_TEXT_MODES |
+| `anti-slop/reuse-arms.mjs` | 5: hybridOrdering, unionPool, sourceExcerptReader, measureArms, EMBEDDING_TEXT_MODES |
 | `anti-slop/reuse-decision.mjs` | 10: loadReuseConfig, resolveOpencode, buildDecisionBody, buildHttpBody, askOpencode, parseDecision, askHttp, askDecision, … (10) |
 | `anti-slop/reuse-registry.mjs` | 3: buildRegistry, rankReuse, shortlist |
 | `anti-slop/reuse-scope.mjs` | 5: isSurfacePath, nameStatus, capabilitiesIn, newCapabilities, scopeDecision |
