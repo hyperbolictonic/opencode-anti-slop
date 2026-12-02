@@ -16,6 +16,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { buildRegistry, rankReuse } from './reuse-registry.mjs';
+import { askDecision, loadReuseConfig } from './reuse-decision.mjs';
 import { rankSurfaces } from './surface-rank.mjs';
 
 const DEFAULT_LABELS = path.join(
@@ -54,8 +55,42 @@ function rankWithoutUsage(entries, job, limit) {
   return rankSurfaces(entries, job).slice(0, limit);
 }
 
+
+/**
+ * The semantic arm: ask the decision model to choose among the same top-10
+ * candidates lexical would rank, then order by its probabilities. This measures
+ * "model picks from candidates", not embeddings - no embedding provider is
+ * configured, and `opencode models` lists none.
+ */
+async function semanticOrderings(labels, entries, cfg, limit = 10) {
+  const orderings = new Map();
+  const models = new Set();
+  for (const { job } of labels) {
+    const base = rankReuse(entries, job, limit);
+    if (base.length === 0) {
+      orderings.set(job, []);
+      continue;
+    }
+    try {
+      const decision = await askDecision(job, base, cfg);
+      if (decision?.model) models.add(decision.model);
+      const probability = (entry) =>
+        decision?.probabilities?.[entry.id] ?? decision?.probabilities?.[entry.capability] ?? 0;
+      const ordered = [...base].sort((a, b) => probability(b) - probability(a));
+      const chosen = decision?.chosen;
+      const index = ordered.findIndex((entry) => entry.id === chosen || entry.capability === chosen);
+      if (index > 0) ordered.unshift(...ordered.splice(index, 1));
+      orderings.set(job, ordered);
+    } catch (err) {
+      console.error(`[warn] semantic arm failed for "${job}": ${err.message} - using lexical`);
+      orderings.set(job, base);
+    }
+  }
+  return { orderings, models: [...models] };
+}
+
 function parseArgs(argv) {
-  const args = { repo: '.', labels: DEFAULT_LABELS, src: null, k: 3, json: false };
+  const args = { repo: '.', labels: DEFAULT_LABELS, src: null, k: 3, json: false, semantic: false };
   for (let i = 0; i < argv.length; i += 1) {
     const flag = argv[i];
     if (flag === '--repo') args.repo = argv[++i];
@@ -63,8 +98,10 @@ function parseArgs(argv) {
     else if (flag === '--src') args.src = argv[++i];
     else if (flag === '--k') args.k = Number(argv[++i]) || 3;
     else if (flag === '--json') args.json = true;
+    else if (flag === '--semantic') args.semantic = true;
     else if (flag === '-h' || flag === '--help') {
-      console.log('Usage: node eval-reuse.mjs [--repo path] [--labels file] [--src src] [--k 3] [--json]');
+      console.log('Usage: node eval-reuse.mjs [--repo path] [--labels file] [--src src] [--k 3] [--json] [--semantic]');
+      console.log('  --semantic: third arm - decision model picks among the top-10 candidates (one model call per job)');
       process.exit(0);
     }
   }
@@ -73,7 +110,7 @@ function parseArgs(argv) {
 
 const pct = (value) => (value === null ? 'n/a' : `${(value * 100).toFixed(1)}%`);
 
-function main() {
+async function main() {
   const args = parseArgs(process.argv.slice(2));
   const labels = JSON.parse(readFileSync(path.resolve(args.labels), 'utf8'));
 
@@ -84,8 +121,20 @@ function main() {
   const withUsage = scoreRanking(labels.jobs, rankReuse, entries, args.k);
   const without = scoreRanking(labels.jobs, rankWithoutUsage, entries, args.k);
 
+  let semantic = null;
+  if (args.semantic) {
+    const { orderings, models } = await semanticOrderings(labels.jobs, entries, loadReuseConfig());
+    semantic = scoreRanking(
+      labels.jobs,
+      (all, job) => orderings.get(job) ?? rankReuse(all, job, 10),
+      entries,
+      args.k,
+    );
+    semantic.models = models;
+  }
+
   if (args.json) {
-    console.log(JSON.stringify({ repo: labels.repo, commit: labels.commit, withUsage, without }, null, 2));
+    console.log(JSON.stringify({ repo: labels.repo, commit: labels.commit, withUsage, without, semantic }, null, 2));
     return;
   }
 
@@ -94,6 +143,12 @@ function main() {
   console.log(`  precision@${args.k} with usage     ${pct(withUsage.precisionAtK)}  (${withUsage.hits}/${withUsage.jobs})`);
   console.log(`  recall@10 without             ${without.recalledAt10}/${without.jobs}`);
   console.log(`  recall@10 with                ${withUsage.recalledAt10}/${withUsage.jobs}`);
+  if (semantic) {
+    console.log(
+      `  precision@${args.k} semantic      ${pct(semantic.precisionAtK)}  (${semantic.hits}/${semantic.jobs})  [${semantic.models.join(', ') || 'no model'}]`,
+    );
+    console.log(`  recall@10 semantic            ${semantic.recalledAt10}/${semantic.jobs}`);
+  }
   console.log('');
   for (const row of withUsage.rows) {
     const before = without.rows.find((other) => other.job === row.job);
