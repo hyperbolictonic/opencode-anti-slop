@@ -2,17 +2,117 @@
   "repo": "hyperbolictonic/hypagon",
   "commit": "4dbfd4a",
   "src": "src",
-  "note": "Ten jobs in user terms with the entry that should win. Chosen from the live registry; the expected id is the entry a person would point at, not the only acceptable answer.",
+  "note": "22 jobs in user terms with the entry that should win. Batch 1 (first 10) was chosen from the live registry and is largely phrased from each entry's own summary or a commit subject. Batch 2 (last 12, batch: 2) was written independently of the summaries, which is the honest test: on batch 2 lexical+usage drops from 90% to 33% and semantic-over-union rises to 75%. Keep the batches distinguishable when reporting; do not tune on batch 2 and then quote it as held out.",
   "jobs": [
-    { "job": "start the shell window", "expected": "export:main/boot/window-boot.ts#WindowBootSurface" },
-    { "job": "keep an eye on the HUD heartbeat", "expected": "export:main/boot/hud-watchdog.ts#HudWatchdog" },
-    { "job": "show the app icon at a given size", "expected": "export:main/brand-icon.ts#brandIcon" },
-    { "job": "open the element picker to attach a note", "expected": "export:main/collaboration/surface.ts#CollaborationSurface" },
-    { "job": "send the host browser's stealth headers", "expected": "export:main/browser/stealth.ts#applyStealthHeaders" },
-    { "job": "detect ffmpeg for the current settings", "expected": "export:main/media/ffmpeg.ts#detectFfmpeg" },
-    { "job": "render the browser tab strip", "expected": "export:renderer/deck/tabs-strip.ts#renderTabs" },
-    { "job": "open the settings dialog", "expected": "surface:settings.open", "note": "The file still exports initSettingsModal, but a @surface on the same declaration folds it into surface:settings.open in the registry. Label the surface id when one exists." },
-    { "job": "read a URL as Markdown", "expected": "export:main/chassis/accessors.ts#readUrlRender" },
-    { "job": "look up the latest release on GitHub", "expected": "export:main/media/updater-http.ts#requestReleaseJson" }
+    {
+      "job": "start the shell window",
+      "expected": "export:main/boot/window-boot.ts#WindowBootSurface"
+    },
+    {
+      "job": "keep an eye on the HUD heartbeat",
+      "expected": "export:main/boot/hud-watchdog.ts#HudWatchdog"
+    },
+    {
+      "job": "show the app icon at a given size",
+      "expected": "export:main/brand-icon.ts#brandIcon"
+    },
+    {
+      "job": "open the element picker to attach a note",
+      "expected": "export:main/collaboration/surface.ts#CollaborationSurface"
+    },
+    {
+      "job": "send the host browser's stealth headers",
+      "expected": "export:main/browser/stealth.ts#applyStealthHeaders"
+    },
+    {
+      "job": "detect ffmpeg for the current settings",
+      "expected": "export:main/media/ffmpeg.ts#detectFfmpeg"
+    },
+    {
+      "job": "render the browser tab strip",
+      "expected": "export:renderer/deck/tabs-strip.ts#renderTabs"
+    },
+    {
+      "job": "open the settings dialog",
+      "expected": "surface:settings.open",
+      "note": "The file still exports initSettingsModal, but a @surface on the same declaration folds it into surface:settings.open in the registry. Label the surface id when one exists."
+    },
+    {
+      "job": "read a URL as Markdown",
+      "expected": "export:main/chassis/accessors.ts#readUrlRender"
+    },
+    {
+      "job": "look up the latest release on GitHub",
+      "expected": "export:main/media/updater-http.ts#requestReleaseJson"
+    },
+    {
+      "job": "change where downloaded media is saved",
+      "expected": "surface:settings.media",
+      "batch": 2
+    },
+    {
+      "job": "turn on JEV page compaction",
+      "expected": "surface:settings.decision",
+      "batch": 2
+    },
+    {
+      "job": "save an API key for a REST wrapper",
+      "expected": "surface:settings.wrap-secrets",
+      "batch": 2
+    },
+    {
+      "job": "find a page I read last week",
+      "expected": "surface:cortex.panel",
+      "batch": 2
+    },
+    {
+      "job": "show me the agent's decision log",
+      "expected": "surface:deck.decisions",
+      "batch": 2
+    },
+    {
+      "job": "preview the page at phone width",
+      "expected": "surface:viewport.controls",
+      "batch": 2
+    },
+    {
+      "job": "build the browser client-hint headers for a request",
+      "expected": "export:main/browser/stealth.ts#stealthHeaders",
+      "batch": 2
+    },
+    {
+      "job": "take a JPEG screenshot for the vision model",
+      "expected": "export:main/capture/screenshot-jpeg.ts#captureScreenshotJpeg",
+      "also": [
+        "export:main/chassis/accessors.ts#captureScreenshotJpeg"
+      ],
+      "batch": 2
+    },
+    {
+      "job": "write my browser cookies to a file yt-dlp can use",
+      "expected": "export:main/media/cookies.ts#writeCookieFile",
+      "batch": 2
+    },
+    {
+      "job": "tell me if a download failed because the site needs a login",
+      "expected": "export:main/media/auth.ts#needsLogin",
+      "batch": 2
+    },
+    {
+      "job": "check the model's choice is allowed before clicking",
+      "expected": "export:main/decide/decision-guard.ts#decideGuarded",
+      "also": [
+        "export:main/decide/decision-guard.ts#validateAnswers"
+      ],
+      "batch": 2
+    },
+    {
+      "job": "stop the agent from acting while I'm driving",
+      "expected": "export:main/http/human-control.ts#refuseWhileHumanActive",
+      "also": [
+        "export:main/input/human-control.ts#HumanControlSurface"
+      ],
+      "batch": 2
+    }
   ]
 }
