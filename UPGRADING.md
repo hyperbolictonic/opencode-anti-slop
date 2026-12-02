@@ -244,6 +244,25 @@ ui: {rule}  9 findings  first src/x.tsx:1
   print too few lines for it to matter and are tracked in #46.
 - On the kit, `npm run gates` goes from ~1171 to ~618 tokens with this set.
 
+### 11. A BOM'd baseline, and hooks that refresh
+
+Two kit-owned artifacts that failed silently:
+
+- **Baseline with a UTF-8 BOM** (PowerShell `Set-Content -Encoding utf8`, several
+  editors) now loads and saves correctly. Before, the BOM made the file unparsable,
+  which meant two things at once: the ratchet quietly ran with **no baseline** (so
+  accepted debt looked new), and the next `--update-baseline` replaced every *other*
+  gate's section, because the merge read `{}` as the existing state. If your baseline
+  starts with a BOM, commit it again after upgrading or accept the re-baseline.
+- **Git hooks now refresh.** A hook carrying the kit signature
+  (`installed by scripts/anti-slop/install-hooks.mjs`) is replaced on a re-run or
+  upgrade, with `[refresh]` printed. A hook you wrote yourself is still skipped
+  unless you pass `--force`. Before, every existing hook was skipped, so an upgraded
+  repo kept hook bodies missing any gate added since it was installed.
+
+To pick up both: re-run `node scripts/anti-slop/install-hooks.mjs` (or the installer
+with `--hooks`). Nothing has to be deleted.
+
 ## Verify
 
 ```sh
