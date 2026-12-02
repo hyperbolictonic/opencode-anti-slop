@@ -48,6 +48,7 @@
     "index": "node scripts/anti-slop/generate-component-index.mjs --src scripts",
     "reuse": "node scripts/anti-slop/find-reuse.mjs",
     "reuse:scope": "node scripts/anti-slop/reuse-scope.mjs",
-    "context": "node scripts/anti-slop/measure-context.mjs"
+    "context": "node scripts/anti-slop/measure-context.mjs",
+    "context:write": "node scripts/anti-slop/measure-context.mjs --write docs/CONTEXT.md"
   }
 }
