@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 36 files, 142 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 36 files, 145 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (142)
+## Modules (145)
 
 | File | Export | When to use |
 |---|---|---|
@@ -82,6 +82,9 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/measure-context.mjs` | `estimateTokens` | Token estimate for prose: chars / 4, rounded up. |
 | `anti-slop/measure-context.mjs` | `parseFrontmatter` | Frontmatter fields the harness shows: name and description, nothing else. |
 | `anti-slop/measure-context.mjs` | `collectContext` | Everything the harness loads by default, grouped and totalled. |
+| `anti-slop/measure-context.mjs` | `renderBlock` | The generated markdown block, markers included. |
+| `anti-slop/measure-context.mjs` | `writeContextBlock` | Rewrite the generated block in `file`, leaving the prose around it alone. |
+| `anti-slop/measure-context.mjs` | `blockMatches` | True when the block in `file` already matches `report` (the CI check). |
 | `anti-slop/reuse-decision.mjs` | `loadReuseConfig` | Reuse config with the local override merged in. `anti-slop.local.json` is for |
 | `anti-slop/reuse-decision.mjs` | `resolveOpencode` | Resolve a runnable `opencode` (Node cannot spawn the Windows .cmd shims). |
 | `anti-slop/reuse-decision.mjs` | `buildDecisionBody` | One System One choice over the candidates, plus an explicit "none". |

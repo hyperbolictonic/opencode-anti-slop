@@ -117,6 +117,57 @@ test('CLI: --max-tokens is opt-in and fails only when exceeded', () => {
   }
 });
 
+test('CLI: --write refreshes only the generated block; --check fails when stale', () => {
+  const root = fixture({
+    ...REPO,
+    'docs/CONTEXT.md': [
+      '# Context',
+      '',
+      'Prose above stays.',
+      '',
+      '<!-- context:begin -->',
+      'stale numbers',
+      '<!-- context:end -->',
+      '',
+      'Prose below stays.',
+      '',
+    ].join('\n'),
+  });
+  try {
+    const doc = path.join(root, 'docs/CONTEXT.md');
+    const stale = spawnSync(process.execPath, [GATE, '--check', 'docs/CONTEXT.md'], { cwd: root, encoding: 'utf8' });
+    assert.equal(stale.status, 1);
+    assert.match(stale.stderr, /is stale/);
+
+    const write = spawnSync(process.execPath, [GATE, '--write', 'docs/CONTEXT.md'], { cwd: root, encoding: 'utf8' });
+    assert.equal(write.status, 0, write.stderr);
+    assert.match(write.stdout, /updated docs\/CONTEXT\.md/);
+
+    const text = readFileSync(doc, 'utf8');
+    assert.match(text, /^Prose above stays\.$/m);
+    assert.match(text, /^Prose below stays\.$/m);
+    assert.doesNotMatch(text, /stale numbers/);
+    assert.match(text, /\| \*\*total\*\* \| \*\*\d+\*\* \| \|/);
+
+    const fresh = spawnSync(process.execPath, [GATE, '--check', 'docs/CONTEXT.md'], { cwd: root, encoding: 'utf8' });
+    assert.equal(fresh.status, 0, fresh.stderr);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('CLI: --write without a marker block fails instead of appending silently', () => {
+  const root = fixture({ ...REPO, 'docs/CONTEXT.md': '# Context\n\nno markers here\n' });
+  try {
+    const result = spawnSync(process.execPath, [GATE, '--write', 'docs/CONTEXT.md'], { cwd: root, encoding: 'utf8' });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /no context:begin/);
+    assert.equal(readFileSync(path.join(root, 'docs/CONTEXT.md'), 'utf8'), '# Context\n\nno markers here\n');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('the kit measures its own context without crashing', () => {
   const root = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
   const result = spawnSync(process.execPath, [GATE, '--json'], { cwd: root, encoding: 'utf8' });
