@@ -2,7 +2,7 @@
   "repo": "bot_factory_electron",
   "commit": "281a2af",
   "src": "src",
-  "note": "43 jobs in user terms with the entry that should win. Batch 1 (first 19) mixes commit subjects and surface summaries, so it partly echoes the corpus. Batches 2 (12) and 3 (12) were written independently of the summaries, batch 3 leaning toward developer-flow jobs. On batches 2+3 (24 jobs): lexical+usage 7/24, semantic over lexical pool 13/24, embeddings 15/24, semantic over union 19/24. Keep the batches distinguishable; batch 2+3 are the honest held-out set and must not be tuned on. Aliases proposed in #63 after seeing the misses (surface:panel.explorer for two explorer jobs, surface:view.sessions, ChatParticipantPicker, ModelSlot) are deliberately NOT applied: on these same 24 held-out jobs they move lexical +1, embeddings +1, semantic +2 and union +3, i.e. they change the comparison rather than correct a label. A fresh batch authored under the rule ('a surface-level job accepts its user-facing surface') is required before quoting a new score.",
+  "note": "55 jobs in user terms with the entry that should win. Batch 1 (19) mixes commit subjects and surface summaries, so it partly echoes the corpus. Batch 2 (12) and batch 3 (12) were written independently of the summaries. Batch 4 (12) applies the #63 rule: a surface-level job accepts its user-facing surface as ALSO, the helper stays PRIMARY. Held-out: strict batches 2+3 (24) lexical 7/24, semantic 13/24, embeddings 15/24, union 19/24; batch 4 alone (12) lexical 9/12, semantic 10/12, embeddings 10/12, hybrid 11/12, union 12/12. Keep batch 4 separate from the strict set.",
   "jobs": [
     {
       "job": "choose an agent icon style, role and background",
@@ -265,6 +265,72 @@
         "export:renderer/src/components/settings/panel-flow.tsx#DetailHeader"
       ],
       "batch": 3
+    },
+    {
+      "job": "let me approve or deny a tool before the agent runs it",
+      "expected": "export:renderer/src/components/chat/approval-card.tsx#ApprovalCard",
+      "batch": 4
+    },
+    {
+      "job": "start a new conversation straight from one of my saved teams",
+      "expected": "export:renderer/src/components/shell/new-session-team.tsx#NewSessionTeam",
+      "also": [
+        "surface:conversation.start"
+      ],
+      "batch": 4
+    },
+    {
+      "job": "stop dragging the tools column wider or narrower than the layout can survive",
+      "expected": "export:renderer/src/lib/tool-width.ts#clampToolWidth",
+      "batch": 4
+    },
+    {
+      "job": "hide the reasoning picker when the model I picked has no reasoning levels",
+      "expected": "export:renderer/src/components/shell/model-control.tsx#ReasoningSelect",
+      "batch": 4
+    },
+    {
+      "job": "keep the last file on screen while the next one loads",
+      "expected": "export:renderer/src/components/explorer/use-file-read.ts#useFileRead",
+      "batch": 4
+    },
+    {
+      "job": "remember which folders the file tree already opened instead of loading them again",
+      "expected": "export:renderer/src/components/explorer/use-tree-dirs.ts#useTreeDirs",
+      "batch": 4
+    },
+    {
+      "job": "drop skill ids that no longer exist instead of breaking the agent",
+      "expected": "export:shared/skills.ts#resolveSkills",
+      "batch": 4
+    },
+    {
+      "job": "add an agent's extra skills on top of its role's default tools",
+      "expected": "export:shared/agent-config.ts#resolveTools",
+      "batch": 4
+    },
+    {
+      "job": "read the provider and model back out of a model picker's saved value",
+      "expected": "export:renderer/src/lib/model-options.ts#modelFromValue",
+      "batch": 4
+    },
+    {
+      "job": "refuse to create a project when the folder is relative or missing",
+      "expected": "export:shared/project-contracts.ts#createProjectSchema",
+      "also": [
+        "surface:project.create"
+      ],
+      "batch": 4
+    },
+    {
+      "job": "add a second agent to a one-agent session without losing its history",
+      "expected": "export:main/chats/convert.ts#convertSession",
+      "batch": 4
+    },
+    {
+      "job": "see in the header whether the OpenCode service is connected",
+      "expected": "export:renderer/src/components/shell/connection-badge.tsx#ConnectionBadge",
+      "batch": 4
     }
   ]
 }
