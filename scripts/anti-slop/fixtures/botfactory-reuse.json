@@ -250,7 +250,7 @@
       "job": "give a session a short #handle that does not clash with the others",
       "expected": "export:renderer/src/components/chat/session-candidates.ts#sessionHandle",
       "batch": 3,
-      "note": "Doc defect confirmed by Agent_: the JSDoc says only 'Lowercase words joined by single hyphens'; the de-duplication (-2/-3 suffix via the taken set) is missing. Suggested: append ', appending a suffix when the handle is already taken.' In-memory test: that clause does NOT move the job into the lexical top-3 (the job says 'clash', the fix says 'taken'), but embeddings rank sessionHandle first and the union arm ranks it first too. So this is a legibility fix for a reader, not a retrieval fix."
+      "note": "Doc defect confirmed by Agent_: the JSDoc says only 'Lowercase words joined by single hyphens'; the de-duplication (-2/-3 suffix via the taken set) is missing. Counterfactual on the lexical ranker: appending ', appending a suffix when the handle is already taken.' does NOT recover the job (implementation vocabulary: 'taken', not 'clash'). A rewrite in the asker's words - 'A short #handle for a session, built from lowercase words joined by single hyphens; appends a suffix so two handles never clash.' - puts sessionHandle first. Embeddings and the union arm already rank it first with the current summary. Rule: state the behaviour in the vocabulary of the person asking, not the implementation's."
     },
     {
       "job": "branch a conversation so I can try another direction without losing it",
