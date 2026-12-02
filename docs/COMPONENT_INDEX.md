@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 40 files, 160 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 40 files, 161 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (160)
+## Modules (161)
 
 | File | Export | When to use |
 |---|---|---|
@@ -93,6 +93,7 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/measure-context.mjs` | `writeContextBlock` | Rewrite the generated block in `file`, leaving the prose around it alone. |
 | `anti-slop/measure-context.mjs` | `blockMatches` | True when the block in `file` already matches `report` (the CI check). |
 | `anti-slop/reuse-arms.mjs` | `hybridOrdering` | The hybrid ordering: embeddings choose the pool (recall), the lexical + usage |
+| `anti-slop/reuse-arms.mjs` | `unionPool` | Merge two candidate lists, first occurrence first (lexical before embeddings). |
 | `anti-slop/reuse-arms.mjs` | `measureArms` | Run every requested arm for one labelled repo: lexical baseline first, then |
 | `anti-slop/reuse-arms.mjs` | `EMBEDDING_TEXT_MODES` | Embedding signal variants: purpose prose, source excerpt, or both. |
 | `anti-slop/reuse-decision.mjs` | `loadReuseConfig` | Reuse config with the local override merged in. `anti-slop.local.json` is for |

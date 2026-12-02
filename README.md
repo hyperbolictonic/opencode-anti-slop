@@ -418,7 +418,9 @@ scripts/anti-slop/
                                 arms (embeddings pick a pool, lexical orders it).
                                 `--suite eval-suite.json` measures several repos
                                 and prints the combined table; `--embedding-text`
-                                picks summary prose, a source excerpt, or both.
+                                picks summary prose, a source excerpt, or both;
+                                `--semantic-union` has the decision model judge
+                                the union of both retrievers' candidates.
                                 See eval-suite.example.json.
   reuse-scope.mjs               Free diff trigger: flags a new surface file, a
                                 newly declared @surface or a rename, and prints

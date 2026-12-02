@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { acceptedIds, combineScores, unresolvedLabels, scoreRanking } from './reuse-scoring.mjs';
-import { hybridOrdering } from './reuse-arms.mjs';
+import { hybridOrdering, unionPool } from './reuse-arms.mjs';
 
 const labels = [
   { job: 'job one', expected: 'export:a#one' },
@@ -118,4 +118,14 @@ test('scoreRanking: an arm returning its whole corpus is capped at the top 10', 
   assert.equal(score.recalledAt10, 0, 'rank 11 is outside the measured top 10');
   assert.equal(score.rows[0].rank, null);
   assert.equal(score.rows[0].hitAtK, false);
+});
+
+test('unionPool: dedupes, keeps lexical first, caps each side', () => {
+  const entry = (id) => ({ id });
+  const lexical = [entry('a'), entry('b'), entry('c')];
+  const embedded = [entry('c'), entry('d'), entry('a')];
+  const merged = unionPool(lexical, embedded, 3);
+  assert.deepEqual(merged.map((e) => e.id), ['a', 'b', 'c', 'd']);
+  const capped = unionPool([entry('a'), entry('b')], [entry('c'), entry('d')], 1);
+  assert.deepEqual(capped.map((e) => e.id), ['a', 'c']);
 });
