@@ -2,7 +2,7 @@
   "repo": "bot_factory_electron",
   "commit": "281a2af",
   "src": "src",
-  "note": "Labels confirmed by the Agent_ session (which owns this repo) on 2026-12-02. Every id is primary + acceptable alternates: some declarations fold into a @surface, and one commit bundled three features so three entries are all fair answers.",
+  "note": "31 jobs in user terms with the entry that should win. Batch 1 (first 19) mixes commit subjects and surface summaries, so it partly echoes the corpus. Batch 2 (last 12, batch: 2) was written independently, asking for non-obvious reuse cases: lexical+usage scores 17/19 on batch 1 and 6/12 on batch 2, while semantic-over-union scores 17/19 and 11/12. Keep the batches distinguishable; batch 2 is the honest held-out set and must not be tuned on.",
   "jobs": [
     {
       "job": "choose an agent icon style, role and background",
@@ -111,6 +111,90 @@
     {
       "job": "browse the active agent or chat workspace files",
       "expected": "surface:panel.explorer"
+    },
+    {
+      "job": "see which MCP servers this workspace can use and whether they are connected",
+      "expected": "surface:panel.mcp",
+      "batch": 2
+    },
+    {
+      "job": "start a project from an existing folder or a new one",
+      "expected": "surface:project.create",
+      "batch": 2
+    },
+    {
+      "job": "save the current agent roster as a reusable team",
+      "expected": "surface:team.create",
+      "batch": 2
+    },
+    {
+      "job": "show a single attention badge on a session row instead of stacking several",
+      "expected": "export:renderer/src/components/shell/status-mark.tsx#StatusMark",
+      "also": [
+        "export:renderer/src/components/shell/session-attention.ts#sessionAttention",
+        "export:renderer/src/components/shell/session-row.tsx#SessionRow"
+      ],
+      "batch": 2
+    },
+    {
+      "job": "filter and sort all sessions by search, agent, project and status",
+      "expected": "export:renderer/src/components/shell/session-list.ts#buildSessionList",
+      "also": [
+        "export:renderer/src/components/shell/session-filter.ts#filterSessions",
+        "export:renderer/src/components/shell/session-filter.ts#sortSessions"
+      ],
+      "batch": 2
+    },
+    {
+      "job": "group sessions under their project folders on the projects page",
+      "expected": "export:renderer/src/components/projects/project-groups.ts#groupProjectSessions",
+      "also": [
+        "export:renderer/src/components/shell/session-projects.ts#sessionProjectIndex",
+        "surface:view.projects"
+      ],
+      "batch": 2
+    },
+    {
+      "job": "autocomplete @agents and #sessions while typing in the composer",
+      "expected": "export:renderer/src/components/chat/use-mentions.ts#useMentions",
+      "also": [
+        "export:renderer/src/components/chat/mention.ts#matchMentions",
+        "export:renderer/src/components/chat/mention.ts#matchSessions"
+      ],
+      "batch": 2
+    },
+    {
+      "job": "send a composer message to another session with #handle, or run a local /command",
+      "expected": "export:renderer/src/components/chat/session-candidates.ts#resolveSubmission",
+      "also": [
+        "export:renderer/src/components/chat/session-candidates.ts#sessionCandidates",
+        "export:renderer/src/components/chat/session-candidates.ts#addressedMessage"
+      ],
+      "batch": 2
+    },
+    {
+      "job": "combine a role's instructions with an agent's own sections and extra skills",
+      "expected": "export:shared/agent-config.ts#resolveInstructions",
+      "batch": 2
+    },
+    {
+      "job": "keep the tools column usable when the navigation column opens again",
+      "expected": "export:renderer/src/lib/tool-width.ts#toolWidthWithNav",
+      "also": [
+        "export:renderer/src/lib/tool-width.ts#clampToolWidth",
+        "export:renderer/src/stores/layout-store.ts#useLayoutStore"
+      ],
+      "batch": 2
+    },
+    {
+      "job": "read a CSV with quoted commas and line breaks into table rows",
+      "expected": "export:renderer/src/lib/delimited.ts#parseDelimited",
+      "batch": 2
+    },
+    {
+      "job": "drag the edge of a column to resize it, and hide it with its tab",
+      "expected": "export:renderer/src/components/shell/column-handle.tsx#ColumnHandle",
+      "batch": 2
     }
   ]
 }
