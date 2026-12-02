@@ -1,0 +1,14 @@
+{
+  "repos": [
+    {
+      "name": "hypagon",
+      "path": "<path to the hypagon checkout>",
+      "labels": "scripts/anti-slop/fixtures/hypagon-reuse.json"
+    },
+    {
+      "name": "bot_factory",
+      "path": "<path to the bot_factory_electron checkout>",
+      "labels": "scripts/anti-slop/fixtures/botfactory-reuse.json"
+    }
+  ]
+}

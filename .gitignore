@@ -10,3 +10,6 @@ anti-slop.local.json
 # OS / tooling
 Thumbs.db
 Desktop.ini
+
+# Local repo paths for the reuse eval suite (copy eval-suite.example.json)
+eval-suite.json
