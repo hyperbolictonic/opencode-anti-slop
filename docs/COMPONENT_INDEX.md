@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 38 files, 154 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 38 files, 156 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (154)
+## Modules (156)
 
 | File | Export | When to use |
 |---|---|---|
@@ -66,7 +66,9 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/embeddings.mjs` | `embedCorpus` | Embed every entry once, so N jobs do not re-embed the corpus. |
 | `anti-slop/embeddings.mjs` | `rankWithCorpus` | Rank a pre-embedded corpus against one job description. |
 | `anti-slop/embeddings.mjs` | `EMBEDDING_DEFAULTS` | Defaults chosen for cost: the cheapest Go embedding model. |
+| `anti-slop/eval-reuse.mjs` | `acceptedIds` | Every id a label accepts: `expected` (id or array) plus `also`. |
 | `anti-slop/eval-reuse.mjs` | `scoreRanking` | Precision@k for a list of labelled jobs; `rank` maps (entries, job) to ids. |
+| `anti-slop/eval-reuse.mjs` | `unresolvedLabels` | Labels whose accepted ids are all absent from the registry. That is a |
 | `anti-slop/eval-surfaces.mjs` | `scoreCandidates` | Score a candidate list against labels; pure, so it is unit-testable. |
 | `anti-slop/eval-surfaces.mjs` | `scoreGroups` | Score capability groupings against labelled groups; proposals are id-based. |
 | `anti-slop/find-reuse.mjs` | `advise` | Map a decision onto advice; thresholds are deliberately conservative. |
