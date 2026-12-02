@@ -450,6 +450,11 @@ scripts/anti-slop/
                                 Per-file cycles are tree-wide.
   check-docs.mjs                Docs gate: fails when exports lack a one-line
                                 "When to use" JSDoc. Per-file mode for hooks.
+  check-doc-collisions.mjs      Advisory: same-file entries whose summaries share
+                                their distinctive words, so only the names separate
+                                them. Name what differs (purpose, or a primitive's
+                                contract); never add words every entry shares.
+                                Never fails unless --fail-over is set.
   check-encoding.mjs            Encoding guard: fails on double-encoded UTF-8
                                 (PowerShell round-trip mojibake), BOMs, and
                                 corruption that is still valid UTF-8 —

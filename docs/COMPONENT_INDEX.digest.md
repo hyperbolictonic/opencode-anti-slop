@@ -2,7 +2,7 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-40 modules, 161 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
+42 modules, 165 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
 
 | Module | Exports |
 |---|---|
@@ -16,6 +16,7 @@
 | `anti-slop/cli.mjs` | 10: parseFlags, bootstrapGate, collectPathFiles, toScanRelative, resolveScanTarget, gateArgs, outputMode, applyIgnorePaths, … (10) |
 | `anti-slop/config.mjs` | 2: scanExtensions, loadConfig |
 | `anti-slop/css-utilities.mjs` | 1: extractCssUtilities |
+| `anti-slop/doc-collisions.mjs` | 4: summaryTokens, tokenWeights, overlapScore, findCollisions |
 | `anti-slop/embeddings.mjs` | 7: opencodeSessionKey, embedTexts, cosine, entryText, embedCorpus, rankWithCorpus, EMBEDDING_DEFAULTS |
 | `anti-slop/eval-surfaces.mjs` | 2: scoreCandidates, scoreGroups |
 | `anti-slop/find-reuse.mjs` | 1: advise |
