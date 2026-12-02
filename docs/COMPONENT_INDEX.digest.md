@@ -2,7 +2,7 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-38 modules, 154 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
+38 modules, 156 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
 
 | Module | Exports |
 |---|---|
@@ -17,7 +17,7 @@
 | `anti-slop/config.mjs` | 2: scanExtensions, loadConfig |
 | `anti-slop/css-utilities.mjs` | 1: extractCssUtilities |
 | `anti-slop/embeddings.mjs` | 7: opencodeSessionKey, embedTexts, cosine, entryText, embedCorpus, rankWithCorpus, EMBEDDING_DEFAULTS |
-| `anti-slop/eval-reuse.mjs` | 1: scoreRanking |
+| `anti-slop/eval-reuse.mjs` | 3: acceptedIds, scoreRanking, unresolvedLabels |
 | `anti-slop/eval-surfaces.mjs` | 2: scoreCandidates, scoreGroups |
 | `anti-slop/find-reuse.mjs` | 1: advise |
 | `anti-slop/lib.mjs` | 17: isGenerated, walk, stripNoise, stripComments, tokenize, lineOf, parseLimitExceptions, isControlFlow, … (17) |
