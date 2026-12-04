@@ -1,0 +1,17 @@
+version: 2
+updates:
+  # The site is the only npm tree in this repo; the kit itself has no
+  # dependencies, which is a deliberate supply-chain property.
+  - package-ecosystem: npm
+    directory: /site
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+
+  # Actions are pinned to commit SHAs. An update here is a code change: review
+  # what the new commit does before merging, never merge on the diff summary.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
