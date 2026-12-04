@@ -1,0 +1,13 @@
+# Every path requires the maintainer's review. Security-relevant paths are listed
+# explicitly so a rule change here is a visible diff rather than a default.
+*                                   @hyperbolictonic
+
+/.github/                           @hyperbolictonic
+/install.mjs                        @hyperbolictonic
+/install-*.mjs                      @hyperbolictonic
+/install-*.js                       @hyperbolictonic
+/package.json                       @hyperbolictonic
+/package-lock.json                  @hyperbolictonic
+/SECURITY.md                        @hyperbolictonic
+/scripts/anti-slop/install*         @hyperbolictonic
+/scripts/anti-slop/*.mjs            @hyperbolictonic
