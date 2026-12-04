@@ -32,9 +32,16 @@ jobs:
         working-directory: site
       - run: npm run build
         working-directory: site
-      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+      - name: Package the Pages artifact
+        run: |
+          tar --dereference --hard-dereference -cvf "$RUNNER_TEMP/artifact.tar" -C site/dist .
+      # Pinned directly: the official pages action is a composite that pulls
+      # actions/upload-artifact by tag, which this repo's pinning policy refuses.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          path: site/dist
+          name: github-pages
+          path: ${{ runner.temp }}/artifact.tar
+          retention-days: 1
 
   deploy:
     needs: build
