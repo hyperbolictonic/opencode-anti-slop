@@ -439,6 +439,23 @@ embeddings, in which case it uses the cached index as its shortlist.
 What to do: nothing unless you want `--deep`; then add the `reuse.embedding` block
 above and run `node scripts/anti-slop/find-reuse.mjs --deep "<job>"` once.
 
+### 18. The cost policy reaches adopters, and `/delegate` ships with it
+
+The kit's own `AGENTS.md` has carried a "where work runs" rule since 0.6.9, but
+the installer's AGENTS.md paste block did not — so an adopter never saw it. The
+block now includes it: the ~1.7x context ratio for delegating, the "a brief that
+needs this conversation is not mechanical" test, the cap-the-report rule, and one
+`run-gates` per change set instead of ten.
+
+The new `/delegate` command turns that into a checklist: decide whether the task
+is mechanical, write the brief (repo path, acceptance check, what not to do,
+report cap), launch a fresh subagent, then judge the result here rather than
+trusting "done". It refuses the three cases where delegation is wrong — history
+dependence, a judgement call, and a single command.
+
+What to do: re-paste the AGENTS.md block from the installer output (step 1). The
+installer never rewrites `AGENTS.md`, so this stays manual by design.
+
 ## Verify
 
 ```sh
