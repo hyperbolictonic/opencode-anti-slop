@@ -16,6 +16,8 @@ import { advise } from './find-reuse.mjs';
 import { buildRegistry, rankReuse, shortlist } from './reuse-registry.mjs';
 import {
   askDecision,
+  cachedDecision,
+  decisionKey,
   askOpencode,
   buildDecisionBody,
   buildHttpBody,
@@ -283,5 +285,41 @@ test('CLI: --semantic falls back to lexical when no OpenCode is reachable', () =
     assert.match(run.stdout, /surface:conversation\.start/);
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('decisionKey: stable for identical input, changes with job, text or model', () => {
+  const candidates = [{ id: 'export:a#X', kind: 'export', name: 'X', summary: 'does x' }];
+  const base = decisionKey('do x', candidates, {}, ['m1']);
+  assert.equal(decisionKey('do x', candidates, {}, ['m1']), base);
+  assert.notEqual(decisionKey('do y', candidates, {}, ['m1']), base);
+  assert.notEqual(decisionKey('do x', candidates, {}, ['m2']), base);
+  assert.notEqual(
+    decisionKey('do x', [{ ...candidates[0], summary: 'changed' }], {}, ['m1']),
+    base,
+  );
+});
+
+test('cachedDecision: the second ask is served from disk; --fresh bypasses it', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'antislop-decisions-'));
+  const candidates = [{ id: 'export:a#X', kind: 'export', name: 'X', summary: 'does x' }];
+  let calls = 0;
+  const ask = async () => {
+    calls += 1;
+    return { model: 'test', chosen: candidates[0].id, probability: 0.9, probabilities: { [candidates[0].id]: 0.9 } };
+  };
+  try {
+    const first = await cachedDecision('do x', candidates, {}, { ask, cacheDir: dir });
+    const second = await cachedDecision('do x', candidates, {}, { ask, cacheDir: dir });
+    assert.equal(calls, 1, 'second call does not ask the model');
+    assert.equal(first.cached, false);
+    assert.equal(second.cached, true);
+    assert.equal(second.chosen, candidates[0].id);
+
+    const fresh = await cachedDecision('do x', candidates, {}, { ask, cacheDir: dir, fresh: true });
+    assert.equal(calls, 2, '--fresh always asks');
+    assert.equal(fresh.cached, false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });

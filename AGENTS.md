@@ -80,6 +80,24 @@ After the gates, `node scripts/anti-slop/reuse-scope.mjs --base <base>` flags a
 new surface, capability or rename and prints the closest entries. It is free and
 offline; it never blocks.
 
+## Where work runs (cost)
+
+A turn is priced by the session's whole context, not by its output. Mechanical
+work inside a long chat re-sends everything for a small result.
+
+- **Delegate to a fresh subagent** when the job is bounded and its result is a
+  short report: multi-file mechanical edits, gate or test runs, bulk reads and
+  greps, failure triage, screenshot capture. State the repo path, the acceptance
+  check, and "report only X". The subagent starts fresh, does the job, exits.
+- **Keep in the main session**: decisions, design, judging a subagent's result,
+  anything that needs the conversation so far, and the final review.
+- A subagent is not free: it carries its own context. Delegate when the main
+  context is large relative to the job, not for a one-line command.
+- Free models are only for fresh, bounded lookups; never for a long-running
+  main agent.
+- Do not propose a new chat or compaction as a cost measure; compaction is the
+  user's setting.
+
 ## Working in this repo
 
 - **Editing a skill**: keep it under ~150 lines, keep the YAML frontmatter

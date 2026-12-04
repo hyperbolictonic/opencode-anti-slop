@@ -25,7 +25,7 @@ import { pathToFileURL } from 'node:url';
 
 import { bootstrapGate } from './cli.mjs';
 import { buildRegistry, rankReuse, shortlist } from './reuse-registry.mjs';
-import { askDecision, loadReuseConfig } from './reuse-decision.mjs';
+import { cachedDecision, loadReuseConfig } from './reuse-decision.mjs';
 import { cachedCorpus, entryText, rankWithCorpus } from './embeddings.mjs';
 import { hybridOrdering, sourceExcerptReader, unionPool } from './reuse-arms.mjs';
 
@@ -94,7 +94,7 @@ async function decide(job, candidates, cfg, args) {
   }
   const models = args.model ? [args.model] : undefined;
   try {
-    const decision = await askDecision(job, candidates, cfg, { models });
+    const decision = await cachedDecision(job, candidates, cfg, { models, fresh: args.fresh });
     return { decision, mode: `semantic: ${decision.model ?? models?.[0] ?? 'decision model'}` };
   } catch (err) {
     console.error(`[note] semantic pass skipped: ${err.message}`);
@@ -139,7 +139,7 @@ async function deepPass(job, entries, cfg, args) {
 
   const models = args.model ? [args.model] : undefined;
   try {
-    const decision = await askDecision(job, pool, cfg, { models });
+    const decision = await cachedDecision(job, pool, cfg, { models, fresh: args.fresh });
     return { decision, pool, mode: `${mode} → ${decision.model ?? models?.[0] ?? 'decision model'}` };
   } catch (err) {
     console.error(`[note] deep judgment skipped: ${err.message}`);
@@ -187,6 +187,7 @@ async function main() {
     spec: {
       '--semantic': 'flag',
       '--deep': 'flag',
+      '--fresh': 'flag',
       '--json': 'flag',
       '--list': 'flag',
       '--unused': 'flag',
