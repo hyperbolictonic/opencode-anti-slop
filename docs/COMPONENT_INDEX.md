@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 44 files, 175 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 45 files, 178 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (175)
+## Modules (178)
 
 | File | Export | When to use |
 |---|---|---|
@@ -136,6 +136,9 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/review-scope.mjs` | `resolveBase` | The merge-base with the mainline, falling back to the parent commit. |
 | `anti-slop/review-scope.mjs` | `changedFiles` | Changed files and line counts between base and the working tree (so |
 | `anti-slop/review-scope.mjs` | `reviewDecision` | Decide whether a review is warranted. Pure: no printing, no exit. |
+| `anti-slop/run-gates.mjs` | `treeHash` | A fingerprint of what the gates would read: HEAD, the status/diff of tracked |
+| `anti-slop/run-gates.mjs` | `gatesDecision` | Skip only when the tree matches a previous pass AND that pass ran every |
+| `anti-slop/run-gates.mjs` | `GATES` | The blocking gates, in the order they run. Args are empty on purpose: the |
 | `anti-slop/run-project-checks.mjs` | `detectPackageManager` | Detect the package manager from the lockfile present in `dir`. |
 | `anti-slop/run-project-checks.mjs` | `typecheckCommand` | The local-binary execution for `tsc --noEmit`, per package manager. |
 | `anti-slop/run-project-checks.mjs` | `cleanGitEnv` | Environment for the project's own commands. Git hooks export GIT_DIR (and |

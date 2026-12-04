@@ -344,6 +344,32 @@ and agent. If you maintain a fork or a downstream kit, apply the same rulesets
 `npm ci --ignore-scripts` in CI. No config changes, and nothing new runs unless
 you invoke it.
 
+### 15. One gate command, a no-op rerun, and a review nudge
+
+Gate runs were the dominant cost: each one is a full-context turn, most ran alone,
+and more than half saw an unchanged tree since the previous check. Three changes:
+
+- `npm run gates` (or `node scripts/anti-slop/run-gates.mjs`) runs every blocking
+  gate in one command and prints one line on success. It records the tree
+  fingerprint with the gates that passed, so a second run on an unchanged tree
+  prints one line and exits. `--force` reruns; `--verbose` prints each gate.
+- `verify-clean-code` now triggers **once per change set, immediately before
+  committing**, not at the end of every task increment. That trigger, not the
+  output volume, is what produced most of the runs.
+- The pre-push hook calls the same runner with `--hook`: the hook-safe subset.
+  Full-tree docs and modularity stay on staged files at pre-commit, so legacy
+  violations elsewhere never block a push. A hook pass is recorded separately
+  from a full pass, so it can never let a full run skip the gates it did not run.
+
+Also in this release: `check-docs-links` accepts explicit `<a id>`/`<a name>`
+anchors and generated `.html` links to checked-in `.md` files (73 false positives
+on a real repo), and `test-manifest` skips instead of throwing when an adopter has
+no `scripts.test`.
+
+What to do: re-run the installer to receive the scripts, then
+`node scripts/anti-slop/install-hooks.mjs` to refresh the hooks. Nothing else;
+the config keys are unchanged.
+
 ## Verify
 
 ```sh

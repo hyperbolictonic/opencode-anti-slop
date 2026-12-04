@@ -217,9 +217,14 @@ the deterministic gates, then regenerates the index if it added shared
 exports.
 
 **5. Commit and push.** The pre-commit hook checks the staged files; the
-pre-push hook runs the full gates plus the project's lint/typecheck/test, then
-prints an advisory `/review` nudge when `review-scope` says the change is large
-or touches a risk path. The nudge never blocks, and it stays silent otherwise.
+pre-push hook runs the batched gate subset plus the project's
+lint/typecheck/test, then prints an advisory `/review` nudge when
+`review-scope` says the change is large or touches a risk path. The nudge never
+blocks, and it stays silent otherwise.
+
+The agent uses the same entry point, once per change set: `npm run gates`. It
+prints one line on success and is a no-op when the tree has not changed since
+the last passing run, so a repeated run cannot cost another full verification.
 
 **6. Periodic deep sweep.** `/audit-ui` runs all the checks at high
 sensitivity and returns a ranked refactor plan — duplication clusters,
@@ -521,6 +526,13 @@ scripts/anti-slop/
                                 (PowerShell round-trip mojibake), BOMs, and
                                 corruption that is still valid UTF-8 —
                                 control pictures, LRM/RLM marks, U+FFFD.
+  run-gates.mjs                 One batched entry point for the blocking gates:
+                                runs them in order, prints one line on success,
+                                and skips when the tree is unchanged since the
+                                last passing run (--force reruns). --hook runs
+                                the hook-safe subset: full-tree docs/modularity
+                                stay on staged files at pre-commit, so legacy
+                                violations elsewhere never block a push.
   run-project-checks.mjs        Pre-push project checks: lockfile-based
                                 package-manager detection, tsc --noEmit
                                 fallback, skips printed not hidden.
@@ -529,10 +541,9 @@ scripts/anti-slop/
                                 reasons, or `disabled` when the switch is off.
                                 Advice only — never a gate.
   install-hooks.mjs             Installs pre-commit (staged files: modularity +
-                                docs, blocking) and pre-push (duplicate, import,
-                                encoding + docs-link gates, surface gate,
-                                project checks, then an advisory /review nudge)
-                                git hooks.
+                                docs, blocking) and pre-push (batched hook-safe
+                                gates, project checks, then an advisory /review
+                                nudge) git hooks.
 
 presets/                        Framework presets: <name>/manifest.json +
                                 optional preset-local skills. See

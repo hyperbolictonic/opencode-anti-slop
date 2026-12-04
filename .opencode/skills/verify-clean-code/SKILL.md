@@ -1,12 +1,21 @@
 ---
 name: Verify Clean Code
-description: Deterministic end-of-task verification — lint, typecheck, tests, duplicate-code detection, import boundaries, docs, and component-index freshness. Trigger before marking ANY coding task complete.
+description: Deterministic verification at commit time — one batched gate run plus lint, typecheck and tests. Trigger once per change set, immediately before committing (or when asked), not at the end of every task increment; an unchanged tree since the last pass is a no-op.
 ---
 
 # Verify Clean Code
 
-A task is not complete when the code works; it is complete when the checks pass.
-Run from the repo root. Derive exact commands from `package.json` — do not guess.
+A change is not ready when the code works; it is ready when the checks pass.
+Run this once per change set, immediately before committing — not after every
+edit. One command runs every blocking gate:
+
+```sh
+npm run gates     # or: node scripts/anti-slop/run-gates.mjs
+```
+
+It is a no-op when the working tree has not changed since the last passing run,
+so repeating it costs one short command, not another full verification. Use
+`--force` only when you changed a gate or its config.
 
 ## 1. Standard verification (in this order)
 
