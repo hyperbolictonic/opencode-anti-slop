@@ -96,7 +96,10 @@ node scripts/anti-slop/install-hooks.mjs
 ```
 
 The pre-commit hook runs the blocking gates plus the free reuse trigger; the
-pre-push hook runs the full tree. Neither calls a model.
+pre-push hook runs the full tree and then prints an advisory `/review` nudge when
+`review-scope` flags the diff (large, moved files, or a risk path). The nudge
+never blocks and is silent otherwise. Neither hook calls a model; only `/review`
+does.
 
 ### 4. Config and keys
 
