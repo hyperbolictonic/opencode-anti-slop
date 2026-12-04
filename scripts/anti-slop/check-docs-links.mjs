@@ -103,7 +103,13 @@ export function checkMarkdown(file, root) {
   const src = readFileSync(file, 'utf8');
   const ownSlugs = headingSlugs(src);
   for (const link of extractLinks(src)) {
-    const decoded = decodeURIComponent(link);
+    let decoded;
+    try {
+      decoded = decodeURIComponent(link);
+    } catch {
+      problems.push({ link, reason: 'malformed-link' });
+      continue;
+    }
     if (/^(https?:|mailto:)/.test(decoded)) continue;
 
     if (LOCAL_DISK_RE.test(decoded)) {
@@ -174,7 +180,8 @@ function main() {
     `\n[x] Docs link check FAILED (${broken} problem(s)).\n` +
     '    local-disk: links must be repo-relative (they must work on GitHub and on any machine).\n' +
     '    escapes-root: a relative link climbed out of the repository - fix the ../ level.\n' +
-    '    missing-anchor: GitHub slugs are lowercase, punctuation-stripped, spaces -> hyphens.'
+    '    missing-anchor: GitHub slugs are lowercase, punctuation-stripped, spaces -> hyphens.\n' +
+    '    malformed-link: percent-encoding is invalid; encode the literal % as %25.'
   );
   process.exit(1);
 }

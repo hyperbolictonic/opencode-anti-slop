@@ -148,3 +148,10 @@ test('checkMarkdown: an anchor in a generated .html link checks the .md sibling'
   assert.deepEqual(problems, [{ link: './GUIDE.html#nope', reason: 'missing-anchor' }]);
   rmSync(dir, { recursive: true, force: true });
 });
+
+test('checkMarkdown: malformed percent-encoding is reported, not thrown', () => {
+  const dir = fixture({ 'README.md': '[bad](foo%zz.md)' });
+  const problems = checkMarkdown(path.join(dir, 'README.md'), dir);
+  assert.deepEqual(problems, [{ link: 'foo%zz.md', reason: 'malformed-link' }]);
+  rmSync(dir, { recursive: true, force: true });
+});

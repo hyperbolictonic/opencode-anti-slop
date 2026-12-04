@@ -10,7 +10,7 @@ Run this once per change set, immediately before committing — not after every
 edit. One command runs every blocking gate:
 
 ```sh
-npm run gates     # or: node scripts/anti-slop/run-gates.mjs
+node scripts/anti-slop/run-gates.mjs   # `npm run gates` where the repo defines it
 ```
 
 It is a no-op when the working tree has not changed since the last passing run,
@@ -26,6 +26,8 @@ so repeating it costs one short command, not another full verification. Use
    the full suite only if the change is cross-cutting.
 
 ## 2. Duplicate-code check
+
+The batch above covers this. Run the single gate only to debug a failure it reported:
 
 ```sh
 node scripts/anti-slop/check-duplicates.mjs
@@ -45,6 +47,8 @@ moves at an unchanged total; `--force` exists for a deliberate owner decision,
 not as a convenience.
 
 ## 3. Modularity check
+
+The batch above covers this. Run the single gate only to debug a failure it reported:
 
 ```sh
 node scripts/anti-slop/check-modularity.mjs
