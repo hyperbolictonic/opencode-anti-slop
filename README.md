@@ -217,7 +217,9 @@ the deterministic gates, then regenerates the index if it added shared
 exports.
 
 **5. Commit and push.** The pre-commit hook checks the staged files; the
-pre-push hook runs the full gates plus the project's lint/typecheck/test.
+pre-push hook runs the full gates plus the project's lint/typecheck/test, then
+prints an advisory `/review` nudge when `review-scope` says the change is large
+or touches a risk path. The nudge never blocks, and it stays silent otherwise.
 
 **6. Periodic deep sweep.** `/audit-ui` runs all the checks at high
 sensitivity and returns a ranked refactor plan — duplication clusters,
@@ -529,7 +531,8 @@ scripts/anti-slop/
   install-hooks.mjs             Installs pre-commit (staged files: modularity +
                                 docs, blocking) and pre-push (duplicate, import,
                                 encoding + docs-link gates, surface gate,
-                                project checks) git hooks.
+                                project checks, then an advisory /review nudge)
+                                git hooks.
 
 presets/                        Framework presets: <name>/manifest.json +
                                 optional preset-local skills. See
