@@ -19,6 +19,12 @@
  *   scripts/anti-slop/*.mjs              -> <target>/scripts/anti-slop/
  *   templates/anti-slop-ci.yml           -> <target>/.github/workflows/
  *
+ * Upgrades are per file, tracked in scripts/anti-slop/kit-files.json: an
+ * unedited kit file is replaced, an edited one is kept beside a `.kit-new`
+ * copy of the new version, and a deleted one is restored. See
+ * install-kit-files.mjs. Local edits to AGENTS.md, opencode.json and
+ * anti-slop.config.json are untouched either way.
+ *
  * Then prints the manual setup steps that cannot be safely automated
  * (AGENTS.md snippet, opencode.json instructions, package.json scripts,
  * ESLint setup). --hooks also installs the git pre-commit gate when the
@@ -26,15 +32,20 @@
  *
  * Usage:
  *   npx opencode-anti-slop [target-dir] [--for <preset>] [--force] [--hooks]
+ *                          [--keep-local] [--dry-run]
  *   node install.mjs [target-repo-dir] [--for <preset>] [--force] [--hooks]
  */
 
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { availablePresetNames, resolvePreset, mergeStarterConfig } from './presets/resolve.mjs';
 import { ensureGitignore } from './install-gitignore.mjs';
 import { printManualSteps } from './install-manual.mjs';
+import { hashOf, installKitFiles, writeManifest } from './install-kit-files.mjs';
+import {
+  CONTEXT_MODES, DIGEST_INSTRUCTION, isContextMode, readContextMode,
+} from './scripts/anti-slop/context-mode.mjs';
 
 const kitRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)));
 const presetsDir = path.join(kitRoot, 'presets');
@@ -43,11 +54,14 @@ function printHelp() {
   const names = ['default', ...availablePresetNames(presetsDir)]
     .filter((v, i, a) => a.indexOf(v) === i);
   console.log([
-    'Usage: npx github:hyperbolictonic/opencode-anti-slop [target-dir] [--for <preset>] [--force] [--hooks] [--review-model <provider/model>] [--no-reviewer]',
+    'Usage: npx github:hyperbolictonic/opencode-anti-slop [target-dir] [--for <preset>] [--force] [--hooks] [--keep-local] [--dry-run] [--context <mode>] [--review-model <provider/model>] [--no-reviewer]',
     '',
     '  target-dir      defaults to the current directory',
     `  --for           install a framework preset (available: ${names.join(', ')})`,
-    '  --force         overwrite existing files even when no installed kit is detected',
+    '  --force         overwrite existing files, including local edits to kit files',
+    '  --keep-local    on upgrade, keep local edits without writing .kit-new copies',
+    '  --dry-run       report what would happen; change nothing',
+    `  --context       always-on prose: ${CONTEXT_MODES.join(' | ')} (default: keep the recorded mode, or standard)`,
     '  --hooks         also install the git pre-commit gate (requires .git)',
     '  --review-model  model for the optional deslop-reviewer subagent (default: inherit the session model)',
     '  --no-reviewer   skip the reviewer agent entirely',
@@ -67,6 +81,7 @@ const flags = new Set();
 let forPreset = null;
 let targetArg = null;
 let reviewModel = null;
+let contextArg = null;
 
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
@@ -75,12 +90,18 @@ for (let i = 0; i < argv.length; i++) {
     if (!forPreset || forPreset.startsWith('--')) {
       fail('--for requires a preset name.');
     }
+  } else if (a === '--context') {
+    contextArg = argv[++i];
+    if (!isContextMode(contextArg)) {
+      fail(`--context must be one of: ${CONTEXT_MODES.join(', ')}`);
+    }
   } else if (a === '--review-model') {
     reviewModel = argv[++i];
     if (!reviewModel || reviewModel.startsWith('--')) {
       fail('--review-model requires a provider/model value (e.g. anthropic/claude-sonnet-5-5).');
     }
-  } else if (a === '--force' || a === '--hooks' || a === '--no-reviewer') {
+  } else if (a === '--force' || a === '--hooks' || a === '--no-reviewer'
+    || a === '--keep-local' || a === '--dry-run') {
     flags.add(a);
   } else if (a === '-h' || a === '--help') {
     printHelp();
@@ -96,6 +117,8 @@ for (let i = 0; i < argv.length; i++) {
 
 const force = flags.has('--force');
 const wantHooks = flags.has('--hooks');
+const keepLocal = flags.has('--keep-local');
+const dryRun = flags.has('--dry-run');
 const target = path.resolve(targetArg ?? process.cwd());
 
 if (!existsSync(target) || !statSync(target).isDirectory()) {
@@ -133,10 +156,22 @@ if (upgrading) {
       ? `[reinstall] ${installed}`
       : `[upgrade] ${installed} -> ${kitPackage.version}`;
   console.log(
-    `${label}: replacing kit-owned files (scripts/anti-slop, .opencode/skills, ` +
-      '.opencode/commands, .opencode/agents, the CI template).',
+    `${label}: kit-owned files are compared per file — an edited one is kept and ` +
+      'the new version written beside it as <file>.kit-new.',
   );
   console.log('            AGENTS.md, opencode.json and anti-slop.config.json are left alone.');
+}
+
+// --- context mode (#45) --------------------------------------------------------
+// Recorded rather than remembered in a shell alias: the mode decides whether the
+// digest is written as an instruction, and a runtime flag cannot unload a file.
+const previousMode = readContextMode(target);
+const contextMode = contextArg ?? previousMode;
+if (contextArg && contextArg !== previousMode) {
+  console.log(`[context] ${previousMode} -> ${contextArg} (always-on prose only; every gate is unchanged).`);
+}
+if (contextMode === 'lean') {
+  console.log(`[context] lean: ${DIGEST_INSTRUCTION} is not registered — read it when a job is genuinely new.`);
 }
 
 // --- preset selection ---------------------------------------------------------
@@ -159,91 +194,13 @@ if (forPreset) {
   }
 }
 
-/**
- * Copy a kit-owned path into the target.
- *
- * `kitOwned` paths are the kit's to replace, but only once a kit install is
- * detected: a fresh install still must not stamp over a file the target already
- * has (another skills pack, a hand-written command), and --force still overrides
- * everything. Local edits inside `scripts/anti-slop` are not preserved on
- * upgrade - that is what "kit-owned" means here.
- */
-const copyOverwrite = (src, dest, { kitOwned = false } = {}) => {
-  const replace = force || (kitOwned && upgrading);
-  if (existsSync(dest) && !replace) {
-    console.error(`[skip] ${dest} already exists (use --force to overwrite)`);
-    return false;
-  }
-  cpSync(src, dest, { recursive: true });
-  console.log(`[ok] ${dest}`);
-  return true;
-};
-
-// --- skills -----------------------------------------------------------------
-const skillsSrc = path.join(kitRoot, '.opencode', 'skills');
-const skillsDest = path.join(target, '.opencode', 'skills');
-mkdirSync(skillsDest, { recursive: true });
-
-for (const entry of readdirSync(skillsSrc, { withFileTypes: true })) {
-  if (!entry.isDirectory() || !existsSync(path.join(skillsSrc, entry.name, 'SKILL.md'))) continue;
-  if (selectedSkills && !selectedSkills.has(entry.name)) continue;
-  copyOverwrite(path.join(skillsSrc, entry.name), path.join(skillsDest, entry.name), { kitOwned: true });
-}
-if (selectedSkills) {
-  for (const name of selectedSkills) {
-    if (!existsSync(path.join(skillsDest, name, 'SKILL.md'))) {
-      console.error(`[warn] preset listed skill "${name}" but the kit does not ship it — skipped.`);
-    }
-  }
-}
-
-// --- preset-local skills -------------------------------------------------------
-// A preset can ship its own skills in presets/<name>/skills/<skill>/SKILL.md.
-// They are installed in addition to the kit skills, after them, so a preset
-// skill may deliberately override a same-named kit skill. Namespacing preset
-// skills by framework (e.g. juce-audio-thread) is the documented convention.
-if (preset?.skillsDir && existsSync(preset.skillsDir)) {
-  console.log(`[preset] installing preset-local skills from ${path.relative(kitRoot, preset.skillsDir)}`);
-  for (const entry of readdirSync(preset.skillsDir, { withFileTypes: true })) {
-    if (entry.isDirectory() && existsSync(path.join(preset.skillsDir, entry.name, 'SKILL.md'))) {
-      copyOverwrite(path.join(preset.skillsDir, entry.name), path.join(skillsDest, entry.name), { kitOwned: true });
-    }
-  }
-}
-
-// --- scripts ----------------------------------------------------------------
-const scriptsSrc = path.join(kitRoot, 'scripts', 'anti-slop');
-const scriptsDest = path.join(target, 'scripts', 'anti-slop');
-mkdirSync(path.dirname(scriptsDest), { recursive: true });
-copyOverwrite(scriptsSrc, scriptsDest, { kitOwned: true });
-
-// --- CI workflow template -----------------------------------------------------
-const templateSrc = path.join(kitRoot, 'templates', 'anti-slop-ci.yml');
-const templateDest = path.join(target, '.github', 'workflows', 'anti-slop.yml');
-if (existsSync(templateSrc)) {
-  mkdirSync(path.dirname(templateDest), { recursive: true });
-  copyOverwrite(templateSrc, templateDest, { kitOwned: true });
-}
-
-// --- commands ----------------------------------------------------------------
-// Copy command FILES individually so a pre-existing commands dir doesn't nest
-// (dir-into-dir copy would produce commands/commands/x.md → /commands/x).
-const commandsSrc = path.join(kitRoot, '.opencode', 'commands');
-const commandsDest = path.join(target, '.opencode', 'commands');
-mkdirSync(commandsDest, { recursive: true });
-for (const entry of readdirSync(commandsSrc, { withFileTypes: true })) {
-  if (entry.isFile() && entry.name.endsWith('.md')) {
-    copyOverwrite(path.join(commandsSrc, entry.name), path.join(commandsDest, entry.name), { kitOwned: true });
-  }
-}
-
-// --- reviewer agent (optional; dormant until invoked) --------------------------
+// --- optional reviewer (decided before copying, so the plan is one pass) -------
 let wantReviewer = !flags.has('--no-reviewer');
 let chosenModel = reviewModel;
 
 // Ask once at a terminal; CI and piped runs never block. A team that already
 // has its own review system answers n here (or passes --no-reviewer).
-if (!flags.has('--no-reviewer') && process.stdin.isTTY && process.stdout.isTTY) {
+if (!flags.has('--no-reviewer') && !dryRun && process.stdin.isTTY && process.stdout.isTTY) {
   const { createInterface } = await import('node:readline/promises');
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   const enable = (await rl.question(
@@ -259,41 +216,123 @@ if (!flags.has('--no-reviewer') && process.stdin.isTTY && process.stdout.isTTY) 
   rl.close();
 }
 
+// --- kit-owned files -----------------------------------------------------------
+// Each skill is its own tree so the summary names it; commands are individual
+// files so a repo-local command (design-ui.md) is never touched.
+const skillsSrc = path.join(kitRoot, '.opencode', 'skills');
+const skillsDest = path.join(target, '.opencode', 'skills');
+const commandsSrc = path.join(kitRoot, '.opencode', 'commands');
+const agentsSrc = path.join(kitRoot, '.opencode', 'agents');
+const trees = [];
+
+for (const entry of readdirSync(skillsSrc, { withFileTypes: true })) {
+  if (!entry.isDirectory() || !existsSync(path.join(skillsSrc, entry.name, 'SKILL.md'))) continue;
+  if (selectedSkills && !selectedSkills.has(entry.name)) continue;
+  trees.push({
+    label: `.opencode/skills/${entry.name}`,
+    srcDir: path.join(skillsSrc, entry.name),
+    destRel: `.opencode/skills/${entry.name}`,
+  });
+}
+if (selectedSkills) {
+  for (const name of selectedSkills) {
+    if (!trees.some((tree) => tree.destRel === `.opencode/skills/${name}`)
+      && !existsSync(path.join(preset?.skillsDir ?? '', name, 'SKILL.md'))) {
+      console.error(`[warn] preset listed skill "${name}" but the kit does not ship it — skipped.`);
+    }
+  }
+}
+// A preset can ship its own skills in presets/<name>/skills/<skill>/SKILL.md.
+// They are installed after the kit skills, so a preset skill deliberately
+// overrides a same-named kit skill (the later tree claims the path first).
+if (preset?.skillsDir && existsSync(preset.skillsDir)) {
+  console.log(`[preset] installing preset-local skills from ${path.relative(kitRoot, preset.skillsDir)}`);
+  for (const entry of readdirSync(preset.skillsDir, { withFileTypes: true })) {
+    if (entry.isDirectory() && existsSync(path.join(preset.skillsDir, entry.name, 'SKILL.md'))) {
+      trees.push({
+        label: `.opencode/skills/${entry.name} (preset)`,
+        srcDir: path.join(preset.skillsDir, entry.name),
+        destRel: `.opencode/skills/${entry.name}`,
+      });
+    }
+  }
+}
+
+trees.push({ label: 'scripts/anti-slop', srcDir: path.join(kitRoot, 'scripts', 'anti-slop'), destRel: 'scripts/anti-slop' });
+
+const files = [];
+for (const entry of readdirSync(commandsSrc, { withFileTypes: true })) {
+  if (!entry.isFile() || !entry.name.endsWith('.md')) continue;
+  files.push({
+    label: `.opencode/commands/${entry.name}`,
+    rel: `.opencode/commands/${entry.name}`,
+    src: path.join(commandsSrc, entry.name),
+  });
+}
+const templateSrc = path.join(kitRoot, 'templates', 'anti-slop-ci.yml');
+if (existsSync(templateSrc)) {
+  files.push({ label: '.github/workflows/anti-slop.yml', rel: '.github/workflows/anti-slop.yml', src: templateSrc });
+}
+
 // Retire kit-owned agent files from earlier versions, even when review is off:
 // two reviewers side by side is confusing either way.
 const agentsDest = path.join(target, '.opencode', 'agents');
 for (const retired of ['deslop-reviewer.md']) {
   const stale = path.join(agentsDest, retired);
-  if (existsSync(stale)) {
+  if (existsSync(stale) && !dryRun) {
     rmSync(stale);
     console.log(`[retire] ${path.join('.opencode', 'agents', retired)} (replaced by code-reviewer.md)`);
   }
 }
 
-if (wantReviewer) {
-  const agentsSrc = path.join(kitRoot, '.opencode', 'agents');
-  if (existsSync(agentsSrc)) {
-    mkdirSync(agentsDest, { recursive: true });
-
-    for (const entry of readdirSync(agentsSrc, { withFileTypes: true })) {
-      if (!entry.isFile() || !entry.name.endsWith('.md')) continue;
-      copyOverwrite(path.join(agentsSrc, entry.name), path.join(agentsDest, entry.name), { kitOwned: true });
-    }
-
-    const reviewerFile = path.join(agentsDest, 'code-reviewer.md');
-    if (chosenModel && existsSync(reviewerFile)) {
-      const text = readFileSync(reviewerFile, 'utf8');
-      const withModel = /^model:/m.test(text)
-        ? text.replace(/^model:.*$/m, `model: ${chosenModel}`)
-        : text.replace(/^---\r?\n/, (m) => `${m}model: ${chosenModel}\n`);
-      writeFileSync(reviewerFile, withModel);
-      console.log(`[ok] code-reviewer installed (model: ${chosenModel})`);
-    } else {
-      console.log('[ok] code-reviewer installed (model: inherited from the session)');
-    }
-    console.log('    Invoke it deliberately with /review — it costs tokens only when used.');
-    console.log('    reuse-guru is installed too (experimental); /reuse uses the reuse.guruModels chain.');
+if (wantReviewer && existsSync(agentsSrc)) {
+  for (const entry of readdirSync(agentsSrc, { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.md')) continue;
+    files.push({
+      label: `.opencode/agents/${entry.name}`,
+      rel: `.opencode/agents/${entry.name}`,
+      src: path.join(agentsSrc, entry.name),
+    });
   }
+}
+
+mkdirSync(path.join(target, '.opencode'), { recursive: true });
+const result = installKitFiles({
+  target,
+  version: kitPackage.version,
+  trees,
+  files,
+  flags: { force, keepLocal, dryRun, upgrading },
+});
+
+if (dryRun) {
+  console.log('[plan] dry run: nothing was written. Re-run without --dry-run to apply.');
+  process.exit(0);
+}
+
+// A pinned reviewer model is a local choice, not a kit edit: record the hash of
+// the file as installed so the next upgrade does not report it as edited.
+const reviewerEntry = result.entries.find((entry) => entry.rel === '.opencode/agents/code-reviewer.md');
+const reviewerKept = reviewerEntry && (reviewerEntry.action === 'keep' || reviewerEntry.action === 'conflict');
+if (reviewerKept) {
+  // The repo owns this file now; editing it here would undo the edit the
+  // upgrade just protected. Say so instead.
+  console.log('[note] code-reviewer.md kept your local edits; --review-model not applied — set "model:" yourself if needed.');
+} else if (wantReviewer && chosenModel) {
+  const reviewerFile = path.join(agentsDest, 'code-reviewer.md');
+  if (existsSync(reviewerFile)) {
+    const text = readFileSync(reviewerFile, 'utf8');
+    const withModel = /^model:/m.test(text)
+      ? text.replace(/^model:.*$/m, `model: ${chosenModel}`)
+      : text.replace(/^---\r?\n/, (m) => `${m}model: ${chosenModel}\n`);
+    writeFileSync(reviewerFile, withModel);
+    result.manifest.files['.opencode/agents/code-reviewer.md'] = hashOf(reviewerFile);
+    writeManifest(target, result.manifest);
+    console.log(`[ok] code-reviewer installed (model: ${chosenModel})`);
+  }
+} else if (wantReviewer) {
+  console.log('[ok] code-reviewer installed (model: inherited from the session)');
+  console.log('    Invoke it deliberately with /review — it costs tokens only when used.');
 } else {
   console.log('[skip] optional code reviewer — review.enabled will be false in the starter config');
 }
@@ -303,7 +342,7 @@ if (wantReviewer) {
 // Written LAST, after every kit-owned copy: the marker is the completion stamp,
 // not an aspiration. Stamping it before the copies is how 0.6.0 could leave a
 // repo marked 0.6.1 whose gate scripts were still 0.5.0.
-writeFileSync(markerPath, `${JSON.stringify({ version: kitPackage.version }, null, 2)}\n`);
+writeFileSync(markerPath, `${JSON.stringify({ version: kitPackage.version, context: contextMode }, null, 2)}\n`);
 console.log(`[ok] kit ${kitPackage.version} installed (scripts/anti-slop/kit-version.json)`);
 
 // --- starter config -----------------------------------------------------------
@@ -353,15 +392,15 @@ if (!wantReviewer) {
  * merges the entry into an existing `instructions` array without touching any
  * other key. An unparsable config is left alone (manual step below).
  */
-function ensureOpencodeInstructions(target) {
+function ensureOpencodeInstructions(target, mode) {
   const file = path.join(target, 'opencode.json');
-  const entry = 'docs/COMPONENT_INDEX.digest.md';
+  const entry = DIGEST_INSTRUCTION;
   if (!existsSync(file)) {
     writeFileSync(
       file,
       `${JSON.stringify({
         $schema: 'https://opencode.ai/config.json',
-        instructions: [entry],
+        ...(mode === 'lean' ? {} : { instructions: [entry] }),
         // Filing a public issue is a human decision: the harness asks before
         // any issue is created or commented on, so an agent cannot do it alone.
         permissions: [
@@ -370,7 +409,11 @@ function ensureOpencodeInstructions(target) {
         ],
       }, null, 2)}\n`,
     );
-    console.log(`[ok] ${file} (registers ${entry}; gh issue create/comment require approval)`);
+    console.log(
+      mode === 'lean'
+        ? `[ok] ${file} (lean: no always-on digest; gh issue create/comment require approval)`
+        : `[ok] ${file} (registers ${entry}; gh issue create/comment require approval)`,
+    );
     return;
   }
   let config;
@@ -385,6 +428,16 @@ function ensureOpencodeInstructions(target) {
     return;
   }
   const instructions = Array.isArray(config.instructions) ? config.instructions : [];
+  if (mode === 'lean') {
+    if (!instructions.includes(entry)) {
+      console.log(`[ok] ${file} (lean: ${entry} is not registered)`);
+      return;
+    }
+    config.instructions = instructions.filter((item) => item !== entry);
+    writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`);
+    console.log(`[ok] ${file} (lean: removed ${entry} from instructions — it is read on demand)`);
+    return;
+  }
   if (instructions.includes(entry)) {
     console.log(`[ok] ${file} already registers ${entry}`);
     return;
@@ -394,13 +447,13 @@ function ensureOpencodeInstructions(target) {
   console.log(`[ok] ${file} (added ${entry} to instructions)`);
 }
 
-ensureOpencodeInstructions(target);
+ensureOpencodeInstructions(target, contextMode);
 
 // --- .gitignore ---------------------------------------------------------------
 ensureGitignore(target);
 
 // --- manual steps -------------------------------------------------------------
-printManualSteps(target);
+printManualSteps(target, contextMode);
 
 // --- optional hooks ------------------------------------------------------------
 if (wantHooks) {
@@ -408,7 +461,7 @@ if (wantHooks) {
     console.error('[skip] --hooks requested but no .git directory in target; run git init first.');
   } else {
     const { spawnSync } = await import('node:child_process');
-    const hookScript = path.join(scriptsDest, 'install-hooks.mjs');
+    const hookScript = path.join(target, 'scripts', 'anti-slop', 'install-hooks.mjs');
     if (existsSync(hookScript)) {
       const res = spawnSync(process.execPath, [hookScript], { stdio: 'inherit', cwd: target });
       if (res.error) console.error(`[warn] hook installer failed: ${res.error.message}`);

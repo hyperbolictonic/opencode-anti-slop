@@ -102,10 +102,18 @@ Ask your human to file it at the kit's queue, with the command and output:
 https://github.com/hyperbolictonic/opencode-anti-slop/issues
 `;
 
-/** Print the manual setup steps for `target`. */
-export function printManualSteps(target) {
+/**
+ * Print the manual setup steps for `target`. `mode` only adds a note: lean
+ * installs read the digest on demand instead of loading it every session.
+ */
+export function printManualSteps(target, mode = 'standard') {
+  const leanNote = mode === 'lean'
+    ? '\nContext mode: lean. The digest is not loaded every session — read\n' +
+      'docs/COMPONENT_INDEX.md when a job is genuinely new, and re-run the installer\n' +
+      'with --context standard to restore the always-on version.\n'
+    : '';
   console.log(`
 Manual setup in ${target} (one-time):
 
-${AGENTS_SECTION}${SCRIPTS_SECTION}${WORKFLOW_SECTION}`);
+${AGENTS_SECTION}${SCRIPTS_SECTION}${WORKFLOW_SECTION}${leanNote}`);
 }

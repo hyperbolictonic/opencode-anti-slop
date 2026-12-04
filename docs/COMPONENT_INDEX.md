@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 45 files, 180 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 46 files, 193 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (180)
+## Modules (193)
 
 | File | Export | When to use |
 |---|---|---|
@@ -60,24 +60,37 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/cli.mjs` | `globToRegex` | Convert a glob (`**`, `*`, `?`) into a RegExp tested against '/'-separated |
 | `anti-slop/cli.mjs` | `matchesAnyGlob` | True when relPath matches any ignore glob. |
 | `anti-slop/config.mjs` | `scanExtensions` | The scan extension set for a gate run: `config.scan.extensions` (a preset |
+| `anti-slop/config.mjs` | `embeddingOptions` | Resolve `reuse.embedding`: `enabled` defaults to false, and `models` prefers |
 | `anti-slop/config.mjs` | `loadConfig` | Reads `anti-slop.config.json` from process.cwd() (repo root), returning the |
+| `anti-slop/config.mjs` | `EMBEDDING_CONFIG_DEFAULTS` | Defaults for `reuse.embedding`: off unless a repo opts in. Endpoint and |
+| `anti-slop/context-mode.mjs` | `isContextMode` | True when `value` is a mode this kit understands. |
+| `anti-slop/context-mode.mjs` | `readContextMode` | The recorded mode, or the default when the repo predates modes. |
+| `anti-slop/context-mode.mjs` | `writeContextMode` | Record the mode in the install marker, leaving the version (and anything else) alone. |
+| `anti-slop/context-mode.mjs` | `CONTEXT_MODES` | Accepted values, most verbose first. |
+| `anti-slop/context-mode.mjs` | `DEFAULT_CONTEXT_MODE` | What an install gets when nothing is recorded or asked for. |
+| `anti-slop/context-mode.mjs` | `MARKER_REL` | Where the mode is recorded, repo-relative. |
+| `anti-slop/context-mode.mjs` | `DIGEST_INSTRUCTION` | The digest instruction lean mode does not register. |
 | `anti-slop/css-utilities.mjs` | `extractCssUtilities` | Utilities and shared classes declared in one stylesheet. |
 | `anti-slop/doc-collisions.mjs` | `summaryTokens` | Words and identifiers of a summary that could carry meaning. |
 | `anti-slop/doc-collisions.mjs` | `tokenWeights` | Inverse document frequency per token across every summary being compared. |
 | `anti-slop/doc-collisions.mjs` | `overlapScore` | IDF-weighted overlap of two token lists: shared weight / combined weight. |
 | `anti-slop/doc-collisions.mjs` | `findCollisions` | Pairs of entries in one file whose summaries overlap on distinctive words. |
+| `anti-slop/embeddings.mjs` | `modelList` | The ordered model list: `models`, else the back-compatible singular |
 | `anti-slop/embeddings.mjs` | `opencodeSessionKey` | Read the OpenCode session token from `opencode auth export`, when usable. |
-| `anti-slop/embeddings.mjs` | `embedTexts` | Embed `texts`, in batches, preserving order. Throws on a missing key rather |
+| `anti-slop/embeddings.mjs` | `embedTexts` | Embed `texts`, trying each configured model in order. A model failure (HTTP, |
 | `anti-slop/embeddings.mjs` | `cosine` | Cosine similarity of two equal-length vectors. |
 | `anti-slop/embeddings.mjs` | `entryText` | The text a registry entry is embedded as: what it is, and what it is for. |
 | `anti-slop/embeddings.mjs` | `embedCorpus` | Embed every entry once, so N jobs do not re-embed the corpus. `deps.text` |
-| `anti-slop/embeddings.mjs` | `corpusKey` | Stable key for a corpus: the model, the endpoint, and every entry's text. |
+| `anti-slop/embeddings.mjs` | `corpusKey` | Stable key for a corpus: the ordered model list, the endpoint, the dimension |
+| `anti-slop/embeddings.mjs` | `jsonlVectorStore` | Minimal vector store, one JSONL file per corpus: the header (key, model list, |
 | `anti-slop/embeddings.mjs` | `cachedCorpus` | Embed a corpus, reusing an on-disk copy when the key matches. A deep query |
 | `anti-slop/embeddings.mjs` | `rankWithCorpus` | Rank a pre-embedded corpus against one job description. |
 | `anti-slop/embeddings.mjs` | `EMBEDDING_DEFAULTS` | Defaults chosen for cost: the cheapest Go embedding model. |
 | `anti-slop/eval-surfaces.mjs` | `scoreCandidates` | Score a candidate list against labels; pure, so it is unit-testable. |
 | `anti-slop/eval-surfaces.mjs` | `scoreGroups` | Score capability groupings against labelled groups; proposals are id-based. |
 | `anti-slop/find-reuse.mjs` | `advise` | Map a decision onto advice; thresholds are deliberately conservative. |
+| `anti-slop/find-reuse.mjs` | `embeddingFailureClass` | The reason class of an embedding failure, short enough for one warn line. |
+| `anti-slop/find-reuse.mjs` | `indexedCandidates` | Try the cached embedding index for one job. Never throws: success returns the |
 | `anti-slop/lib.mjs` | `isGenerated` | True when relPath is a generated artifact (see GENERATED_FILE). |
 | `anti-slop/lib.mjs` | `walk` | Recursively list source files under `dir`, as { full, rel } with '/'-separated rel paths. |
 | `anti-slop/lib.mjs` | `stripNoise` | Remove comments and blank string contents so brace/regex analysis is |

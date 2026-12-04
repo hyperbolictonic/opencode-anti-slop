@@ -1,6 +1,6 @@
 ---
 name: Verify Clean Code
-description: Deterministic verification at commit time — one batched gate run plus lint, typecheck and tests. Trigger once per change set, immediately before committing (or when asked), not at the end of every task increment; an unchanged tree since the last pass is a no-op.
+description: Deterministic verification at commit time — one batched gates pass plus lint, typecheck and tests. Load once per change set, immediately before committing; an unchanged tree is a no-op.
 ---
 
 # Verify Clean Code

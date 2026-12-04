@@ -247,11 +247,26 @@
         "embedding": {
           "type": "object",
           "additionalProperties": false,
-          "description": "Optional embeddings provider for the reuse eval (and a future semantic index). Off unless a credential is available: the stored OpenCode session is used when present, like decision models. Any OpenAI-compatible /embeddings endpoint works.",
+          "description": "Optional embeddings provider for --deep and the semantic accelerator. Off unless `enabled` is true; nothing changes for a repo that does not set it. Any OpenAI-compatible /embeddings endpoint works; the stored OpenCode session is used when present, like decision models.",
           "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": false,
+              "description": "opt in to embeddings. false means no network attempt at all; lexical stays the only path"
+            },
+            "models": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "default": [
+                "qwen3-embedding-8b"
+              ],
+              "description": "tried in order, like decisionModels: an HTTP, transport or payload failure falls through to the next; the ordered list also keys the corpus cache"
+            },
             "model": {
               "type": "string",
-              "default": "qwen3-embedding-8b"
+              "description": "back-compatible singular alias of models; prefer models"
             },
             "endpoint": {
               "type": "string",

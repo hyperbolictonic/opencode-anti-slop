@@ -60,6 +60,16 @@ it is not itself an app. See `README.md` for the full picture and install flow.
   Presets carry a `status` field — `stable` requires validation against a real
   project; `experimental` presets warn on install and may be wrong. The kit
   repo never installs into itself (guarded).
+- **Upgrades are per file**: `install-kit-files.mjs` compares each kit file
+  against the hash in `scripts/anti-slop/kit-files.json`. Recording the hash of
+  the version the kit *offered* (not the content on disk) is what keeps a local
+  edit detected on later upgrades — do not "fix" that to the on-disk hash. A
+  manifest-less install has no hashes, so it replaces and backs up to
+  `.anti-slop/pre-upgrade/`; that is the migration path, not a bug.
+- **`--context` changes prose only**: lean drops the digest instruction and
+  writes the digest without export names. A mode must never alter a gate's
+  behaviour or severity; `context-mode.test.mjs` asserts the installed gate
+  hashes are identical in both modes.
 
 ## Before creating anything
 
@@ -93,9 +103,14 @@ work inside a long chat re-sends everything for a small result.
   anything that needs the conversation so far, and the final review.
 - A subagent is not free: it carries its own context. Delegate when the main
   context is large relative to the job, not for a one-line command.
-- **Delegate at 2–3 expected mechanical turns, not by task category alone.**
-  At one turn the brief costs more than the job saves, so run it in main; at
-  three it is already cheaper than main even in a 200k-context session.
+- **Delegate when the main context is more than ~1.7× the subagent's.** The
+  break-even is `N* = (C_main + report) / (C_main − C_sub)`: 1.1 turns at
+  200k/20k, 1.7 at 50k/20k, 3 at 30k/20k. Use that ratio, not a fixed N — in a
+  long chat a single mechanical turn can already be worth delegating.
+- Both sides grow: each main-session turn enlarges the window by roughly
+  0.6–0.8k, and that growth is re-sent on every later turn, so delegation is
+  worth more than a per-turn table shows. `C_sub` also grows over a long job, so
+  very large N is less rosy than modelled.
 - **A brief that needs the conversation is a refusal signal.** State the job to
   a stranger without referring to prior chat; if you cannot, it needs history
   and belongs in main. The same applies if the report must be long: cap it
@@ -129,9 +144,11 @@ work inside a long chat re-sends everything for a small result.
   truth. Content claims must trace to the README or a release; the kit's gates
   do not parse `.astro`, so a green gate run is not template validation.
 - **Verification is once per change set**: `npm run gates` before committing,
-  not after every edit. The runner is a no-op when the tree is unchanged since a
-  passing run, so a repeated call is cheap; a per-gate invocation is a full turn
-  each time and is what made gate runs the dominant cost.
+  not after every edit. The commit-time trigger is the deliverable: a skip that
+  still costs a turn saves nothing, and a per-gate invocation is a full turn
+  each. Measured in a 10k-turn week, the gate family was ~650 turns; the reuse
+  family (`find-reuse`, `eval-reuse`, `reuse-scope`, `upgrade-check`,
+  `measure-context`) was ~430 more, which batching gates does not touch.
 - Rules stated in skills/scripts must be **concrete and enforceable** — prefer
   a checkable rule ("2+ uses or >150 lines") over prose advice ("keep it DRY").
 

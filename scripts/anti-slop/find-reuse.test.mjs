@@ -12,7 +12,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-import { advise } from './find-reuse.mjs';
+import { advise, indexedCandidates } from './find-reuse.mjs';
 import { buildRegistry, rankReuse, shortlist } from './reuse-registry.mjs';
 import {
   askDecision,
@@ -282,6 +282,71 @@ test('CLI: --semantic falls back to lexical when no OpenCode is reachable', () =
     });
     assert.equal(run.status, 0, run.stderr);
     assert.match(run.stdout, /semantic unavailable|semantic pass skipped/);
+    assert.match(run.stdout, /surface:conversation\.start/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('indexedCandidates: enabled false returns before any fetch and reports disabled', async () => {
+  let fetches = 0;
+  const outcome = await indexedCandidates('start a chat', [], { embedding: { enabled: false } }, {
+    deps: {
+      key: 'k',
+      fetch: () => {
+        fetches += 1;
+        throw new Error('enabled:false must not fetch');
+      },
+    },
+  });
+  assert.equal(fetches, 0);
+  assert.equal(outcome.candidates, null);
+  assert.equal(outcome.reason, 'disabled');
+});
+
+test('indexedCandidates: every model failing becomes a reason class, never a throw', async () => {
+  const entries = [{ id: 'surface:a', name: 'ADialog', summary: 'A thing.' }];
+  const outcome = await indexedCandidates(
+    'a thing',
+    entries,
+    { embedding: { enabled: true, models: ['only-model'] } },
+    { deps: { key: 'k', fetch: async () => { throw new Error('ECONNREFUSED'); } } },
+  );
+  assert.equal(outcome.candidates, null);
+  assert.equal(outcome.reason, 'all models failed');
+});
+
+test('CLI: --semantic with embeddings unavailable keeps the lexical answer and warns once', () => {
+  const root = fixture();
+  try {
+    writeFileSync(
+      path.join(root, 'anti-slop.config.json'),
+      JSON.stringify({
+        reuse: {
+          embedding: {
+            enabled: true,
+            useSession: false,
+            apiKeyEnv: 'ANTISLOP_TEST_MISSING_KEY',
+          },
+        },
+      }),
+    );
+    const env = {
+      ...process.env,
+      PATH: '',
+      Path: '',
+      OPENCODE_BIN: '',
+      ANTISLOP_TEST_MISSING_KEY: '',
+    };
+    const run = spawnSync(process.execPath, [GATE, '--semantic', 'start a chat'], {
+      cwd: root,
+      encoding: 'utf8',
+      env,
+    });
+    assert.equal(run.status, 0, run.stderr);
+    const warnings = run.stderr.split(/\r?\n/).filter((line) => line.startsWith('[warn] embeddings'));
+    assert.equal(warnings.length, 1, run.stderr);
+    assert.match(warnings[0], /no key/);
     assert.match(run.stdout, /surface:conversation\.start/);
   } finally {
     rmSync(root, { recursive: true, force: true });
