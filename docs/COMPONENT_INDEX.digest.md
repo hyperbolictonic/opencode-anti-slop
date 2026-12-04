@@ -2,7 +2,7 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-45 modules, 180 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
+46 modules, 193 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
 
 | Module | Exports |
 |---|---|
@@ -15,12 +15,13 @@
 | `anti-slop/check-imports.mjs` | 4: loadAliases, resolveSpecifier, buildImportGraph, findCycles |
 | `anti-slop/check-ui-guidelines.mjs` | 6: detect, ruleSeverity, validateRules, applySeverity, collectFindings, vendorIgnorePaths |
 | `anti-slop/cli.mjs` | 10: parseFlags, bootstrapGate, collectPathFiles, toScanRelative, resolveScanTarget, gateArgs, outputMode, applyIgnorePaths, … (10) |
-| `anti-slop/config.mjs` | 2: scanExtensions, loadConfig |
+| `anti-slop/config.mjs` | 4: scanExtensions, embeddingOptions, loadConfig, EMBEDDING_CONFIG_DEFAULTS |
+| `anti-slop/context-mode.mjs` | 7: isContextMode, readContextMode, writeContextMode, CONTEXT_MODES, DEFAULT_CONTEXT_MODE, MARKER_REL, DIGEST_INSTRUCTION |
 | `anti-slop/css-utilities.mjs` | 1: extractCssUtilities |
 | `anti-slop/doc-collisions.mjs` | 4: summaryTokens, tokenWeights, overlapScore, findCollisions |
-| `anti-slop/embeddings.mjs` | 9: opencodeSessionKey, embedTexts, cosine, entryText, embedCorpus, corpusKey, cachedCorpus, rankWithCorpus, … (9) |
+| `anti-slop/embeddings.mjs` | 11: modelList, opencodeSessionKey, embedTexts, cosine, entryText, embedCorpus, corpusKey, jsonlVectorStore, … (11) |
 | `anti-slop/eval-surfaces.mjs` | 2: scoreCandidates, scoreGroups |
-| `anti-slop/find-reuse.mjs` | 1: advise |
+| `anti-slop/find-reuse.mjs` | 3: advise, embeddingFailureClass, indexedCandidates |
 | `anti-slop/lib.mjs` | 17: isGenerated, walk, stripNoise, stripComments, tokenize, lineOf, parseLimitExceptions, isControlFlow, … (17) |
 | `anti-slop/measure-context.mjs` | 6: estimateTokens, parseFrontmatter, collectContext, renderBlock, writeContextBlock, blockMatches |
 | `anti-slop/reuse-arms.mjs` | 5: hybridOrdering, unionPool, sourceExcerptReader, measureArms, EMBEDDING_TEXT_MODES |

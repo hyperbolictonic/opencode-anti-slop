@@ -370,6 +370,75 @@ What to do: re-run the installer to receive the scripts, then
 `node scripts/anti-slop/install-hooks.mjs` to refresh the hooks. Nothing else;
 the config keys are unchanged.
 
+### 16. Upgrades keep local edits, and an opt-in lean context mode
+
+Two long-standing problems, both fixed without changing what any gate enforces.
+
+**Local edits survive.** Upgrading used to replace every kit-owned path wholesale,
+so a repo that adjusted `verify-clean-code` (the two-line edit that moves
+verification to commit time) lost it on the next `@latest` — while deleting the
+marker to protect it stopped every new gate from arriving. The installer now
+records a sha256 per file in `scripts/anti-slop/kit-files.json` and compares:
+
+| Disk vs recorded | What happens |
+|---|---|
+| unedited | replaced with the new version |
+| edited | kept; new version written as `<file>.kit-new` |
+| missing | restored (a deleted file is not an edit) |
+| the kit has not changed it since | kept, no `.kit-new`, no nagging |
+
+`--keep-local` keeps edits without the `.kit-new` copies, `--force` restores the
+old clobber-everything behaviour, `--dry-run` prints the plan and writes nothing.
+A pinned `--review-model` no longer looks like a local edit on the next upgrade.
+
+**First upgrade from 0.6.x**: there are no recorded hashes yet, so that one
+upgrade still replaces kit-owned files as before — but it copies the previous
+content to `.anti-slop/pre-upgrade/` first and says so. From then on edits are
+preserved. Commit local edits before upgrading and the backup is one
+`git restore` away.
+
+**`--context lean`** halves the always-on prose without touching enforcement:
+the component digest is no longer registered as an instruction (read it when a
+job is genuinely new), the digest is written without export names, and the skill
+and command descriptions were tightened while keeping their trigger terms. The
+mode is recorded in `kit-version.json`, so a plain reinstall keeps it and
+`--context standard` restores the verbose set.
+
+Measured on an installed repo (45 modules, no AGENTS.md): standard 1,633 tokens,
+lean 697 — 43%. `node scripts/anti-slop/measure-context.mjs --compare` prints both
+and fails when lean is over half.
+
+What to do: re-run the installer (no new flags needed), then
+`node scripts/anti-slop/install-hooks.mjs`. Add `--context lean` only if you want
+the smaller always-on set.
+
+### 17. Embeddings are a configured, cached provider chain
+
+The semantic half of `find-reuse` was a per-query model call with no config
+surface. It is now the same shape as the decision chain:
+
+- **`reuse.embedding`** in `anti-slop.config.json` — `enabled` (false), `models`
+  (tried in order, falling through on any failure), `endpoint` (any
+  OpenAI-compatible `/embeddings`, a local one included), `apiKeyEnv`/`apiKey`,
+  `dim`, `batch`. The singular `model` still works.
+- **Cache key** is the ordered model list plus the endpoint plus every entry's
+  text, so a model change invalidates the corpus rather than silently mixing
+  vectors from two models.
+- **The store is one file**: `cachedCorpus` reads and writes through an injectable
+  JSONL store. Cosine over the corpus is sub-millisecond at this size; a database
+  is a later swap behind that seam, not a rewrite.
+- **Never fatal**: disabled, no credential, HTTP error or every model failing is
+  one `[warn]` line and the lexical answer. `enabled: false` makes no call.
+- **`eval-reuse` gains a third row** — lexical / semantic per query /
+  semantic indexed — on the same labels, with the second run printing `[cached]`.
+
+`--deep` now requires `reuse.embedding.enabled: true`; with the default config it
+falls back to lexical and says so. `--semantic` is unchanged unless you enable
+embeddings, in which case it uses the cached index as its shortlist.
+
+What to do: nothing unless you want `--deep`; then add the `reuse.embedding` block
+above and run `node scripts/anti-slop/find-reuse.mjs --deep "<job>"` once.
+
 ## Verify
 
 ```sh

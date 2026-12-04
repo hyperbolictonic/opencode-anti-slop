@@ -69,11 +69,26 @@ npx opencode-anti-slop --hooks
 > runs without it. An explicit target dir can be passed as the first argument.
 >
 > **Upgrading:** re-running the same command on a repo that already has
-> `scripts/anti-slop/kit-version.json` replaces the kit-owned files — scripts,
-> skills, commands, agents and the CI template — and leaves `AGENTS.md`,
-> `opencode.json` and `anti-slop.config.json` alone. `--force` is only needed
-> when there is no marker (a repo that already has a `.opencode/` from somewhere
-> else).
+> `scripts/anti-slop/kit-version.json` compares the kit-owned files — scripts,
+> skills, commands, agents and the CI template — **one file at a time**, using
+> hashes recorded in `scripts/anti-slop/kit-files.json`. An unedited file is
+> replaced; a file you edited is kept and the new version is written beside it as
+> `<file>.kit-new`; a file you deleted comes back. `AGENTS.md`, `opencode.json`
+> and `anti-slop.config.json` are still left alone. Re-running with the same
+> version reports nothing and changes nothing.
+>
+> `--force` restores the old clobber-everything behaviour, `--keep-local` keeps
+> edits without writing `.kit-new` copies, and `--dry-run` reports the plan and
+> writes nothing.
+>
+> **Your first upgrade from 0.6.x has no hashes to compare**, so that one still
+> replaces kit-owned files as before — but it copies what it replaces to
+> `.anti-slop/pre-upgrade/` and says so. From then on edits are preserved.
+>
+> **Always-on prose:** `--context lean` stops registering the component digest as
+> an instruction (it is read on demand) and writes it compactly. It changes no
+> gate. The mode is recorded in `kit-version.json`, so a plain reinstall keeps
+> it; `--context standard` restores the verbose set.
 
 Manual equivalent (clone first, no npm involvement):
 
@@ -177,10 +192,27 @@ Measured on 48 independently phrased jobs across two repos (precision@3):
 
 It costs one embedding pass per registry state — about 0.1–0.3¢ at
 `qwen3-embedding-8b` ($0.01/1M) — plus one decision call per query. The corpus is
-cached under `.anti-slop/embeddings`, keyed by entry text, so documentation edits
-re-embed and nothing else does. Without an embedding credential it falls back to
-`--semantic`; without a decision model it falls back to lexical + usage ordering.
-The default path never calls anything.
+cached under `.anti-slop/embeddings`, keyed by the entry text, the model list and
+the endpoint, so documentation edits re-embed and nothing else does.
+
+Embeddings are opt-in and bring-your-own, mirroring the decision chain:
+
+```jsonc
+"reuse": {
+  "embedding": {
+    "enabled": true,                       // false by default: lexical only
+    "models": ["qwen3-embedding-8b"],      // tried in order, falls through on failure
+    "endpoint": "https://…/v1/embeddings", // any OpenAI-compatible endpoint, local included
+    "apiKeyEnv": "OPENCODE_API_KEY",       // or apiKey in anti-slop.local.json (gitignored)
+    "dim": 1536
+  }
+}
+```
+
+`--deep` needs `enabled: true`; without it (or without a credential, or when every
+model fails) it prints one `[warn]` line and answers lexically. A disabled config
+makes no network call at all. Without a decision model it falls back to lexical +
+usage ordering. The default path never calls anything.
 
 Details: `UPGRADING.md` §13.
 
@@ -495,7 +527,13 @@ scripts/anti-slop/
   measure-context.mjs           Advisory: what the kit costs in always-on context
                                 (instruction files plus skill/command/agent
                                 name+description), and an opt-in --max-tokens
-                                budget. See docs/CONTEXT.md.
+                                budget. See docs/CONTEXT.md. `--context lean`
+                                measures what a lean install loads; `--compare`
+                                prints both and fails when lean is over half.
+  context-mode.mjs              Reads and records the `--context` mode in
+                                kit-version.json. A mode changes prose, never a
+                                gate: lean drops the digest instruction and
+                                writes the digest without export names.
   check-affordances.mjs         Interaction gate: a component implementing a
                                 drag, split, tab strip, modal or menu owns it
                                 with @affordance; two owners of one capability
@@ -561,6 +599,9 @@ site/                           Astro 5 + Tailwind 4 + daisyUI 5 source for
 anti-slop.schema.json           JSON schema for anti-slop.config.json.
 install.mjs                     Installs skills + commands + scripts + CI
                                 template into a target repo.
+install-kit-files.mjs           The per-file upgrade decision: replace, keep the
+                                local edit beside a .kit-new copy, restore a
+                                deleted file, or skip in --dry-run.
 ```
 
 ## How enforcement works
