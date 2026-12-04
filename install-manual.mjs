@@ -29,6 +29,22 @@ const AGENTS_SECTION = `1. AGENTS.md — add:
    - When adding or extending a feature: load \`feature-architecture\`; keep it additive
      (one slice + one registration) and reversible, with characterisation tests for any
      changed behaviour.
+   - Verification is once per change set: \`node scripts/anti-slop/run-gates.mjs\` before
+     committing (or \`npm run gates\` where defined), not after every edit. It is a no-op
+     on an unchanged tree, and one batched command rather than ten.
+
+   ## Cost: where work runs
+   The session's whole context is re-sent on every turn, so a mechanical turn in a long
+   chat is expensive whatever it returns.
+   - Delegate bounded mechanical work to a fresh subagent — gate/test runs, bulk reads
+     and greps, multi-file mechanical edits, failure triage — when the main context is
+     more than ~1.7x the subagent's. State the repo path, the acceptance check and
+     "report only X".
+   - Keep decisions, design, judging a subagent's result and anything needing this
+     conversation in the main session.
+   - If the brief needs the conversation to make sense, it is not mechanical. If the
+     report must be long, cap it ("failures only, under 20 lines") — whatever it returns
+     is re-sent on every later turn.
    ${'```'}
 
 `;
