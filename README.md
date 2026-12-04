@@ -404,6 +404,10 @@ cannot claim.
   audit-ui.md                   /audit-ui — prioritized refactor plan built from
                                 the deterministic checks (duplication, monoliths,
                                 layout reuse, missing docs, misplaced logic).
+  delegate.md                   /delegate — decide whether a task is mechanical,
+                                write a brief with an acceptance check and a capped
+                                report, launch a fresh subagent, then judge the
+                                result here. Refuses what needs this conversation.
   deslop.md                     /deslop — evidence-first de-slopping plan: band
                                 map, false-band audit, removals, ordered split
                                 steps, structural acceptance table. `apply` runs it.
