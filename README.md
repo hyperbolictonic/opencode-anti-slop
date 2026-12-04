@@ -464,7 +464,9 @@ scripts/anti-slop/
                                 measured design: lexical top-10 union embedding
                                 top-10 (summary + source excerpt), judged by the
                                 decision model; the corpus is cached under
-                                .anti-slop/embeddings. `--semantic` judges only
+                                .anti-slop/embeddings and decisions under
+                                .anti-slop/decisions (--fresh bypasses the decision
+                                cache). `--semantic` judges only
                                 the lexical candidates (experimental).
   reuse-usage.mjs               Who imports which export, and whether the imported
                                 binding is used (wiring) or only imported. Counts
