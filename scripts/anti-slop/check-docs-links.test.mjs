@@ -36,6 +36,15 @@ test('headingSlugs: CRLF files are handled (regression: 0 slugs on Windows docs)
   assert.ok(slugs.has('the-problem'));
 });
 
+test('headingSlugs: explicit HTML anchors count, fenced ones do not', () => {
+  const slugs = headingSlugs(
+    '<a id="sec-quickstart"></a>\n## Quick start\n<a name="legacy"></a>\n```\n<a id="fenced"></a>\n```\n',
+  );
+  assert.ok(slugs.has('sec-quickstart'));
+  assert.ok(slugs.has('legacy'));
+  assert.ok(!slugs.has('fenced'));
+});
+
 test('headingSlugs: fenced pseudo-headings are ignored', () => {
   const slugs = headingSlugs('## Real\n\n```\n## Fake in a fence\n```\n');
   assert.deepEqual([...slugs], ['real']);
@@ -116,5 +125,26 @@ test('repoMarkdownFiles: skips tooling dirs, includes nested docs', () => {
   });
   const rels = repoMarkdownFiles(dir).map((f) => f.rel);
   assert.deepEqual(rels.sort(), ['presets/README.md', 'README.md'].sort());
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test('checkMarkdown: a generated .html link accepts its checked-in .md source', () => {
+  const dir = fixture({
+    'README.md': '[guide](./GUIDE.html) and [missing](./MISSING.html)',
+    'GUIDE.md': '## Intro\n',
+  });
+  const problems = checkMarkdown(path.join(dir, 'README.md'), dir);
+  assert.deepEqual(problems.map((p) => p.link), ['./MISSING.html']);
+  assert.equal(problems[0].reason, 'missing-target');
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test('checkMarkdown: an anchor in a generated .html link checks the .md sibling', () => {
+  const dir = fixture({
+    'README.md': '[ok](./GUIDE.html#intro) [bad](./GUIDE.html#nope)',
+    'GUIDE.md': '## Intro\n',
+  });
+  const problems = checkMarkdown(path.join(dir, 'README.md'), dir);
+  assert.deepEqual(problems, [{ link: './GUIDE.html#nope', reason: 'missing-anchor' }]);
   rmSync(dir, { recursive: true, force: true });
 });

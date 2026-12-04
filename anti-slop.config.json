@@ -15,5 +15,17 @@
   },
   "imports": {
     "src": "scripts"
+  },
+  "classLiterals": {
+    "src": "scripts/anti-slop"
+  },
+  "surfaces": {
+    "src": "scripts/anti-slop"
+  },
+  "affordances": {
+    "src": "scripts/anti-slop"
+  },
+  "uiGuidelines": {
+    "src": "scripts/anti-slop"
   }
 }

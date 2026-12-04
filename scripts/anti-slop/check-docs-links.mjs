@@ -66,6 +66,10 @@ export function headingSlugs(src) {
     if (inFence) continue;
     const m = /^(#{1,6})\s+(.*)$/.exec(line);
     if (m) slugs.add(githubSlug(m[2]));
+    // Explicit anchors resolve on GitHub and are used for stable section ids.
+    for (const anchor of line.matchAll(/<a\s+[^>]*(?:id|name)=["']([^"']+)["']/gi)) {
+      slugs.add(anchor[1]);
+    }
   }
   return slugs;
 }
@@ -125,6 +129,17 @@ export function checkMarkdown(file, root) {
       continue;
     }
     if (!existsSync(resolved)) {
+      // A site build can map source .md to generated .html URLs; accept the
+      // markdown sibling when the generated page is not checked in.
+      const sibling = resolved.endsWith('.html')
+        ? resolved.replace(/\.html$/, '.md')
+        : null;
+      if (sibling && existsSync(sibling)) {
+        if (anchor && !headingSlugs(readFileSync(sibling, 'utf8')).has(anchor)) {
+          problems.push({ link, reason: 'missing-anchor' });
+        }
+        continue;
+      }
       problems.push({ link, reason: 'missing-target' });
       continue;
     }

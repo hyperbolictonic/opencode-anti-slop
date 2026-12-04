@@ -103,6 +103,10 @@ offline; it never blocks.
   `site/README.md` and no nested `AGENTS.md` — this file governs, one source of
   truth. Content claims must trace to the README or a release; the kit's gates
   do not parse `.astro`, so a green gate run is not template validation.
+- **Verification is once per change set**: `npm run gates` before committing,
+  not after every edit. The runner is a no-op when the tree is unchanged since a
+  passing run, so a repeated call is cheap; a per-gate invocation is a full turn
+  each time and is what made gate runs the dominant cost.
 - Rules stated in skills/scripts must be **concrete and enforceable** — prefer
   a checkable rule ("2+ uses or >150 lines") over prose advice ("keep it DRY").
 
