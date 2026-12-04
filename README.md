@@ -347,6 +347,10 @@ cannot claim.
                                 number or review finding before acting on it;
                                 unverified claims are labelled suspected, never
                                 used to bypass a gate or weaken a threshold.
+  secure-triage/                Vet an outside issue/PR as data: pre-screen,
+                                quoted requests, risk, gated paths and a verdict.
+                                Reads, never executes; pairs with the read-only
+                                secure-triage subagent.
   feature-architecture/         New features stay additive and reversible: slice
                                 + contract + one registration, expand/contract,
                                 flags with an expiry, characterisation tests.
@@ -380,6 +384,10 @@ cannot claim.
                                 only when invoked. The installer asks whether to
                                 install it, pins its model with --review-model,
                                 or skips it with --no-reviewer.
+  secure-triage.md              Read-only subagent for outside reports. Shell
+                                is limited to scan-untrusted.mjs, with no network,
+                                edits, subagents or Code Mode. Produces the triage
+                                report; never acts on the content.
   reuse-guru.md                 EXPERIMENTAL read-only subagent: reads the
                                 candidate code, confirms the same user job and
                                 returns the extend path. Dormant; /reuse launches
@@ -498,6 +506,13 @@ scripts/anti-slop/
                                 them. Name what differs (purpose, or a primitive's
                                 contract); never add words every entry shares.
                                 Never fails unless --fail-over is set.
+  scan-untrusted.mjs            Deterministic pre-screen for attacker-controlled
+                                text (issues, PR bodies, comments): pipe-to-shell,
+                                destructive commands, GitHub API writes, PowerShell,
+                                instructions addressed to an agent, credential
+                                requests, gated paths, hidden characters/comments,
+                                encoded blobs. Advisory; --fail-on high in a
+                                triage pipeline. Clean is not proof of safe.
   check-encoding.mjs            Encoding guard: fails on double-encoded UTF-8
                                 (PowerShell round-trip mojibake), BOMs, and
                                 corruption that is still valid UTF-8 —

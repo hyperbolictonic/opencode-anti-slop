@@ -12,13 +12,37 @@
     "abstraction-review",
     "verify-clean-code",
     "verify-claims",
-    "feature-architecture"
+    "feature-architecture",
+    "secure-triage"
   ],
-  "extensions": [".ts", ".tsx", ".js", ".jsx", ".mjs", ".mts"],
+  "extensions": [
+    ".ts",
+    ".tsx",
+    ".js",
+    ".jsx",
+    ".mjs",
+    ".mts"
+  ],
   "config": {
-    "duplicates": { "src": "src", "minTokens": 50, "threshold": 3, "ignore": [] },
-    "modularity": { "src": "src", "maxFileLines": 500, "maxFunctionLines": 80, "maxClassMethods": 10 },
-    "docs": { "src": "src", "ignorePaths": [], "ignoreExports": [] },
-    "imports": { "deny": [] }
+    "duplicates": {
+      "src": "src",
+      "minTokens": 50,
+      "threshold": 3,
+      "ignore": []
+    },
+    "modularity": {
+      "src": "src",
+      "maxFileLines": 500,
+      "maxFunctionLines": 80,
+      "maxClassMethods": 10
+    },
+    "docs": {
+      "src": "src",
+      "ignorePaths": [],
+      "ignoreExports": []
+    },
+    "imports": {
+      "deny": []
+    }
   }
 }

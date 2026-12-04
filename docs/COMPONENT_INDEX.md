@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 43 files, 171 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 44 files, 175 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (171)
+## Modules (175)
 
 | File | Export | When to use |
 |---|---|---|
@@ -139,6 +139,10 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/run-project-checks.mjs` | `detectPackageManager` | Detect the package manager from the lockfile present in `dir`. |
 | `anti-slop/run-project-checks.mjs` | `typecheckCommand` | The local-binary execution for `tsc --noEmit`, per package manager. |
 | `anti-slop/run-project-checks.mjs` | `cleanGitEnv` | Environment for the project's own commands. Git hooks export GIT_DIR (and |
+| `anti-slop/scan-untrusted.mjs` | `scanText` | Findings for one block of untrusted text, sorted by line then severity. |
+| `anti-slop/scan-untrusted.mjs` | `summarise` | Counts by severity, plus the highest severity present. |
+| `anti-slop/scan-untrusted.mjs` | `SEVERITY_ORDER` | Severity ranking; `--fail-on` compares against it. |
+| `anti-slop/scan-untrusted.mjs` | `RULES` | Line-oriented patterns. Severity is about consequence, not confidence: a |
 | `anti-slop/surface-candidates.mjs` | `findCandidates` | Candidates in one file. `declarations` comes from `scanDeclarations`, so the |
 | `anti-slop/surface-candidates.mjs` | `collectCandidates` | Every candidate under a scan root, with the number of files read and the |
 | `anti-slop/surface-candidates.mjs` | `printCandidates` | Print the candidate list; high confidence, then shell-reachable, then path. |
