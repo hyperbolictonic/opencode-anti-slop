@@ -222,7 +222,9 @@ lint/typecheck/test, then prints an advisory `/review` nudge when
 `review-scope` says the change is large or touches a risk path. The nudge never
 blocks, and it stays silent otherwise.
 
-The agent uses the same entry point, once per change set: `npm run gates`. It
+The agent uses the same entry point, once per change set:
+`node scripts/anti-slop/run-gates.mjs` (or `npm run gates` where the repo defines
+it). It
 prints one line on success and is a no-op when the tree has not changed since
 the last passing run, so a repeated run cannot cost another full verification.
 

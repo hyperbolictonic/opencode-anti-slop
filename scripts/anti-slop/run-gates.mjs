@@ -44,7 +44,10 @@ export const GATES = [
 
 const STATE_FILE = path.join('.anti-slop', 'gates.json');
 
-const gitIn = (root, args) => spawnSync('git', args, { cwd: root, encoding: 'utf8' }).stdout ?? '';
+const gitIn = (root, args) => {
+  const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
+  return result.error ? null : result.stdout ?? '';
+};
 
 /**
  * A fingerprint of what the gates would read: HEAD, the status/diff of tracked
@@ -53,11 +56,25 @@ const gitIn = (root, args) => spawnSync('git', args, { cwd: root, encoding: 'utf
  * cannot produce a different result.
  */
 export function treeHash(root = process.cwd()) {
+  const headResult = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' });
+  // No git, or no commit yet: there is no trustworthy fingerprint. Never let a
+  // stale state file turn into a permanent skip.
+  if (headResult.error || headResult.status !== 0) return null;
+  const head = headResult.stdout ?? '';
   const hash = createHash('sha256');
-  hash.update(gitIn(root, ['rev-parse', 'HEAD']));
-  hash.update(gitIn(root, ['status', '--porcelain=v1']));
-  hash.update(gitIn(root, ['diff', 'HEAD']));
-  for (const rel of gitIn(root, ['ls-files', '--others', '--exclude-standard']).split('\n').filter(Boolean)) {
+  hash.update(head);
+  // Status includes untracked dirs; the state dir must not invalidate the hash
+  // even when an older install did not gitignore it.
+  const status = (gitIn(root, ['status', '--porcelain=v1']) ?? '')
+    .split('\n')
+    .filter((line) => !/(^|\s)\.anti-slop(\/|$)/.test(line))
+    .join('\n');
+  hash.update(status);
+  hash.update(gitIn(root, ['diff', 'HEAD']) ?? '');
+  for (const rel of (gitIn(root, ['ls-files', '--others', '--exclude-standard']) ?? '').split('\n').filter(Boolean)) {
+    // The state file itself must not invalidate the fingerprint (it is normally
+    // gitignored; belt and braces for older installs).
+    if (rel === '.anti-slop' || rel.startsWith('.anti-slop/')) continue;
     try {
       const stat = statSync(path.join(root, rel));
       hash.update(`u:${rel}:${stat.size}:${stat.mtimeMs}\n`);
@@ -132,7 +149,12 @@ function main() {
 
   const hash = treeHash();
   const required = selected.map((gate) => gate.name);
-  const decision = gatesDecision(readState(), hash, Boolean(args.force), required);
+  if (hash === null) {
+    console.error('[warn] git is unavailable; running every gate and not recording a skip state.');
+  }
+  const decision = hash === null
+    ? { skip: false, reason: 'no git' }
+    : gatesDecision(readState(), hash, Boolean(args.force), required);
 
   if (decision.skip) {
     if (args.json) console.log(JSON.stringify({ skipped: true, hook: Boolean(args.hook), hash, gates: selected.map((g) => g.name) }));
@@ -154,7 +176,7 @@ function main() {
     if (args.verbose) console.log(`[gates] ${gate.name} ok`);
   }
 
-  writeState(hash, required);
+  if (hash !== null) writeState(hash, required);
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
   if (args.json) {
     console.log(JSON.stringify({ skipped: false, hook: Boolean(args.hook), hash, seconds: Number(seconds), gates: selected.map((g) => g.name) }));

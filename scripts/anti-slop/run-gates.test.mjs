@@ -5,7 +5,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -60,6 +60,12 @@ test('treeHash: changes when a tracked file changes, and is stable otherwise', (
 
     writeFileSync(path.join(dir, 'a.txt'), 'two\n');
     assert.notEqual(treeHash(dir), first, 'edited file changes the hash');
+
+    // The runner's own state file must not invalidate the fingerprint.
+    const beforeState = treeHash(dir);
+    mkdirSync(path.join(dir, '.anti-slop'), { recursive: true });
+    writeFileSync(path.join(dir, '.anti-slop', 'gates.json'), JSON.stringify({ passed: true }));
+    assert.equal(treeHash(dir), beforeState, '.anti-slop/ is excluded from the hash');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
