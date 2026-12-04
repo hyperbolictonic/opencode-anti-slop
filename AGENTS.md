@@ -93,6 +93,13 @@ work inside a long chat re-sends everything for a small result.
   anything that needs the conversation so far, and the final review.
 - A subagent is not free: it carries its own context. Delegate when the main
   context is large relative to the job, not for a one-line command.
+- **Delegate at 2–3 expected mechanical turns, not by task category alone.**
+  At one turn the brief costs more than the job saves, so run it in main; at
+  three it is already cheaper than main even in a 200k-context session.
+- **A brief that needs the conversation is a refusal signal.** State the job to
+  a stranger without referring to prior chat; if you cannot, it needs history
+  and belongs in main. The same applies if the report must be long: cap it
+  ("failures only, under 20 lines") or the output lands in main forever.
 - Free models are only for fresh, bounded lookups; never for a long-running
   main agent.
 - Do not propose a new chat or compaction as a cost measure; compaction is the
