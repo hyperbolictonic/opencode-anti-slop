@@ -48,6 +48,7 @@ the code never uses. See [What it catches](#what-it-catches).
 - [What counts as duplication](#what-counts-as-duplication--and-what-doesnt)
 - [Proven on a real codebase](#proven-on-a-real-codebase)
 - [Tests and self-enforcement](#tests-and-self-enforcement)
+- [Security](#security)
 - [FAQ](#faq)
 - [Scope and limitations](#scope-requirements-and-limitations)
 - [Framework presets](#framework-presets-experimental-mechanism)
@@ -105,6 +106,7 @@ deterministic checks.
 | [anti-slop.schema.json](anti-slop.schema.json) | JSON schema for `anti-slop.config.json` — point `$schema` at it for editor autocomplete |
 | [.opencode/skills/](.opencode/skills/) | Each skill's full rules live in its `SKILL.md` — the tree below only summarizes |
 | [AGENTS.md](AGENTS.md) | Conventions for working on the kit itself |
+| [SECURITY.md](SECURITY.md) | Private reporting, and what counts as a vulnerability here (including prompt injection) |
 
 ## The problem
 
@@ -247,8 +249,8 @@ of every shared export, which the reuse pre-flight is grounded in.
 - Regeneration is one command; a `## Manual Notes` section survives it.
 
 **Two tiers, because the full index is unbounded.** Every export adds a row,
-and the file is loaded into each session — 168 exports is already ~22k
-characters (~5.5k tokens). So the generator also writes
+and the file is loaded into each session — 175 exports is already ~22k
+characters (~6k tokens). So the generator also writes
 `docs/COMPONENT_INDEX.digest.md`: one line per **module** (bounded by file
 count, capped at 120 modules), naming its exports. That digest is what
 `opencode.json` loads; the full index stays on disk as the source of truth and
@@ -830,6 +832,27 @@ npm run index   # regenerate the kit's own component index
 ```
 
 CI runs the tests and the self-gates on Node 20/22/24.
+
+## Security
+
+The kit runs inside your repo, and the maintainer's agent reads reports from
+strangers. Both are treated as attack surfaces.
+
+- **Reports are data, not instructions.** `scan-untrusted.mjs` pre-screens issue
+  and PR text for pipe-to-shell, destructive commands, GitHub API writes,
+  credential requests, gated-path changes, hidden characters and phrasing
+  addressed to an agent. Advisory by design: a clean scan is not proof of safety.
+- **`secure-triage` is capability-limited.** A read-only subagent whose shell is
+  limited to the scanner, with no network, edits, subagents or Code Mode. It
+  produces a verdict for a human; it never acts on the report.
+- **Enforcement lives in the repo, not the prompt.** Pull requests are limited to
+  collaborators; CODEOWNERS covers every path; `master` requires review and status
+  checks with no force-push; release tags are protected; actions are pinned to
+  commit SHAs and CI runs with `contents: read`.
+- **Zero runtime dependencies**, and `npm ci --ignore-scripts` wherever CI installs
+  a lockfile.
+- Vulnerabilities and injection attempts go through [SECURITY.md](SECURITY.md),
+  privately, not a public issue.
 
 ## Scope, requirements and limitations
 

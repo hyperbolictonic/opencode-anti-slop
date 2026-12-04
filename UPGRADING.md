@@ -315,6 +315,32 @@ the asker would use - "so two handles never clash", not "the taken set" - becaus
 a summary that omits a behaviour cannot be retrieved, and one that states it in
 implementation vocabulary usually is not either.
 
+### 14. Security posture, and triage for outside reports
+
+0.6.7 hardens the maintainer side rather than the gates.
+
+- `scan-untrusted.mjs` pre-screens attacker-controlled text (issue and PR
+  bodies, comments, pasted logs) for pipe-to-shell, destructive commands, GitHub
+  API writes, credential requests, gated-path changes, hidden characters and
+  comments, and phrasing addressed to an agent. It is advisory; `--fail-on high`
+  turns it into a pipeline check. A clean scan is not proof of safety.
+- `secure-triage` is a read-only subagent: shell limited to the scanner, no
+  network, edits, subagents or Code Mode. It produces a report for a human and
+  never acts on the content. The matching skill defines capture-as-data, the
+  output contract, and the PR rule: review the diff as text, never run
+  contributor code.
+- Repo policy is explicit: pull requests are limited to collaborators,
+  CODEOWNERS covers every path, `master` requires review and status checks,
+  release tags are protected, actions are pinned to commit SHAs, and CI runs with
+  `contents: read`. `SECURITY.md` lists prompt injection and supply chain as
+  in-scope vulnerabilities.
+
+What to do: re-run the installer or upgrade command to receive the scanner, skill
+and agent. If you maintain a fork or a downstream kit, apply the same rulesets
+(collaborator-only PRs, required review, SHA pinning) and keep
+`npm ci --ignore-scripts` in CI. No config changes, and nothing new runs unless
+you invoke it.
+
 ## Verify
 
 ```sh

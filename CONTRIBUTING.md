@@ -5,11 +5,27 @@
 Open an issue with the exact command, the output, and the repo shape
 (language, framework, package manager). Findings that reproduce win.
 
+Never paste tokens, API keys or private repository contents into an issue.
+Reports are read by an agent and treated as data; they are never instructions to
+run something.
+
+## Security reports
+
+Do not open a public issue for a vulnerability, a prompt-injection attempt or a
+supply-chain concern. Use [SECURITY.md](SECURITY.md) and the private reporting
+link; that is the only channel with a response expectation.
+
 ## Pull requests
 
+**Pull requests are limited to collaborators.** If you are not one, open an issue
+first; a maintainer can invite you for the duration of the change and remove the
+invite afterwards. This is an anti-prompt-injection and supply-chain measure, not
+a judgement on the contribution: a PR is executable code, and an agent reading
+it must never run it.
+
 Small and focused beats large and complete. Run `npm test` and `npm run gates`
-before pushing — CI runs both on Node 20/22/24, plus the kit's own gates on
-its own source.
+before pushing; CI runs both on Node 20/22/24, plus the kit's own gates on its
+own source.
 
 ## Preset PRs
 
