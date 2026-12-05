@@ -56,6 +56,8 @@ const AGENTS_SECTION = `1. AGENTS.md — add:
 const SCRIPTS_SECTION = `2. package.json scripts:
    ${'```json'}
    "scripts:anti-slop": {
+     "gates": "node scripts/anti-slop/run-gates.mjs",
+     "context": "node scripts/anti-slop/measure-context.mjs",
      "index": "node scripts/anti-slop/generate-component-index.mjs",
      "dupes": "node scripts/anti-slop/check-duplicates.mjs",
      "surfaces": "node scripts/anti-slop/check-surfaces.mjs",

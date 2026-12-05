@@ -169,6 +169,15 @@ const previousMode = readContextMode(target);
 const contextMode = contextArg ?? previousMode;
 if (contextArg && contextArg !== previousMode) {
   console.log(`[context] ${previousMode} -> ${contextArg} (always-on prose only; every gate is unchanged).`);
+  // The digest is generated, not installed, so its style is now out of date and
+  // the CI index check would fail on a file this command never wrote.
+  if (existsSync(path.join(target, 'docs', 'COMPONENT_INDEX.digest.md'))) {
+    console.log(
+      '[context] the digest style changed: run ' +
+        '`node scripts/anti-slop/generate-component-index.mjs` and commit docs/ ' +
+        '(CI --check fails until you do).',
+    );
+  }
 }
 if (contextMode === 'lean') {
   console.log(`[context] lean: ${DIGEST_INSTRUCTION} is not registered — read it when a job is genuinely new.`);
