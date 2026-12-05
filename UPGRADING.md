@@ -676,7 +676,48 @@ What to do: nothing. If `--compare` starts failing, it is telling you the config
 and the marker disagree — re-install in the recorded mode, or record the mode you
 actually run.
 
-### 26. Verify
+### 26. The cost advice now leads with the lever that moves the bill
+
+The measured bill says the first two levers dominate and the rest is rounding:
+
+1. **The model's cached-read price.** GLM 5.3 Flash billed `$0.034` per 1M of
+   context against DeepSeek V4.1 Flash's `$0.0075` — 4.5× — while input and output
+   prices were close. That one model line was 45% of a 30-day bill.
+2. **Average context per request.** Every turn multiplies the cached-read price by
+   the prefix. Lean context moved 4,100 → 1,715 tokens per request, which is real
+   but ~`$1.50` a month on a heavy account at these rates.
+3. **Gate runs and output flags.** `--quiet`, `--brief`, per-gate `--summary` and
+   the delegation break-even are third-order. The batched gate already removed the
+   turn that mattered.
+
+`AGENTS.md` and the installer's paste block now say this first, before the gate and
+delegation rules. The delegation guidance is unchanged in substance; it is just no
+longer presented as the main lever. #45 (lean context) is deprioritised
+accordingly, not rejected: it is a second-order saving, not a reason to complicate
+skill routing.
+
+If you want cost compliance rather than intent, the missing instrument is a visible
+per-session count (edits in the chair vs delegated) — the kit has no telemetry and
+will not add any.
+
+### 27. The installer reports a missing read-only role statement
+
+`agent-roles.test.mjs` is kit-only, so in an adopter repo the role split is prose
+and nothing notices when it is absent. `install.mjs` now checks `AGENTS.md` for the
+marker `<!-- anti-slop:roles v1 -->` (or the pre-marker sentence) and, when it is
+missing, prints the gap once with the exact line to add:
+
+```
+[note] AGENTS.md does not state the read-only role, and nothing in your repo
+       enforces it (the kit test is kit-only). Add this line to your kit section:
+       <!-- anti-slop:roles v1 --> Read-only is a role: reviewer/plan-reviewer/triage
+       agents deny edits; the session doing the work keeps them.
+```
+
+The installer still never edits `AGENTS.md`. A repo with no `AGENTS.md` gets no
+note, because the paste-block instructions already cover that case.
+
+### 28. Verify
 
 ```sh
 node scripts/anti-slop/upgrade-check.mjs

@@ -11,6 +11,9 @@
  * smaller function, never a bigger budget.
  */
 
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+
 /** Step 1: the protocol block to paste into AGENTS.md. */
 const AGENTS_SECTION = `1. AGENTS.md — add:
    ${'```markdown'}
@@ -37,6 +40,10 @@ const AGENTS_SECTION = `1. AGENTS.md — add:
    ## Cost: where work runs
    The session's whole context is re-sent on every turn, so a mechanical turn in a long
    chat is expensive whatever it returns.
+   - Cost order: (1) the model's cached-read price, (2) context per request, (3) gate
+     runs and output flags. Cached read varies ~4.5x between models while input and
+     output are close; everything in (3) is third-order. Choose the model and trim the
+     context before optimising a gate.
    - Delegate only when it is cheaper. Price a turn from the usage export
      (GET /console/api/v2/usage/export?range=30d, sum cost_usd / tokens), not from list
      prices: a measured 330k turn is ~$0.003, while a fresh subagent's 20k cold start is
@@ -54,10 +61,11 @@ const AGENTS_SECTION = `1. AGENTS.md — add:
    - Keep decisions, design, judging a subagent's result and anything needing this
      conversation here. If the brief needs this conversation, it is not mechanical; if
      the report must be long, cap it ("failures only, under 20 lines").
-   - Read-only is a role: reviewer, plan-reviewer and triage agents deny edits. The
-     session doing the work keeps them — a read-only coordinator turns a one-line edit
-     into brief + run + review, which loses at one-turn jobs. The kit's test for this
-     only covers the kit's own agents; nothing enforces it in your repo.
+   - <!-- anti-slop:roles v1 --> Read-only is a role: reviewer, plan-reviewer and
+     triage agents deny edits. The session doing the work keeps them — a
+     read-only coordinator turns a one-line edit into brief + run + review,
+     which loses at one-turn jobs. The kit's test for this only covers the
+     kit's own agents; nothing enforces it in your repo.
    ${'```'}
 
 `;
@@ -133,6 +141,32 @@ Ask your human to file it at the kit's queue, with the command and output:
 https://github.com/hyperbolictonic/opencode-anti-slop/issues
 `;
 
+/** The marker the paste block carries for the read-only role statement. */
+const ROLES_MARKER = /<!--\s*anti-slop:roles\b/i;
+
+/**
+ * Say once when AGENTS.md exists but carries no reviewer/coordinator statement.
+ *
+ * `agent-roles.test.mjs` only guards the kit's own agents, so outside this repo
+ * the role split is prose — and prose that is absent is invisible. This reports
+ * it with the exact line to add, while the adopter is reading the setup output.
+ * It never edits AGENTS.md: that file is the repo's own.
+ */
+function reportMissingRoles(target) {
+  const file = path.join(target, 'AGENTS.md');
+  if (!existsSync(file)) return;
+  const text = readFileSync(file, 'utf8');
+  if (ROLES_MARKER.test(text)) return;
+  // Pastes from before the marker: the sentence the block has always carried.
+  if (/reviewer/i.test(text) && /deny edits/i.test(text)) return;
+  console.log(
+    '[note] AGENTS.md does not state the read-only role, and nothing in your repo\n' +
+      '       enforces it (the kit test is kit-only). Add this line to your kit section:\n' +
+      '       <!-- anti-slop:roles v1 --> Read-only is a role: reviewer/plan-reviewer/triage\n' +
+      '       agents deny edits; the session doing the work keeps them.',
+  );
+}
+
 /**
  * Print the manual setup steps for `target`. `mode` only adds a note: lean
  * installs read the digest on demand instead of loading it every session.
@@ -147,4 +181,5 @@ export function printManualSteps(target, mode = 'standard') {
 Manual setup in ${target} (one-time):
 
 ${AGENTS_SECTION}${SCRIPTS_SECTION}${WORKFLOW_SECTION}${leanNote}`);
+  reportMissingRoles(target);
 }

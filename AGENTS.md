@@ -95,6 +95,12 @@ offline; it never blocks.
 A turn is priced by the session's whole context, not by its output. Mechanical
 work inside a long chat re-sends everything for a small result.
 
+- **The dominant levers are the model and the context, in that order.** Cached-read
+  price varies about 4.5× between models while input and output are close, and
+  every turn multiplies it by the context per request. Gate runs, output flags and
+  delegation tweaks are third-order: do not spend a turn on them while a model
+  choice or a context cut is available.
+
 - **Price from the usage export, never from list prices.** Sum `cost_usd` and
   divide by the tokens billed: `GET /console/api/v2/usage/export?range=30d`.
   A measured 30 days on DeepSeek V4.1 Flash came to **$0.0075 per 1M of context**
