@@ -443,9 +443,46 @@ above and run `node scripts/anti-slop/find-reuse.mjs --deep "<job>"` once.
 
 The kit's own `AGENTS.md` has carried a "where work runs" rule since 0.6.9, but
 the installer's AGENTS.md paste block did not — so an adopter never saw it. The
-block now includes it: the ~1.7x context ratio for delegating, the "a brief that
-needs this conversation is not mechanical" test, the cap-the-report rule, and one
-`run-gates` per change set instead of ten.
+block now includes it: the caching-aware break-even for delegating, the "a brief
+that needs this conversation is not mechanical" test, the cap-the-report rule, and
+one `run-gates` per change set instead of ten.
+
+### 19. The delegation break-even was wrong, and it now says so
+
+The first version compared nominal token counts. With prompt caching that
+overstates delegation badly: a warm main turn is read at roughly `0.1×` its
+nominal size, while a fresh subagent's first turn pays a cold write at about
+`1.25×` for its whole prefix. The break-even is
+
+```
+N* = 1 + (C_sub · w) / ((C_main − C_sub) · r)
+```
+
+so with a ~20k subagent it is ~2.4 turns at 200k, ~4 at 100k, ~9 at 50k — not
+the ~1.1 the old rule implied. Below `N*` the brief costs more than the work it
+moves, and a single deliberate judgement turn is almost always cheaper in main.
+
+Three consequences are now written into `AGENTS.md`, the installer's paste block
+and `/delegate`:
+
+- **Only delegate where it is a cash win.** The rule no longer recommends it by
+  category.
+- **Bulk reads are the exception**: their output would sit in the main prefix and
+  be re-read forever, so they are worth delegating at `N = 1`.
+- **Caches expire** in minutes. A turn after an idle gap re-writes the whole
+  prefix (~12× a cached read), and a fresh chat or subagent is cold by
+  definition. Do the work in one stretch rather than resuming a huge session
+  once an hour.
+
+`/plan-review` ships with this: a read-only `plan-reviewer` agent that returns
+`ready | needs-work` with blockers, missing prerequisites, sequencing and
+acceptance gaps in at most 15 lines, and a command that decides whether to run it
+in main (a two-file change) or delegate it (when it must read the tree). Its
+findings belong in the PR body as a checklist — a review nobody can see the
+result of is indistinguishable from one that never ran.
+
+What to do: re-paste the AGENTS.md block again. Add `/plan-review` before work
+that spans three files or adds a config surface.
 
 The new `/delegate` command turns that into a checklist: decide whether the task
 is mechanical, write the brief (repo path, acceptance check, what not to do,

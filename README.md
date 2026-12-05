@@ -411,6 +411,11 @@ cannot claim.
   deslop.md                     /deslop — evidence-first de-slopping plan: band
                                 map, false-band audit, removals, ordered split
                                 steps, structural acceptance table. `apply` runs it.
+  plan-review.md                /plan-review — read-only review of a plan or issue
+                                before coding: blockers, missing prerequisites,
+                                sequencing, acceptance gaps, at most 15 lines. Its
+                                findings become the PR checklist. Run in main for
+                                a two-file change, delegated when it must read.
   review.md                     /review — launches the read-only code-reviewer
                                 subagent on the current diff (correctness,
                                 security, performance, tests, API surface).
@@ -425,6 +430,11 @@ cannot claim.
                                 cannot: AGENTS.md protocol, surface baseline, hooks.
 
 .opencode/agents/
+  plan-reviewer.md              Read-only subagent for a plan, not a diff: can it
+                                be executed? Finds the prerequisite that is missing,
+                                the step that only works in another order, and the
+                                acceptance criterion nobody can check. Dormant;
+                                installed with the reviewer.
   code-reviewer.md              Optional read-only subagent: verdict + ranked
                                 findings on any diff, plus de-slop checks when
                                 the change is a refactor. Dormant — costs tokens

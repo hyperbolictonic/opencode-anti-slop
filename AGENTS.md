@@ -155,6 +155,12 @@ work inside a long chat re-sends everything for a small result.
   each. Measured in a 10k-turn week, the gate family was ~650 turns; the reuse
   family (`find-reuse`, `eval-reuse`, `reuse-scope`, `upgrade-check`,
   `measure-context`) was ~430 more, which batching gates does not touch.
+- **Plan review before multi-file work**: `/plan-review` (the `plan-reviewer`
+  agent) before a change that spans 3+ files, adds a config surface, or changes
+  installer/gate semantics. Its BLOCKERS and ACCEPTANCE GAPS become a checklist
+  in the PR body — that is what makes the review pay, and what distinguishes it
+  from a review that never ran. Skip it for a one-file fix: the review costs more
+  than the mistake it prevents.
 - Rules stated in skills/scripts must be **concrete and enforceable** — prefer
   a checkable rule ("2+ uses or >150 lines") over prose advice ("keep it DRY").
 
