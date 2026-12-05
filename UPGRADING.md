@@ -473,6 +473,11 @@ and `/delegate`:
   prefix (~12× a cached read), and a fresh chat or subagent is cold by
   definition. Do the work in one stretch rather than resuming a huge session
   once an hour.
+- **A delegation can lose on the wait alone.** The break-even counts the
+  subagent's cold start but not what its runtime does to this session: if it runs
+  past the TTL, the next turn here re-writes the prefix, and at 200k that extra
+  (~230k token-equivalent) exceeds anything the delegation saves. Launch long
+  jobs only while you keep working here, which refreshes the cache.
 
 `/plan-review` ships with this: a read-only `plan-reviewer` agent that returns
 `ready | needs-work` with blockers, missing prerequisites, sequencing and

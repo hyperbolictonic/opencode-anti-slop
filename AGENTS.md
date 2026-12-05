@@ -112,6 +112,11 @@ work inside a long chat re-sends everything for a small result.
   a huge session once an hour. The same arithmetic explains the observed cost
   gap: a 330k main turn at $0.0134 is ~$0.04/1M, while a 25k subagent turn at
   $0.0044 is ~$0.18/1M.
+- **Delegation can lose on the wait alone.** A subagent that runs past the TTL
+  leaves this prefix unused, so the next turn here re-writes it: at 200k that
+  extra is ~230k of token-equivalent, more than any delegation saves. Launch one
+  only if the job should finish inside the TTL, or keep working here meanwhile —
+  which refreshes the cache and is usually the bigger win.
 - **Keep in the main session**: decisions, design, judging a subagent's result,
   anything that needs the conversation so far, and the final review.
 - Both sides grow: each main-session turn enlarges the window by roughly

@@ -44,7 +44,8 @@ const AGENTS_SECTION = `1. AGENTS.md — add:
      on every later turn; a subagent's reads die with it. Delegate those, and cap what
      it may read.
    - Caches expire in minutes. A turn after an idle gap re-writes the whole prefix, and
-     a fresh subagent or chat is cold by definition.
+     a fresh subagent or chat is cold by definition. A subagent that runs past that
+     window can therefore cost more than it saves: keep working here while it runs.
    - Keep decisions, design, judging a subagent's result and anything needing this
      conversation here. If the brief needs this conversation, it is not mechanical; if
      the report must be long, cap it ("failures only, under 20 lines").
