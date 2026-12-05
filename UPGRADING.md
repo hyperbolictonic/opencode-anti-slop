@@ -449,35 +449,43 @@ one `run-gates` per change set instead of ten.
 
 ### 19. The delegation break-even was wrong, and it now says so
 
-The first version compared nominal token counts. With prompt caching that
-overstates delegation badly: a warm main turn is read at roughly `0.1×` its
-nominal size, while a fresh subagent's first turn pays a cold write at about
-`1.25×` for its whole prefix. The break-even is
+The first version compared nominal token counts and ignored caching. The second
+used the list cache-read price as if the whole prefix were cached, which
+overstates the discount as badly as the first understated it.
+
+Published per model (Console pricing, per 1M tokens): cached read is **0.02×**
+input for DeepSeek V4.1 Flash (`$0.0024` vs `$0.12`) and 0.05–0.1× for most
+others; cached write is 1.0–1.25× where charged. The usage payload carries two
+write tiers, `cache_write_5m` and `cache_write_1h`, so the default lifetime is
+**5 minutes** with an hour available.
+
+What the bill shows is the part that matters: only part of the prefix is served
+from cache. On a ~330k session here, 220k cached plus 110k rewritten per turn
+reproduces the measured `$0.0134` a turn almost exactly — an effective rate of
+**~0.34× input**, not 0.1× and not 0.02×. The rule therefore uses `r_eff`, read
+from `opencode.tokens.cache_read` rather than a list price:
 
 ```
-N* = 1 + (C_sub · w) / ((C_main − C_sub) · r)
+N* = 1 + (C_sub · w) / ((C_main − C_sub) · r_eff)
 ```
 
-so with a ~20k subagent it is ~2.4 turns at 200k, ~4 at 100k, ~9 at 50k — not
-the ~1.1 the old rule implied. Below `N*` the brief costs more than the work it
-moves, and a single deliberate judgement turn is almost always cheaper in main.
+With a ~20k subagent that is ~1.4 turns at 200k, ~2 at 100k, ~3.5 at 50k. Below
+`N*` the brief costs more than the work it moves, and a single deliberate
+judgement turn is cheaper in main.
 
-Three consequences are now written into `AGENTS.md`, the installer's paste block
+Four consequences are now written into `AGENTS.md`, the installer's paste block
 and `/delegate`:
 
 - **Only delegate where it is a cash win.** The rule no longer recommends it by
   category.
 - **Bulk reads are the exception**: their output would sit in the main prefix and
   be re-read forever, so they are worth delegating at `N = 1`.
-- **Caches expire** in minutes. A turn after an idle gap re-writes the whole
-  prefix (~12× a cached read), and a fresh chat or subagent is cold by
-  definition. Do the work in one stretch rather than resuming a huge session
-  once an hour.
-- **A delegation can lose on the wait alone.** The break-even counts the
-  subagent's cold start but not what its runtime does to this session: if it runs
-  past the TTL, the next turn here re-writes the prefix, and at 200k that extra
-  (~230k token-equivalent) exceeds anything the delegation saves. Launch long
-  jobs only while you keep working here, which refreshes the cache.
+- **Caches expire in 5 minutes.** A turn after an idle gap pays ~1.25× instead of
+  ~0.34× — about `$0.024` extra at 200k here. Do the work in one stretch rather
+  than resuming a huge session once an hour.
+- **A delegation can lose on the wait alone.** If the subagent runs past the TTL,
+  that rewrite costs more than the delegation saved. Launch long jobs only while
+  you keep working here, which refreshes the cache.
 
 `/plan-review` ships with this: a read-only `plan-reviewer` agent that returns
 `ready | needs-work` with blockers, missing prerequisites, sequencing and

@@ -95,28 +95,32 @@ offline; it never blocks.
 A turn is priced by the session's whole context, not by its output. Mechanical
 work inside a long chat re-sends everything for a small result.
 
-- **Delegate only where it is a cash win, computed with caching.** A warm main
-  turn is read at roughly `r ≈ 0.1×` its nominal size; a fresh subagent's first
-  turn pays a cold write at `w ≈ 1.25×` for its whole prefix. So
-  `N* = 1 + (C_sub · w) / ((C_main − C_sub) · r)`, and with `C_sub ≈ 20k` that
-  is ~2.4 turns at 200k, ~4 at 100k, ~9 at 50k. Below `N*` the brief costs more
-  than the work it moves: do it in main. One deliberate judgement turn is almost
-  always cheaper in main, because its prefix is already cached.
+- **Delegate only where it is a cash win, computed with the rate you actually
+  pay.** Published per model (`opencode /console/models`): cached read is
+  0.02–0.1× input, cached write 1.0–1.25× where charged, with 5-minute and
+  1-hour write tiers. But only part of the prefix is served from cache, so the
+  effective rate is `r_eff = cached_fraction × r + (1 − cached_fraction) × 1`,
+  and that is what the bill shows: this repo measured **0.34× input** at ~330k
+  (≈220k cached + 110k rewritten per turn), not 0.02×. So
+  `N* = 1 + (C_sub · w) / ((C_main − C_sub) · r_eff)`, which with
+  `C_sub ≈ 20k, w ≈ 1.2, r_eff ≈ 0.34` is ~1.4 turns at 200k, ~2 at 100k, ~3.5
+  at 50k. Below that the brief costs more than the work it moves: do it in main.
+  Every response's `opencode.tokens.cache_read` gives `r_eff` directly — measure
+  it rather than trusting the list price, which is a floor on the discount.
 - **Exception: reads that would keep costing.** A bulk grep, log dump or file
   survey enters main's prefix permanently and is re-read on every later turn; a
   subagent's reads die with it. Delegate those even at `N = 1` when they are
   large, and cap what the subagent is allowed to read.
-- **Caches expire** (minutes, provider-specific). One turn after an idle gap
-  re-writes the whole prefix — roughly 12× a cached read — and a fresh chat or a
-  subagent is cold by definition. Do the work in one stretch instead of resuming
-  a huge session once an hour. The same arithmetic explains the observed cost
-  gap: a 330k main turn at $0.0134 is ~$0.04/1M, while a 25k subagent turn at
-  $0.0044 is ~$0.18/1M.
-- **Delegation can lose on the wait alone.** A subagent that runs past the TTL
-  leaves this prefix unused, so the next turn here re-writes it: at 200k that
-  extra is ~230k of token-equivalent, more than any delegation saves. Launch one
-  only if the job should finish inside the TTL, or keep working here meanwhile —
-  which refreshes the cache and is usually the bigger win.
+- **Caches expire in 5 minutes**; a 1-hour write tier exists (the usage payload
+  reports `cache_write_5m` and `cache_write_1h`). A turn after an idle gap
+  rewrites the prefix at write price: ~3.7× a normal turn at `r_eff = 0.34`,
+  not the 12× the list prices imply. At 200k that is roughly $0.024 extra —
+  more than the ~$0.013 a three-turn delegation saves here. Do the work in one
+  stretch instead of resuming a huge session once an hour.
+- **Delegation can lose on the wait alone.** A subagent that runs past the 5-minute
+  TTL leaves this prefix unused, so the next turn here pays the rewrite instead
+  of the read. Launch one only if the job should finish inside the TTL, or keep
+  working here meanwhile — which refreshes the cache and is often the bigger win.
 - **Keep in the main session**: decisions, design, judging a subagent's result,
   anything that needs the conversation so far, and the final review.
 - Both sides grow: each main-session turn enlarges the window by roughly
