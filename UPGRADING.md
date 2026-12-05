@@ -582,6 +582,34 @@ telemetry.
 What to do: nothing. If you ship your own builder subagent, the test only checks
 the kit's agents, so a writable agent of yours is fine.
 
+### 22. The lean target is priced against what lean owns
+
+`measure-context --compare` failed on a correct lean install when the repo's own
+`AGENTS.md` was large (#89). The check compared the *whole* always-on set against
+half the default, but lean owns exactly one lever: it stops loading the digest.
+The repo's `AGENTS.md` and the skill/command/agent metadata are a floor the
+installer never changes.
+
+Reported shape: standard 3854 tok, lean 2577 (67%), of which the digest was 1277.
+Getting under half would have meant deleting ~650 tok of the repo's own
+instruction file — not the kit's to touch, and impossible by adoption.
+
+`--compare` now prints three lines — standard, lean, and the digest saving with the
+remaining floor — and exit 1 only when lean stops removing the digest (a mode
+regression) or the target is reachable and missed. When the floor is already above
+half it says so and exits 0:
+
+```
+standard   3854 tok
+lean       2577 tok  (67% of standard)
+digest     1277 tok  (the only part lean removes; floor 2577 tok = AGENTS.md + metadata)
+[note] target unreachable here: lean can remove 1277 tok and no more, ...
+```
+
+A red check that cannot be fixed is worse than no check: it trains people to
+ignore the next one, which is exactly what happened with the hook false positive
+in 0.7.3.
+
 ## Verify
 
 ```sh

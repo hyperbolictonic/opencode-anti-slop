@@ -557,7 +557,8 @@ scripts/anti-slop/
                                 name+description), and an opt-in --max-tokens
                                 budget. See docs/CONTEXT.md. `--context lean`
                                 measures what a lean install loads; `--compare`
-                                prints both and fails when lean is over half.
+                                prints the digest saving, the floor lean cannot
+                                remove, and whether half the default is reachable.
   context-mode.mjs              Reads and records the `--context` mode in
                                 kit-version.json. A mode changes prose, never a
                                 gate: lean drops the digest instruction and

@@ -209,17 +209,37 @@ function formatReport({ entries, groups, total, mode = 'standard' }) {
 }
 
 /**
- * Print both modes and return the exit code. The mode is installed into a repo;
- * the kit source installs into others and keeps its own AGENTS.md, which lean
- * never touches — so the half-the-default target only applies where a lean
- * install is possible.
+ * Print both modes and return the exit code.
+ *
+ * Lean owns exactly one lever: it stops loading the digest. Everything else in
+ * the always-on set — the repo's own AGENTS.md, and the skill/command/agent
+ * metadata — is a floor the installer never changes. So the half-the-default
+ * target is only meaningful where it is reachable: a repo whose floor is already
+ * above half can never get there, and failing it forever trains people to ignore
+ * the check (#89). The check fails only when the mode is not applied, or when
+ * the target is reachable and missed.
  */
 function compareModes(root) {
   const standard = collectContext(root, 'standard');
   const lean = collectContext(root, 'lean');
   const ratio = standard.total === 0 ? 0 : lean.total / standard.total;
+  const digestTokens = standard.entries.find(
+    (entry) => entry.label === DIGEST_INSTRUCTION,
+  )?.tokens ?? 0;
+  const floor = standard.total - digestTokens;
+  const target = Math.floor(standard.total / 2);
+
   console.log(`standard  ${String(standard.total).padStart(5)} tok`);
   console.log(`lean      ${String(lean.total).padStart(5)} tok  (${Math.round(ratio * 100)}% of standard)`);
+  console.log(
+    `digest    ${String(digestTokens).padStart(5)} tok  (the only part lean removes; ` +
+      `floor ${floor} tok = AGENTS.md + metadata)`,
+  );
+
+  if (lean.entries.some((entry) => entry.label === DIGEST_INSTRUCTION)) {
+    console.error('[x] lean still loads the digest: the mode is not being applied.');
+    return 1;
+  }
   if (ratio <= 0.5) {
     console.log('[ok] lean is at or under half the default always-on context.');
     return 0;
@@ -228,6 +248,14 @@ function compareModes(root) {
     console.log(
       '[note] no kit marker: lean cannot be installed here (this is the kit source, or an\n' +
         '      un-installed repo), so the half-the-default target does not apply.',
+    );
+    return 0;
+  }
+  if (floor > target) {
+    console.log(
+      `[note] target unreachable here: lean can remove ${digestTokens} tok and no more,\n` +
+        `      leaving a ${floor} tok floor above the ${target} tok half-target. That floor is\n` +
+        '      this repo\'s own AGENTS.md and metadata, which the installer does not change.',
     );
     return 0;
   }
@@ -240,12 +268,13 @@ function main() {
     argv: process.argv.slice(2),
     usage:
       'Usage: node measure-context.mjs [--json] [--max-tokens N] [--root dir] [--context standard|lean]\n' +
-      '       node measure-context.mjs --compare  (both modes; fails when lean > half of standard)\n' +
+      '       node measure-context.mjs --compare  (both modes; fails only if lean stops removing the digest)\n' +
       '       node measure-context.mjs --write docs/CONTEXT.md  (refresh the baseline block)\n' +
       '       node measure-context.mjs --check docs/CONTEXT.md  (CI: a stale block fails)\n' +
       'Measures the always-on context: instruction files plus skill/command/agent\n' +
       'name+description surfaces. Advisory; --max-tokens makes it a budget check.\n' +
-      '--compare is the #45 acceptance check: lean must use at most half the default.',
+      '--compare is the #45 acceptance check: it reports the digest saving and the floor,\n' +
+      'and only fails where the target is reachable and missed.',
     spec: {
       '--json': 'flag',
       '--max-tokens': 'number',
