@@ -31,6 +31,10 @@ export function compareVersions(a, b) {
   return 0;
 }
 
+/** The marker every generated hook carries. Bump the version in both templates
+ * when the hook shape changes, so detection does not have to learn the new gates. */
+export const HOOKS_MARKER = /#\s*anti-slop:hooks\b/i;
+
 /** The marker the paste block carries. Stable on purpose: detection must not
  * depend on the prose inside the block, which changes (#88 and #89 were both a
  * check that encoded a shape and then met a different one). */
@@ -148,11 +152,13 @@ function main() {
     latest,
     agentsProtocol: hasAgentsProtocol(agents),
     hooks: {
-      preCommit: /reuse-scope/.test(preCommit) && /check-surfaces/.test(preCommit),
+      preCommit:
+        HOOKS_MARKER.test(preCommit) || (/reuse-scope/.test(preCommit) && /check-surfaces/.test(preCommit)),
       // Two shapes are current: the batched runner (0.7.1+) and the enumerated
       // gates older installs still have. Checking only for `check-surfaces` made
       // every 0.7.2 adopter look outdated forever (#88).
-      prePush: /run-gates\.mjs/.test(prePush) || /check-surfaces/.test(prePush),
+      prePush:
+        HOOKS_MARKER.test(prePush) || /run-gates\.mjs/.test(prePush) || /check-surfaces/.test(prePush),
     },
   });
 

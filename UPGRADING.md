@@ -637,6 +637,22 @@ comment.
 What to do: re-paste the block when convenient to pick up the marker. Nothing
 breaks if you do not — the heading fallback covers installs that predate it.
 
+### 24. Two more checks now key on a contract, not on a shape
+
+- **Hooks carry `# anti-slop:hooks v1`.** `upgrade-check` recognises a current
+  hook by that marker, with the old gate-name checks as fallback for hooks
+  installed before it. Bump the version in both hook templates when the hook
+  shape changes; detection then needs no new regex, which is how #88 happened.
+  A locally edited hook keeps the marker and still counts as current.
+- **`package-files` walks the installer's import graph.** The old test asserted
+  a hand-written list of runtime files was shipped, which is why 0.1.7–0.1.12
+  could ship without `presets/`: nobody added the entry. The test now follows
+  every relative import from `install.mjs` and fails if a reachable module is
+  absent from `package.json` `files` — verified by removing an entry and
+  watching it fail.
+
+Neither changes behaviour for an adopter.
+
 ## Verify
 
 ```sh

@@ -39,6 +39,7 @@ mkdirSync(hooksDir, { recursive: true });
 
 const PRE_COMMIT = `#!/bin/sh
 # anti-slop pre-commit gate (installed by scripts/anti-slop/install-hooks.mjs)
+# anti-slop:hooks v1 - bump this when the hook shape changes; upgrade-check reads it
 staged=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '\\.(ts|tsx|js|jsx|mjs|mts)$' | grep -v '^scripts/anti-slop/')
 [ -z "$staged" ] && exit 0
 
@@ -67,6 +68,7 @@ exit 0
 
 const PRE_PUSH = `#!/bin/sh
 # anti-slop pre-push gate (installed by scripts/anti-slop/install-hooks.mjs)
+# anti-slop:hooks v1 - bump this when the hook shape changes; upgrade-check reads it
 # One command, one turn: same gates the agent runs, and an unchanged tree
 # since the last pass is a no-op.
 echo "[anti-slop] gates (batched)..."
