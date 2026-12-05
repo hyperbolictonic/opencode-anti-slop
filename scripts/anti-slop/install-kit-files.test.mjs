@@ -17,9 +17,18 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-import { hashContent, hashOf, planFile, walkRel } from '../../install-kit-files.mjs';
-
 const KIT = fileURLToPath(new URL('../..', import.meta.url)).replace(/[\\/]$/, '');
+
+// This suite tests the installer, which is kit-only: `install-kit-files.mjs`
+// lives at the repo root and is never copied into a target. The import must
+// therefore be conditional - a static one crashes every adopter at load time,
+// before a per-test skip can run (#87).
+const KIT_REPO = existsSync(path.join(KIT, 'install.mjs'));
+const kitTest = (name, fn) =>
+  test(name, { skip: KIT_REPO ? false : 'not the kit repository (no install.mjs)' }, fn);
+const { hashContent, hashOf, planFile, walkRel } = KIT_REPO
+  ? await import('../../install-kit-files.mjs')
+  : {};
 const SKILL_REL = '.opencode/skills/verify-clean-code/SKILL.md';
 
 /** Install the kit into a scratch repo (no TTY prompt in a spawned process). */
@@ -52,7 +61,7 @@ function writeManifest(dir, manifest) {
 
 // ---------------------------------------------------------------- unit: planner
 
-test('walkRel: every file below the root, nested paths slash-separated and sorted', () => {
+kitTest('walkRel: every file below the root, nested paths slash-separated and sorted', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'antislop-walk-'));
   try {
     mkdirSync(path.join(dir, 'a', 'b'), { recursive: true });
@@ -64,7 +73,7 @@ test('walkRel: every file below the root, nested paths slash-separated and sorte
   }
 });
 
-test('hashOf: a missing file is null, not an error (a deleted file is not an edit)', () => {
+kitTest('hashOf: a missing file is null, not an error (a deleted file is not an edit)', () => {
   assert.equal(hashOf(path.join(tmpdir(), 'definitely-absent-antislop')), null);
 });
 
@@ -87,7 +96,7 @@ function ctx(overrides = {}) {
   };
 }
 
-test('planFile: a file the repo already has is skipped on a fresh install', () => {
+kitTest('planFile: a file the repo already has is skipped on a fresh install', () => {
   const { dir, value } = ctx({ upgrading: false, hadManifest: false });
   try {
     const src = path.join(dir, 'src.txt');
@@ -101,7 +110,7 @@ test('planFile: a file the repo already has is skipped on a fresh install', () =
   }
 });
 
-test('planFile: unedited is replaced, edited is kept, kit-unchanged is kept silently', () => {
+kitTest('planFile: unedited is replaced, edited is kept, kit-unchanged is kept silently', () => {
   const { dir, value } = ctx();
   try {
     const src = path.join(dir, 'src.txt');
@@ -129,7 +138,7 @@ test('planFile: unedited is replaced, edited is kept, kit-unchanged is kept sile
   }
 });
 
-test('planFile: --force wins over every preservation rule', () => {
+kitTest('planFile: --force wins over every preservation rule', () => {
   const { dir, value } = ctx({ force: true });
   try {
     const src = path.join(dir, 'src.txt');
@@ -142,7 +151,7 @@ test('planFile: --force wins over every preservation rule', () => {
   }
 });
 
-test('planFile: no manifest means migration - replace, but mark it for backup', () => {
+kitTest('planFile: no manifest means migration - replace, but mark it for backup', () => {
   const { dir, value } = ctx({ hadManifest: false });
   try {
     const src = path.join(dir, 'src.txt');
@@ -158,7 +167,7 @@ test('planFile: no manifest means migration - replace, but mark it for backup', 
 
 // ------------------------------------------------------------ end to end: install
 
-test('install: writes a manifest whose hashes match the files on disk', () => {
+kitTest('install: writes a manifest whose hashes match the files on disk', () => {
   const dir = scratch();
   try {
     const manifest = manifestOf(dir);
@@ -173,7 +182,7 @@ test('install: writes a manifest whose hashes match the files on disk', () => {
   }
 });
 
-test('upgrade: a local edit survives, unmodified files update, deleted files return', () => {
+kitTest('upgrade: a local edit survives, unmodified files update, deleted files return', () => {
   const dir = scratch();
   try {
     const skill = path.join(dir, SKILL_REL);
@@ -203,7 +212,7 @@ test('upgrade: a local edit survives, unmodified files update, deleted files ret
   }
 });
 
-test('upgrade: a changed kit version is offered as .kit-new next to the local edit', () => {
+kitTest('upgrade: a changed kit version is offered as .kit-new next to the local edit', () => {
   const dir = scratch();
   try {
     const skill = path.join(dir, SKILL_REL);
@@ -225,7 +234,7 @@ test('upgrade: a changed kit version is offered as .kit-new next to the local ed
   }
 });
 
-test('upgrade: --keep-local keeps the edit and writes no .kit-new copy', () => {
+kitTest('upgrade: --keep-local keeps the edit and writes no .kit-new copy', () => {
   const dir = scratch();
   try {
     const skill = path.join(dir, SKILL_REL);
@@ -243,7 +252,7 @@ test('upgrade: --keep-local keeps the edit and writes no .kit-new copy', () => {
   }
 });
 
-test('upgrade: --force restores the clobber-everything behaviour', () => {
+kitTest('upgrade: --force restores the clobber-everything behaviour', () => {
   const dir = scratch();
   try {
     const skill = path.join(dir, SKILL_REL);
@@ -257,7 +266,7 @@ test('upgrade: --force restores the clobber-everything behaviour', () => {
   }
 });
 
-test('--dry-run: reports the plan and writes nothing at all', () => {
+kitTest('--dry-run: reports the plan and writes nothing at all', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'antislop-dry-'));
   try {
     const run = install(dir, '--dry-run');
@@ -271,7 +280,7 @@ test('--dry-run: reports the plan and writes nothing at all', () => {
   }
 });
 
-test('upgrade: a pre-manifest install backs up what it replaces, once', () => {
+kitTest('upgrade: a pre-manifest install backs up what it replaces, once', () => {
   const dir = scratch();
   try {
     // Simulate an install from before this manifest existed.
