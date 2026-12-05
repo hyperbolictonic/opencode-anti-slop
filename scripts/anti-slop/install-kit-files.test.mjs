@@ -291,6 +291,10 @@ kitTest('upgrade: a pre-manifest install backs up what it replaces, once', () =>
     const run = install(dir);
     assert.equal(run.status, 0, run.stderr);
     assert.match(run.stdout, /backed up to \.anti-slop\/pre-upgrade/);
+    // The header must not promise preservation on an upgrade that has no hashes
+    // to compare: this run replaces the edit, and says where the copy went.
+    assert.match(run.stdout, /no per-file hashes yet/);
+    assert.doesNotMatch(run.stdout.split('\n')[0], /an edited one is kept/);
     assert.equal(
       readFileSync(path.join(dir, '.anti-slop', 'pre-upgrade', SKILL_REL), 'utf8'),
       'local body\n',

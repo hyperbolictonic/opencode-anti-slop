@@ -150,15 +150,29 @@ function installedVersion() {
 
 const installed = installedVersion();
 const upgrading = installed !== null;
+// The marker alone does not mean edits are tracked: an install from before the
+// manifest has no hashes, so this run cannot tell an edit from an old version.
+const hasManifest = existsSync(path.join(target, 'scripts', 'anti-slop', 'kit-files.json'));
 if (upgrading) {
   const label =
     installed === kitPackage.version
       ? `[reinstall] ${installed}`
       : `[upgrade] ${installed} -> ${kitPackage.version}`;
-  console.log(
-    `${label}: kit-owned files are compared per file — an edited one is kept and ` +
-      'the new version written beside it as <file>.kit-new.',
-  );
+  if (hasManifest) {
+    console.log(
+      `${label}: kit-owned files are compared per file — an edited one is kept and ` +
+        'the new version written beside it as <file>.kit-new.',
+    );
+  } else {
+    console.log(
+      `${label}: this install has no per-file hashes yet, so kit-owned files are ` +
+        'replaced as before —',
+    );
+    console.log(
+      '            their previous content is copied to .anti-slop/pre-upgrade/ first. ' +
+        'Later upgrades keep edits.',
+    );
+  }
   console.log('            AGENTS.md, opencode.json and anti-slop.config.json are left alone.');
 }
 
