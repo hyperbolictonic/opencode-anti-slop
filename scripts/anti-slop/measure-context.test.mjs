@@ -138,7 +138,7 @@ test('CLI: a lean install is not failed for its own AGENTS.md (#89)', () => {
   // AGENTS.md and metadata. lean removes the digest and nothing else, so 67% is
   // the floor - not a failure.
   const root = fixture({
-    'opencode.json': JSON.stringify({ instructions: ['docs/COMPONENT_INDEX.digest.md'] }),
+    'opencode.json': JSON.stringify({ instructions: [] }),
     'docs/COMPONENT_INDEX.digest.md': 'd'.repeat(5108),
     'AGENTS.md': 'a'.repeat(6784),
     '.opencode/skills/widget/SKILL.md': '---\nname: widget\ndescription: Build a widget.\n---\n',
@@ -152,6 +152,44 @@ test('CLI: a lean install is not failed for its own AGENTS.md (#89)', () => {
     assert.doesNotMatch(run.stderr, /over half/);
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('CLI: --compare fails when the recorded mode and the config disagree', () => {
+  // The failure that can actually happen: someone flips the mode by hand, or
+  // edits opencode.json back. Comparing two computed totals cannot see it,
+  // because each total is filtered by the mode it was asked for.
+  const files = {
+    'AGENTS.md': 'a'.repeat(1000),
+    'docs/COMPONENT_INDEX.digest.md': 'd'.repeat(4000),
+    'scripts/anti-slop/kit-version.json': JSON.stringify({ version: '0.7.5', context: 'lean' }),
+    'opencode.json': JSON.stringify({ instructions: ['docs/COMPONENT_INDEX.digest.md'] }),
+  };
+  const leanButRegistered = fixture(files);
+  const standardButUnregistered = fixture({
+    ...files,
+    'scripts/anti-slop/kit-version.json': JSON.stringify({ version: '0.7.5', context: 'standard' }),
+    'opencode.json': JSON.stringify({ instructions: [] }),
+  });
+  try {
+    const lean = spawnSync(process.execPath, [GATE, '--compare'], {
+      cwd: leanButRegistered,
+      encoding: 'utf8',
+    });
+    assert.equal(lean.status, 1);
+    assert.match(lean.stderr, /mode drift: .*records "lean"/);
+    assert.match(lean.stderr, /still registers/);
+
+    const standard = spawnSync(process.execPath, [GATE, '--compare'], {
+      cwd: standardButUnregistered,
+      encoding: 'utf8',
+    });
+    assert.equal(standard.status, 1);
+    assert.match(standard.stderr, /mode drift: .*records "standard"/);
+    assert.match(standard.stderr, /does not register/);
+  } finally {
+    rmSync(leanButRegistered, { recursive: true, force: true });
+    rmSync(standardButUnregistered, { recursive: true, force: true });
   }
 });
 

@@ -116,6 +116,10 @@ test('CLI: hooks installed by this version are reported current (#88)', () => {
 
     const run = spawnSync(process.execPath, [GATE, '--offline'], { cwd: dir, encoding: 'utf8' });
     const output = `${run.stdout}\n${run.stderr}`;
+    // Absence alone is not evidence: a crash prints neither phrase. Require the
+    // advisor to have run and to have recognised the hooks, then the absence.
+    assert.equal(run.status, 0, run.stderr);
+    assert.match(output, /\[upgrade\] installed/);
     assert.doesNotMatch(output, /pre-push hook/, 'a freshly installed hook must count as current');
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -151,6 +155,10 @@ test('CLI: a marked AGENTS.md is reported as having the protocol, without its pr
     );
     const run = spawnSync(process.execPath, [GATE, '--offline'], { cwd: dir, encoding: 'utf8' });
     const output = `${run.stdout}\n${run.stderr}`;
+    // Same reason as the hook test: assert the advisor ran before asserting
+    // what it did not say.
+    assert.equal(run.status, 0, run.stderr);
+    assert.match(output, /\[upgrade\] installed/);
     assert.doesNotMatch(output, /no before-you-build protocol/);
   } finally {
     rmSync(dir, { recursive: true, force: true });

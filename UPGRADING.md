@@ -653,7 +653,30 @@ breaks if you do not — the heading fallback covers installs that predate it.
 
 Neither changes behaviour for an adopter.
 
-## Verify
+### 25. Three checks stop being able to stay green for the wrong reason
+
+No behaviour change for an adopter in normal use. All three make a green run mean
+something, which is the risk left after four releases of loosening checks:
+
+- **The #88 and protocol-marker tests assert the advisor ran.** Both previously
+  asserted absence only, so a crash on import printed neither phrase and both
+  passed. They now require `status: 0` and the `[upgrade] installed` line first.
+- **`check-ui-guidelines` says it is report-only.** With no rule set to `error`
+  (the shipped config, and the starter config) every finding is a warning and the
+  exit code is always 0. It now prints that, with the config key to promote a
+  rule, instead of letting a green run read as coverage.
+- **`--compare` fails on mode drift.** The token-arithmetic branch is unreachable
+  by construction (lean's total *is* the floor), so it has a real invariant now:
+  `kit-version.json`'s recorded mode must agree with whether `opencode.json`
+  registers the digest. Recorded `lean` but still registered, or recorded
+  `standard` but not registered, is exit 1 with the fix named. A repo with no
+  readable `opencode.json` is skipped, not guessed at.
+
+What to do: nothing. If `--compare` starts failing, it is telling you the config
+and the marker disagree — re-install in the recorded mode, or record the mode you
+actually run.
+
+### 26. Verify
 
 ```sh
 node scripts/anti-slop/upgrade-check.mjs

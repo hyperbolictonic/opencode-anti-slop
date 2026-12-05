@@ -21,7 +21,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { gateArgs } from './cli.mjs';
-import { DIGEST_INSTRUCTION, isContextMode, MARKER_REL } from './context-mode.mjs';
+import { DIGEST_INSTRUCTION, isContextMode, MARKER_REL, readContextMode } from './context-mode.mjs';
 
 /** Token estimate for prose: chars / 4, rounded up. */
 export function estimateTokens(text) {
@@ -209,6 +209,27 @@ function formatReport({ entries, groups, total, mode = 'standard' }) {
 }
 
 /**
+ * Whether `opencode.json` registers the digest, or `null` when there is no
+ * readable config. The null matters: a repo without the file has not contradicted
+ * anything, and guessing there would be the same false positive as #88/#89.
+ */
+function digestRegistered(root) {
+  const file = path.join(root, 'opencode.json');
+  if (!existsSync(file)) return null;
+  try {
+    const config = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+    const entries = Array.isArray(config.instructions) ? config.instructions : [];
+    return entries.some(
+      (entry) =>
+        typeof entry === 'string' &&
+        entry.replace(/\\/g, '/').replace(/^\.\//, '') === DIGEST_INSTRUCTION,
+    );
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Print both modes and return the exit code.
  *
  * Lean owns exactly one lever: it stops loading the digest. Everything else in
@@ -216,8 +237,8 @@ function formatReport({ entries, groups, total, mode = 'standard' }) {
  * metadata — is a floor the installer never changes. So the half-the-default
  * target is only meaningful where it is reachable: a repo whose floor is already
  * above half can never get there, and failing it forever trains people to ignore
- * the check (#89). The check fails only when the mode is not applied, or when
- * the target is reachable and missed.
+ * the check (#89). The check fails when what is recorded and what is loaded
+ * disagree, or when the target is reachable and missed.
  */
 function compareModes(root) {
   const standard = collectContext(root, 'standard');
@@ -236,9 +257,22 @@ function compareModes(root) {
       `floor ${floor} tok = AGENTS.md + metadata)`,
   );
 
-  if (lean.entries.some((entry) => entry.label === DIGEST_INSTRUCTION)) {
-    console.error('[x] lean still loads the digest: the mode is not being applied.');
-    return 1;
+  // The invariant that can actually fail. `collectContext` filters by the mode it
+  // is asked for, so comparing the two totals can never notice a mode that was
+  // flipped by hand: lean recorded, digest still registered, or the reverse.
+  if (existsSync(path.join(root, MARKER_REL))) {
+    const recorded = readContextMode(root);
+    const registered = digestRegistered(root);
+    if (registered !== null && registered !== (recorded === 'standard')) {
+      console.error(
+        `[x] mode drift: kit-version.json records "${recorded}", but opencode.json ` +
+          `${registered ? 'still registers' : 'does not register'} ${DIGEST_INSTRUCTION}.\n` +
+          `    A ${recorded} install ${recorded === 'standard' ? 'registers' : 'does not register'} it.\n` +
+          '    Fix: re-install in the recorded mode, or record the mode you actually run\n' +
+          '    (--context on install; the marker is scripts/anti-slop/kit-version.json).',
+      );
+      return 1;
+    }
   }
   if (ratio <= 0.5) {
     console.log('[ok] lean is at or under half the default always-on context.');
@@ -268,13 +302,14 @@ function main() {
     argv: process.argv.slice(2),
     usage:
       'Usage: node measure-context.mjs [--json] [--max-tokens N] [--root dir] [--context standard|lean]\n' +
-      '       node measure-context.mjs --compare  (both modes; fails only if lean stops removing the digest)\n' +
+      '       node measure-context.mjs --compare  (both modes; fails on mode drift, or a reachable target missed)\n' +
       '       node measure-context.mjs --write docs/CONTEXT.md  (refresh the baseline block)\n' +
       '       node measure-context.mjs --check docs/CONTEXT.md  (CI: a stale block fails)\n' +
       'Measures the always-on context: instruction files plus skill/command/agent\n' +
       'name+description surfaces. Advisory; --max-tokens makes it a budget check.\n' +
       '--compare is the #45 acceptance check: it reports the digest saving and the floor,\n' +
-      'and only fails where the target is reachable and missed.',
+      'fails when the recorded mode and opencode.json disagree, and otherwise only where\n' +
+      'the half-target is reachable and missed.',
     spec: {
       '--json': 'flag',
       '--max-tokens': 'number',

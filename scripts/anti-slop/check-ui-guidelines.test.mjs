@@ -98,6 +98,25 @@ test('CLI: warnings exit 0, error rules exit 1, --report-only exits 0', () => {
   }
 });
 
+test('CLI: says it is report-only when no rule can fail', () => {
+  // `rules: {}` is the shipped config, so every finding is a warning and the
+  // exit code is always 0. Say so instead of letting green read as coverage.
+  const root = fixture({ 'src/a.tsx': '<img src="x" />' });
+  try {
+    const warn = run(root);
+    assert.equal(warn.status, 0, warn.stderr);
+    assert.match(warn.stdout, /no rule is set to "error": this gate is report-only and cannot fail/);
+
+    writeFileSync(
+      path.join(root, 'anti-slop.config.json'),
+      JSON.stringify({ uiGuidelines: { rules: { 'ui.img-alt': 'error' } } }),
+    );
+    assert.doesNotMatch(run(root).stdout, /report-only and cannot fail/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('CLI: --update-baseline lets an existing repo adopt the gate', () => {
   const root = fixture({ 'src/a.tsx': '<img src="x" />' });
   try {

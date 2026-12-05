@@ -222,6 +222,19 @@ function reportFindings({ findings, errors, scanned, mode }) {
   );
 }
 
+/**
+ * Say when nothing can fail. Every rule defaults to warn, so with no `error`
+ * rule this gate prints findings and always exits 0; a green run is not coverage.
+ * `--report-only` is an explicit request, so it stays quiet there.
+ */
+function reportInertRules(args, rules) {
+  if (args.reportOnly || Object.values(rules).includes('error')) return;
+  console.log(
+    '[note] no rule is set to "error": this gate is report-only and cannot fail.\n' +
+      '       Promote one in anti-slop.config.json uiGuidelines.rules, e.g. { "<rule-id>": "error" }.',
+  );
+}
+
 function main() {
   const config = loadConfig();
   const cfg = config.uiGuidelines ?? {};
@@ -262,6 +275,7 @@ function main() {
   const rules = cfg.rules && typeof cfg.rules === 'object' ? cfg.rules : {};
   const ignorePaths = resolveIgnorePaths(cfg);
   reportConfigProblems(rules);
+  reportInertRules(args, rules);
   const { findings, scanned } = collectFindings(srcAbs, rules, {
     ignorePaths,
     options: { bulkClassTokens: cfg.bulkClassTokens },

@@ -558,7 +558,9 @@ scripts/anti-slop/
                                 budget. See docs/CONTEXT.md. `--context lean`
                                 measures what a lean install loads; `--compare`
                                 prints the digest saving, the floor lean cannot
-                                remove, and whether half the default is reachable.
+                                remove, whether half the default is reachable,
+                                and fails when the recorded mode and
+                                `opencode.json` disagree.
   context-mode.mjs              Reads and records the `--context` mode in
                                 kit-version.json. A mode changes prose, never a
                                 gate: lean drops the digest instruction and
@@ -724,7 +726,9 @@ your tuning. Editor autocomplete:
   untagged implementations without failing.
 - **`uiGuidelines`** - `src` (default `src`), `ignorePaths` and `rules`:
   per-rule severity for the 14 source-decidable UI checks (`warn` default,
-  `error` opts in, `off` disables). Covers outline-none without a focus ring,
+  `error` opts in, `off` disables). With no rule set to `error` the gate says it
+  is report-only and cannot fail — promote a rule before treating green as
+  coverage. Covers outline-none without a focus ring,
   transition-all, icon-only buttons without a label, clickable divs, blocked
   paste, missing img alt or dimensions, disabled zoom, `...` literals, pointer
   drags without select-none/touch-none, animation without
