@@ -36,15 +36,18 @@ const AGENTS_SECTION = `1. AGENTS.md — add:
    ## Cost: where work runs
    The session's whole context is re-sent on every turn, so a mechanical turn in a long
    chat is expensive whatever it returns.
-   - Delegate bounded mechanical work to a fresh subagent — gate/test runs, bulk reads
-     and greps, multi-file mechanical edits, failure triage — when the main context is
-     more than ~1.7x the subagent's. State the repo path, the acceptance check and
-     "report only X".
+   - Delegate only when it is cheaper. A warm turn here is read at roughly 0.1x its
+     nominal size; a fresh subagent's first turn pays ~1.25x for its whole prefix. Below
+     roughly 2-4 turns of the same work (more in a small context) run it here — a single
+     deliberate turn is almost always cheaper in main.
+   - Exception: bulk reads and greps. Their output sits in this context and is re-read
+     on every later turn; a subagent's reads die with it. Delegate those, and cap what
+     it may read.
+   - Caches expire in minutes. A turn after an idle gap re-writes the whole prefix, and
+     a fresh subagent or chat is cold by definition.
    - Keep decisions, design, judging a subagent's result and anything needing this
-     conversation in the main session.
-   - If the brief needs the conversation to make sense, it is not mechanical. If the
-     report must be long, cap it ("failures only, under 20 lines") — whatever it returns
-     is re-sent on every later turn.
+     conversation here. If the brief needs this conversation, it is not mechanical; if
+     the report must be long, cap it ("failures only, under 20 lines").
    ${'```'}
 
 `;
