@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 46 files, 193 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 46 files, 194 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (193)
+## Modules (194)
 
 | File | Export | When to use |
 |---|---|---|
@@ -203,6 +203,7 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/upgrade-check.mjs` | `compareVersions` | Numeric semver comparison; pre-release tags are ignored. |
 | `anti-slop/upgrade-check.mjs` | `upgradeState` | Pure upgrade state from the facts the caller gathered. |
 | `anti-slop/upgrade-check.mjs` | `latestVersion` | Latest published version, or null when offline / npm fails. |
+| `anti-slop/upgrade-check.mjs` | `cachedLatest` | `latestVersion` behind an hour of memory. The check is advisory and mostly run |
 
 ## Manual Notes
 

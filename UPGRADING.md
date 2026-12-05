@@ -506,6 +506,30 @@ dependence, a judgement call, and a single command.
 What to do: re-paste the AGENTS.md block from the installer output (step 1). The
 installer never rewrites `AGENTS.md`, so this stays manual by design.
 
+### 20. Cost: fewer turns, less noise on a green run
+
+Four changes, all about what a normal session pays every time rather than what it
+pays once.
+
+- **`find-reuse --also "<job>"`** answers several jobs in one invocation. Creating
+  three components used to cost three turns; the registry is built once either
+  way, so the extra jobs are nearly free. `--json` returns an array when more than
+  one job is given.
+- **`find-reuse --list --brief`** prints modules and counts instead of one line
+  per export with its summary. On the kit that is ~313 tokens against ~6,400 —
+  the "is there anything close?" question no longer costs more than the browsing
+  it replaces.
+- **Quiet hooks.** The pre-commit advisory reports (duplicates, import boundary,
+  the JSX-only surface note) printed ~285 tokens on every commit; `--quiet` keeps
+  the verdict and counts and prints the detail only when something fails. A green
+  commit now costs ~55 tokens of gate output.
+- **`upgrade-check` caches the npm answer for an hour** in
+  `.anti-slop/upgrade-check.json` (`--fresh` bypasses). The second run is instant
+  and identical.
+
+What to do: nothing. The flags are additive; the hooks pick up `--quiet` next
+time `install-hooks.mjs` runs.
+
 ## Verify
 
 ```sh

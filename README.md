@@ -181,6 +181,18 @@ then has a decision model judge them:
 node scripts/anti-slop/find-reuse.mjs --deep "move a session into a project"
 ```
 
+Several jobs in one turn, and a cheap browse, so the common questions stop
+costing a turn each:
+
+```sh
+node scripts/anti-slop/find-reuse.mjs "settings pane" --also "keyboard shortcuts" --also "export a report"
+node scripts/anti-slop/find-reuse.mjs --list --brief    # modules and counts, no summaries
+```
+
+`--also` reuses one registry build and prints one table per job (`--json` returns
+an array). `--list --brief` answers "is there anything close?" for roughly a
+twentieth of the full dump; drop `--brief` when you need the summaries.
+
 Measured on 48 independently phrased jobs across two repos (precision@3):
 
 | Mode | precision@3 |
@@ -537,7 +549,9 @@ scripts/anti-slop/
                                 the closest existing entries. Advisory; no model.
   upgrade-check.mjs             Read-only upgrade advisor: installed vs latest,
                                 hooks current, AGENTS.md protocol present. Points
-                                at UPGRADING.md; never installs anything.
+                                at UPGRADING.md; never installs anything. Remembers
+                                the npm answer for an hour (.anti-slop/); --fresh
+                                asks again.
   measure-context.mjs           Advisory: what the kit costs in always-on context
                                 (instruction files plus skill/command/agent
                                 name+description), and an opt-in --max-tokens

@@ -40,7 +40,7 @@ const AGENTS_SECTION = `1. AGENTS.md — add:
      tokens (only part of the prefix is cached; the list cache-read price is a floor).
      A fresh subagent's first turn pays ~1.2x. Below about 1.5-3.5 turns of the same
      work (more in a small context) run it here — a single deliberate turn is cheaper in
-     main. Measure your real rate from `opencode.tokens.cache_read`, not the list price.
+     main. Measure your real rate from the response cache_read token count, not the list price.
    - Exception: bulk reads and greps. Their output sits in this context and is re-read
      on every later turn; a subagent's reads die with it. Delegate those, and cap what
      it may read.
