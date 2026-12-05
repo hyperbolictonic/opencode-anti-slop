@@ -447,45 +447,59 @@ block now includes it: the caching-aware break-even for delegating, the "a brief
 that needs this conversation is not mechanical" test, the cap-the-report rule, and
 one `run-gates` per change set instead of ten.
 
-### 19. The delegation break-even was wrong, and it now says so
+### 19. Cost figures come from the usage export
 
-The first version compared nominal token counts and ignored caching. The second
-used the list cache-read price as if the whole prefix were cached, which
-overstates the discount as badly as the first understated it.
+This section has now been wrong twice, both times by deriving a rate instead of
+measuring one: first by ignoring caching, then by pricing the cache from the list
+cached-read price as if the whole prefix hit it. A real 30-day export settled it.
 
-Published per model (Console pricing, per 1M tokens): cached read is **0.02×**
-input for DeepSeek V4.1 Flash (`$0.0024` vs `$0.12`) and 0.05–0.1× for most
-others; cached write is 1.0–1.25× where charged. The usage payload carries two
-write tiers, `cache_write_5m` and `cache_write_1h`, so the default lifetime is
-**5 minutes** with an hour available.
+**The method.** `GET /console/api/v2/usage/export?range=30d` returns one row per
+model with `cost_usd` and the cached/input/output token counts. Sum `cost_usd`,
+divide by tokens. Nothing else: the discount, the model mix and the actual cache
+coverage all move the effective rate, and a list price is only a floor.
 
-What the bill shows is the part that matters: only part of the prefix is served
-from cache. On a ~330k session here, 220k cached plus 110k rewritten per turn
-reproduces the measured `$0.0134` a turn almost exactly — an effective rate of
-**~0.34× input**, not 0.1× and not 0.02×. The rule therefore uses `r_eff`, read
-from `opencode.tokens.cache_read` rather than a list price:
+**What it measured**, 30 days, `deepseek-v4.1-flash`: 30,906 requests, 11.4B
+cached, 155.7M input, 20.4M output, **$87.26** — `$0.0075` per 1M of context,
+about **$0.003 per 332k turn**, an effective **0.06× the $0.12/M input price**.
+The earlier estimate was `$0.0134` a turn, four times too high. The whole 30 days
+was `$181.53`, not the `$700+` the bad rate implied.
+
+That changes the delegation break-even, in the direction of delegating *less*:
 
 ```
 N* = 1 + (C_sub · w) / ((C_main − C_sub) · r_eff)
 ```
 
-With a ~20k subagent that is ~1.4 turns at 200k, ~2 at 100k, ~3.5 at 50k. Below
-`N*` the brief costs more than the work it moves, and a single deliberate
-judgement turn is cheaper in main.
+With `r_eff ≈ 0.06`, `C_sub ≈ 20k`, `w ≈ 1.2`: **~2.2 turns at 330k, ~3 at 200k,
+~6 at 100k**. A fresh subagent's 20k cold start is all uncached input (~`$0.0024`)
+— roughly a whole warm 330k turn on its own — so a one-turn delegation loses
+outright. A deeper cache discount makes delegation look worse, not better; do not
+reuse an old break-even after a price change.
+
+**Model choice is the cached-read price.** The same 30 days billed
+`glm-5.3-flash` at `$0.034` per 1M of context — **4.5× the DeepSeek session** —
+because cached read was `$0.03/M` against `$0.0024/M`, while input and output were
+close. That one model line was 45% of the bill; moving it took the monthly
+run-rate from ~`$181` to ~`$117`. Compare cached read first, not input price.
+
+**Peak-hour pricing: tested, not supported.** Fitting daily cost against the share
+of tokens in 276 candidate hour windows over 25 days gave a correlation with
+`$/M` near zero. Do not add peak logic to a schedule estimate or a cost doc.
+
+**Expiry.** Caches last 5 minutes (`cache_write_5m`; an hour is available). A turn
+after an idle gap re-bills the cached prefix at input price — at 330k roughly
+`$0.04`, about 13× a normal turn and ten times what a three-turn delegation saves.
 
 Four consequences are now written into `AGENTS.md`, the installer's paste block
 and `/delegate`:
 
-- **Only delegate where it is a cash win.** The rule no longer recommends it by
-  category.
+- **Only delegate where it is a cash win**, with `N*` re-derived from the export.
 - **Bulk reads are the exception**: their output would sit in the main prefix and
   be re-read forever, so they are worth delegating at `N = 1`.
-- **Caches expire in 5 minutes.** A turn after an idle gap pays ~1.25× instead of
-  ~0.34× — about `$0.024` extra at 200k here. Do the work in one stretch rather
-  than resuming a huge session once an hour.
-- **A delegation can lose on the wait alone.** If the subagent runs past the TTL,
-  that rewrite costs more than the delegation saved. Launch long jobs only while
-  you keep working here, which refreshes the cache.
+- **Caches expire in 5 minutes**: do the work in one stretch rather than resuming
+  a huge session once an hour.
+- **Turn-level beats token-level.** `--quiet` and `--brief` are worth fractions of
+  a cent; the commit-time trigger and `--also` are worth whole turns.
 
 `/plan-review` ships with this: a read-only `plan-reviewer` agent that returns
 `ready | needs-work` with blockers, missing prerequisites, sequencing and
@@ -533,11 +547,16 @@ time `install-hooks.mjs` runs.
 ### 21. Read-only is a role, not a coordinator default
 
 A coordinator that cannot edit "must delegate every change" sounds like
-enforcement, but it loses money at the most common shape. On a 330k session here a
-turn costs ~`$0.0134`; forcing one edit through a read-only coordinator costs a
-brief turn, the subagent's cold start and a review turn — ~`$0.029`, **2.2× the
-same edit done in place**. Delegation only breaks even once a job needs ~1.4
-turns, so the prohibition makes every one-turn job pay the loss.
+enforcement, but it loses money at the most common shape. At export-derived rates
+a warm 330k turn is ~`$0.003`; forcing one edit through a read-only coordinator
+costs a brief turn, the subagent's uncached cold start (~`$0.0024` for 20k) and a
+review turn — ~`$0.0084`, **~2.8× the same edit done in place**.
+
+The ratio gets *worse* as the cache discount deepens, not better: the main turn
+benefits from cached reads while the subagent's first turn is all input-priced, so
+a cheaper context makes the fixed cold start a larger share. Delegation only
+breaks even once a job needs ~2.2 turns at 330k, so the prohibition makes every
+one-turn job pay the loss.
 
 It is also only half-enforceable: denying `edit`/`write` leaves `shell` and Code
 Mode able to write files, and closing those leaves the coordinator unable to
@@ -548,13 +567,17 @@ So the kit keeps the threshold rule and treats read-only as a **role**:
 - `plan-reviewer`, `code-reviewer`, `secure-triage` and `reuse-guru` deny `edit`
   and restrict `shell` — their output is a verdict, never a patch.
 - The coordinating session keeps edit rights.
-- `agent-roles.test.mjs` holds that line: every shipped agent must be a
-  `mode: subagent` with `edit` and `shell` denied, so a reviewer cannot quietly
-  gain write access.
+- `agent-roles.test.mjs` holds that line for the kit's own agents: every shipped
+  agent must be a `mode: subagent` with `edit` and `shell` denied.
 
-The edit-share measurement (how much editing happens in the coordinator versus
-subagents) belongs in the cost review, not in the kit: it is a usage metric, and
-the kit has no telemetry.
+**That test does not run in your repo.** It is kit-only-guarded, so an adopter
+gets the prose in the AGENTS.md block and nothing else — the block is never
+auto-applied either. Write your own check, or accept that the role split is a
+convention there.
+
+The edit-share measurement (editing in the coordinator versus subagents) belongs in
+the cost review, not in the kit: it is a usage metric, and the kit has no
+telemetry.
 
 What to do: nothing. If you ship your own builder subagent, the test only checks
 the kit's agents, so a writable agent of yours is fine.

@@ -36,24 +36,27 @@ const AGENTS_SECTION = `1. AGENTS.md — add:
    ## Cost: where work runs
    The session's whole context is re-sent on every turn, so a mechanical turn in a long
    chat is expensive whatever it returns.
-   - Delegate only when it is cheaper. A turn here costs roughly a third of its nominal
-     tokens (only part of the prefix is cached; the list cache-read price is a floor).
-     A fresh subagent's first turn pays ~1.2x. Below about 1.5-3.5 turns of the same
-     work (more in a small context) run it here — a single deliberate turn is cheaper in
-     main. Measure your real rate from the response cache_read token count, not the list price.
+   - Delegate only when it is cheaper. Price a turn from the usage export
+     (GET /console/api/v2/usage/export?range=30d, sum cost_usd / tokens), not from list
+     prices: a measured 330k turn is ~$0.003, while a fresh subagent's 20k cold start is
+     ~$0.0024 — a whole warm turn by itself. Break-even is ~2.2 turns at 330k, more in a
+     smaller context. Below that, do it here.
+   - Model choice is the cached-read price, not the input price: one model can bill 4.5x
+     another purely on cached read while input and output are close.
    - Exception: bulk reads and greps. Their output sits in this context and is re-read
      on every later turn; a subagent's reads die with it. Delegate those, and cap what
      it may read.
-   - Caches expire in 5 minutes (a 1-hour tier exists). A turn after an idle gap rewrites
-     the prefix at ~1.2x instead of ~0.34x, and a fresh subagent or chat is cold by
-     definition. A subagent that runs past that window can cost more than it saves:
-     keep working here while it runs.
+   - Caches expire in 5 minutes (a 1-hour tier exists). A turn after an idle gap re-bills
+     the cached prefix at input price — at 330k about $0.04, roughly 13x a normal turn.
+     A fresh subagent or chat is cold by definition, and one that runs past that window
+     can cost more than it saves: keep working here while it runs.
    - Keep decisions, design, judging a subagent's result and anything needing this
      conversation here. If the brief needs this conversation, it is not mechanical; if
      the report must be long, cap it ("failures only, under 20 lines").
    - Read-only is a role: reviewer, plan-reviewer and triage agents deny edits. The
      session doing the work keeps them — a read-only coordinator turns a one-line edit
-     into brief + run + review, which loses at one-turn jobs.
+     into brief + run + review, which loses at one-turn jobs. The kit's test for this
+     only covers the kit's own agents; nothing enforces it in your repo.
    ${'```'}
 
 `;

@@ -95,39 +95,52 @@ offline; it never blocks.
 A turn is priced by the session's whole context, not by its output. Mechanical
 work inside a long chat re-sends everything for a small result.
 
-- **Delegate only where it is a cash win, computed with the rate you actually
-  pay.** Published per model (`opencode /console/models`): cached read is
-  0.02–0.1× input, cached write 1.0–1.25× where charged, with 5-minute and
-  1-hour write tiers. But only part of the prefix is served from cache, so the
-  effective rate is `r_eff = cached_fraction × r + (1 − cached_fraction) × 1`,
-  and that is what the bill shows: this repo measured **0.34× input** at ~330k
-  (≈220k cached + 110k rewritten per turn), not 0.02×. So
-  `N* = 1 + (C_sub · w) / ((C_main − C_sub) · r_eff)`, which with
-  `C_sub ≈ 20k, w ≈ 1.2, r_eff ≈ 0.34` is ~1.4 turns at 200k, ~2 at 100k, ~3.5
-  at 50k. Below that the brief costs more than the work it moves: do it in main.
-  Every response's `opencode.tokens.cache_read` gives `r_eff` directly — measure
-  it rather than trusting the list price, which is a floor on the discount.
+- **Price from the usage export, never from list prices.** Sum `cost_usd` and
+  divide by the tokens billed: `GET /console/api/v2/usage/export?range=30d`.
+  A measured 30 days on DeepSeek V4.1 Flash came to **$0.0075 per 1M of context**
+  (~$0.003 a turn at 332k) against a $0.12/M input price — an effective rate of
+  ~0.06× input. Inferring from the list cache-read price gave $0.0134/turn, four
+  times too high, because the discount, the mix and the cache coverage all move
+  the effective rate. The response's `opencode.tokens.cache_read` is the other
+  ground truth; a list price is only a floor.
+- **Model choice is the cached-read price, not the input price.** The same 30 days
+  billed GLM 5.3 Flash at **$0.034 per 1M of context — 4.5× a DeepSeek session** —
+  because cached read was $0.03/M against $0.0024/M while input and output were
+  close. That single model line was 45% of the bill; moving it took the month from
+  ~$181 to ~$117. Compare cached read first when choosing a model.
+- **Delegate only where it is a cash win.** `N* = 1 + (C_sub · w) /
+  ((C_main − C_sub) · r_eff)`, and with the measured `r_eff ≈ 0.06`,
+  `C_sub ≈ 20k, w ≈ 1.2` that is ~2.2 turns at 330k, ~3 at 200k, ~6 at 100k.
+  A subagent's cold start (20k at input price, ~$0.0024) costs about as much as a
+  whole warm 330k turn (~$0.0025), so a one-turn delegation loses outright. The
+  deeper the cache discount, the worse delegation looks — do not reuse an old
+  break-even after a price change.
 - **Exception: reads that would keep costing.** A bulk grep, log dump or file
   survey enters main's prefix permanently and is re-read on every later turn; a
   subagent's reads die with it. Delegate those even at `N = 1` when they are
   large, and cap what the subagent is allowed to read.
-- **Caches expire in 5 minutes**; a 1-hour write tier exists (the usage payload
-  reports `cache_write_5m` and `cache_write_1h`). A turn after an idle gap
-  rewrites the prefix at write price: ~3.7× a normal turn at `r_eff = 0.34`,
-  not the 12× the list prices imply. At 200k that is roughly $0.024 extra —
-  more than the ~$0.013 a three-turn delegation saves here. Do the work in one
-  stretch instead of resuming a huge session once an hour.
+- **Caches expire in 5 minutes**; a 1-hour write tier exists (`cache_write_5m`,
+  `cache_write_1h`). A turn after an idle gap re-bills the cached part at input
+  price: at 332k roughly **$0.04 extra, about 13× a normal turn**. Do the work in
+  one stretch instead of resuming a huge session once an hour.
 - **Delegation can lose on the wait alone.** A subagent that runs past the 5-minute
-  TTL leaves this prefix unused, so the next turn here pays the rewrite instead
-  of the read. Launch one only if the job should finish inside the TTL, or keep
-  working here meanwhile — which refreshes the cache and is often the bigger win.
+  TTL leaves this prefix unused, so the next turn here pays that rewrite — about
+  ten times the ~$0.0036 a three-turn delegation saves. Launch one only if the job
+  should finish inside the TTL, or keep working here meanwhile, which refreshes
+  the cache and is often the bigger win.
+- **Turn-level beats token-level.** The output cuts (`--quiet`, `--brief`) are
+  worth fractions of a cent per use; the commit-time trigger and `--also` are
+  worth whole turns. Do not spend effort trimming output when a turn can be
+  removed instead.
 - **Read-only is a role, not a default.** `plan-reviewer`, `code-reviewer`,
   `secure-triage` and `reuse-guru` deny edits because their output is a verdict;
   the coordinating session keeps edit rights because a read-only coordinator
   turns every one-line edit into brief + run + review, which loses at `N = 1` —
   the most common shape. It is also only half-enforceable: a writable shell is a
   writable file, and closing that leaves the coordinator unable to diagnose
-  anything. `agent-roles.test.mjs` keeps the shipped reviewers read-only.
+  anything. `agent-roles.test.mjs` keeps the shipped reviewers read-only **in this
+  repo only** — it skips in an adopter's tree on purpose, so there the rule is
+  prose and nothing enforces it. Say that when writing release notes.
 - **Keep in the main session**: decisions, design, judging a subagent's result,
   anything that needs the conversation so far, and the final review.
 - Both sides grow: each main-session turn enlarges the window by roughly
