@@ -530,6 +530,35 @@ pays once.
 What to do: nothing. The flags are additive; the hooks pick up `--quiet` next
 time `install-hooks.mjs` runs.
 
+### 21. Read-only is a role, not a coordinator default
+
+A coordinator that cannot edit "must delegate every change" sounds like
+enforcement, but it loses money at the most common shape. On a 330k session here a
+turn costs ~`$0.0134`; forcing one edit through a read-only coordinator costs a
+brief turn, the subagent's cold start and a review turn — ~`$0.029`, **2.2× the
+same edit done in place**. Delegation only breaks even once a job needs ~1.4
+turns, so the prohibition makes every one-turn job pay the loss.
+
+It is also only half-enforceable: denying `edit`/`write` leaves `shell` and Code
+Mode able to write files, and closing those leaves the coordinator unable to
+diagnose anything.
+
+So the kit keeps the threshold rule and treats read-only as a **role**:
+
+- `plan-reviewer`, `code-reviewer`, `secure-triage` and `reuse-guru` deny `edit`
+  and restrict `shell` — their output is a verdict, never a patch.
+- The coordinating session keeps edit rights.
+- `agent-roles.test.mjs` holds that line: every shipped agent must be a
+  `mode: subagent` with `edit` and `shell` denied, so a reviewer cannot quietly
+  gain write access.
+
+The edit-share measurement (how much editing happens in the coordinator versus
+subagents) belongs in the cost review, not in the kit: it is a usage metric, and
+the kit has no telemetry.
+
+What to do: nothing. If you ship your own builder subagent, the test only checks
+the kit's agents, so a writable agent of yours is fine.
+
 ## Verify
 
 ```sh

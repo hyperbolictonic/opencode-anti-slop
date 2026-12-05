@@ -51,6 +51,9 @@ const AGENTS_SECTION = `1. AGENTS.md — add:
    - Keep decisions, design, judging a subagent's result and anything needing this
      conversation here. If the brief needs this conversation, it is not mechanical; if
      the report must be long, cap it ("failures only, under 20 lines").
+   - Read-only is a role: reviewer, plan-reviewer and triage agents deny edits. The
+     session doing the work keeps them — a read-only coordinator turns a one-line edit
+     into brief + run + review, which loses at one-turn jobs.
    ${'```'}
 
 `;

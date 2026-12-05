@@ -121,6 +121,13 @@ work inside a long chat re-sends everything for a small result.
   TTL leaves this prefix unused, so the next turn here pays the rewrite instead
   of the read. Launch one only if the job should finish inside the TTL, or keep
   working here meanwhile — which refreshes the cache and is often the bigger win.
+- **Read-only is a role, not a default.** `plan-reviewer`, `code-reviewer`,
+  `secure-triage` and `reuse-guru` deny edits because their output is a verdict;
+  the coordinating session keeps edit rights because a read-only coordinator
+  turns every one-line edit into brief + run + review, which loses at `N = 1` —
+  the most common shape. It is also only half-enforceable: a writable shell is a
+  writable file, and closing that leaves the coordinator unable to diagnose
+  anything. `agent-roles.test.mjs` keeps the shipped reviewers read-only.
 - **Keep in the main session**: decisions, design, judging a subagent's result,
   anything that needs the conversation so far, and the final review.
 - Both sides grow: each main-session turn enlarges the window by roughly
