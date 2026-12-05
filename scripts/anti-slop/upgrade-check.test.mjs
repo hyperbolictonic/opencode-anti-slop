@@ -11,7 +11,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-import { cachedLatest, compareVersions, upgradeState } from './upgrade-check.mjs';
+import { cachedLatest, compareVersions, hasAgentsProtocol, upgradeState } from './upgrade-check.mjs';
 
 const GATE = fileURLToPath(new URL('./upgrade-check.mjs', import.meta.url));
 const HOOKS = fileURLToPath(new URL('./install-hooks.mjs', import.meta.url));
@@ -117,6 +117,41 @@ test('CLI: hooks installed by this version are reported current (#88)', () => {
     const run = spawnSync(process.execPath, [GATE, '--offline'], { cwd: dir, encoding: 'utf8' });
     const output = `${run.stdout}\n${run.stderr}`;
     assert.doesNotMatch(output, /pre-push hook/, 'a freshly installed hook must count as current');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('hasAgentsProtocol: the marker wins, and pre-marker blocks still count', () => {
+  // The marker is the contract: the prose inside the block changes, so a check
+  // that greps the prose breaks the day the block is reworded (#88, #89 shape).
+  assert.equal(hasAgentsProtocol('## Anti-slop skills\n<!-- anti-slop:protocol v1 -->\n- something new\n'), true);
+  assert.equal(hasAgentsProtocol('<!-- anti-slop:protocol v2 -->\n'), true, 'version is not the point');
+
+  // Installs from before the marker: the heading is enough.
+  assert.equal(hasAgentsProtocol('## Anti-slop skills\n- run find-reuse\n'), true);
+
+  // Older still: the phrase pair those blocks always had.
+  assert.equal(
+    hasAgentsProtocol('Before creating anything: run find-reuse, then extend the match.'),
+    true,
+  );
+
+  assert.equal(hasAgentsProtocol(''), false);
+  assert.equal(hasAgentsProtocol('# Notes\n\nNothing about the kit here.\n'), false);
+});
+
+test('CLI: a marked AGENTS.md is reported as having the protocol, without its prose', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'antislop-agents-marker-'));
+  try {
+    mkdirSync(path.join(dir, '.git'), { recursive: true });
+    writeFileSync(
+      path.join(dir, 'AGENTS.md'),
+      '# Project\n\n## Anti-slop skills\n<!-- anti-slop:protocol v1 -->\n- reworded rules\n',
+    );
+    const run = spawnSync(process.execPath, [GATE, '--offline'], { cwd: dir, encoding: 'utf8' });
+    const output = `${run.stdout}\n${run.stderr}`;
+    assert.doesNotMatch(output, /no before-you-build protocol/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -610,6 +610,33 @@ A red check that cannot be fixed is worse than no check: it trains people to
 ignore the next one, which is exactly what happened with the hook false positive
 in 0.7.3.
 
+### 23. The AGENTS.md protocol is detected by a marker, not by its prose
+
+`upgrade-check` decided whether a repo had the protocol block by grepping two
+literal phrases from inside it (`find-reuse`, "before creating anything"). That is
+the same defect as #88 and #89 in a third place: the check encodes the current
+wording, so rewording the block — which 0.7.1 did — makes every adopter look like
+they are missing it.
+
+The paste block now carries an explicit marker, and detection accepts three
+signals, newest first:
+
+```markdown
+## Anti-slop skills
+<!-- anti-slop:protocol v1 — keep this line; upgrade-check looks for it -->
+```
+
+1. `<!-- anti-slop:protocol … -->` — current installs;
+2. the `## Anti-slop skills` heading — installs from before the marker;
+3. the old phrase pair — older still.
+
+So existing pastes keep counting as current, and the marker survives any future
+rewording. If you edit the block, keep the marker line: it is the contract, not a
+comment.
+
+What to do: re-paste the block when convenient to pick up the marker. Nothing
+breaks if you do not — the heading fallback covers installs that predate it.
+
 ## Verify
 
 ```sh

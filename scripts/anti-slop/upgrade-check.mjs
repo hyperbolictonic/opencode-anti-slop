@@ -31,6 +31,26 @@ export function compareVersions(a, b) {
   return 0;
 }
 
+/** The marker the paste block carries. Stable on purpose: detection must not
+ * depend on the prose inside the block, which changes (#88 and #89 were both a
+ * check that encoded a shape and then met a different one). */
+export const AGENTS_MARKER = /<!--\s*anti-slop:protocol\b/i;
+
+/**
+ * True when AGENTS.md carries the kit's protocol block.
+ *
+ * Three signals, newest first: the explicit marker (current), the block heading
+ * (installs from before the marker), then the phrase pair those blocks always
+ * contained (older still). The marker is what the installer now writes; the other
+ * two keep existing repos from being told their block is missing.
+ */
+export function hasAgentsProtocol(text) {
+  if (!text) return false;
+  if (AGENTS_MARKER.test(text)) return true;
+  if (/^##\s+Anti-slop skills\b/im.test(text)) return true;
+  return /find-reuse/i.test(text) && /before creating anything/i.test(text);
+}
+
 /** Pure upgrade state from the facts the caller gathered. */
 export function upgradeState({ installed, latest, agentsProtocol, hooks }) {
   const behind = !installed || (latest ? compareVersions(installed, latest) < 0 : false);
@@ -126,7 +146,7 @@ function main() {
   const state = upgradeState({
     installed,
     latest,
-    agentsProtocol: /find-reuse/i.test(agents) && /before creating anything/i.test(agents),
+    agentsProtocol: hasAgentsProtocol(agents),
     hooks: {
       preCommit: /reuse-scope/.test(preCommit) && /check-surfaces/.test(preCommit),
       // Two shapes are current: the batched runner (0.7.1+) and the enumerated

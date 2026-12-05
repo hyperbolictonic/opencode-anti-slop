@@ -15,6 +15,7 @@
 const AGENTS_SECTION = `1. AGENTS.md — add:
    ${'```markdown'}
    ## Anti-slop skills
+   <!-- anti-slop:protocol v1 — keep this line; upgrade-check looks for it -->
    - Before creating any new component, hook, or utility: load the \`reuse-before-create\` skill.
    - When building/refactoring React UI: load \`react-composition-patterns\`.
    - When touching state/effects/memo/context: load \`react-state-and-effects\`.
