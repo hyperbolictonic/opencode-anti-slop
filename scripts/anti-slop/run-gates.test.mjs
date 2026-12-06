@@ -12,6 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { extraGates, GATES, gatesDecision, treeHash } from './run-gates.mjs';
+import { claimMatchesPath, claimsTouching, loadClaims } from './claims.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -223,6 +224,95 @@ test('CLI: a failure on a moving tree is reported as unmeasurable, not red', () 
     const run = spawnSync(process.execPath, [path.join(HERE, 'run-gates.mjs'), '--force'], { cwd: dir, encoding: 'utf8' });
     assert.equal(run.status, 0, 'a false red would cost a turn; no verdict is the contract');
     assert.match(run.stdout, /failed on the moving tree/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+const CLAIMS_GATE = fileURLToPath(new URL('./claims.mjs', import.meta.url));
+
+/** One owner file in .anti-slop/claims, as the writer would leave it. */
+function writeClaim(dir, owner, claims, extra = {}) {
+  const folder = path.join(dir, '.anti-slop', 'claims');
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(path.join(folder, `${owner}.json`), JSON.stringify({ version: 1, owner, claims, ...extra }));
+}
+
+test('claims: expired entries are ignored and malformed files are reported, never thrown', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'antislop-claims-'));
+  try {
+    const now = Date.now();
+    writeClaim(root, 'ses_live', [{ paths: ['src/a.ts'], expiresAt: new Date(now + 3_600_000).toISOString() }]);
+    writeClaim(root, 'ses_old', [{ paths: ['src/b.ts'], expiresAt: new Date(now - 1000).toISOString() }]);
+    mkdirSync(path.join(root, '.anti-slop', 'claims'), { recursive: true });
+    writeFileSync(path.join(root, '.anti-slop', 'claims', 'broken.json'), '{nope');
+
+    const { claims, errors } = loadClaims(root, now);
+    assert.equal(claims.length, 1);
+    assert.equal(claims[0].owner, 'ses_live');
+    assert.equal(errors.length, 1);
+    assert.match(errors[0], /not valid JSON/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('claims: a path matches exactly, as a directory, or as a glob', () => {
+  assert.equal(claimMatchesPath('src/a.ts', 'src/a.ts'), true);
+  assert.equal(claimMatchesPath('src/features', 'src/features/x/y.ts'), true);
+  assert.equal(claimMatchesPath('src/**/*.tsx', 'src/a/b/Dialog.tsx'), true);
+  assert.equal(claimMatchesPath('src/a.ts', 'src/ab.ts'), false);
+  assert.equal(claimMatchesPath('src/a.ts', 'src/a.ts.bak'), false);
+});
+
+test('claims: a session is not warned about its own claim', () => {
+  const claim = { owner: 'ses_me', handle: 'me', paths: ['src/**'] };
+  assert.equal(claimsTouching([claim], ['src/a.ts'], 'ses_me').length, 0);
+  assert.equal(claimsTouching([claim], ['src/a.ts'], 'ses_other').length, 1);
+  assert.equal(claimsTouching([claim], ['docs/x.md'], 'ses_other').length, 0);
+});
+
+test('CLI: claims --check skips the owner and stays exit 0', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'antislop-claims-cli-'));
+  try {
+    writeClaim(root, 'ses_other', [{ paths: ['src/features'], expiresAt: new Date(Date.now() + 600_000).toISOString() }]);
+    const foreign = spawnSync(process.execPath, [CLAIMS_GATE, '--check', 'src/features/x.ts'], { cwd: root, encoding: 'utf8' });
+    assert.equal(foreign.status, 0);
+    assert.match(foreign.stdout, /\[claim\] ses_other/);
+
+    const self = spawnSync(process.execPath, [CLAIMS_GATE, '--check', 'src/features/x.ts', '--owner', 'ses_other'], { cwd: root, encoding: 'utf8' });
+    assert.equal(self.status, 0);
+    assert.doesNotMatch(self.stdout, /\[claim\]/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('CLI: --staged warns about a foreign claim and is still exit 0', () => {
+  const { dir, git } = tempRepo({ 'src/a.ts': 'const a = 1;\nvoid a;\n' });
+  try {
+    writeFileSync(path.join(dir, 'src/a.ts'), 'const a = 2;\nvoid a;\n');
+    git(['add', 'src/a.ts']);
+    writeClaim(dir, 'ses_other', [{ paths: ['src/**'], expiresAt: new Date(Date.now() + 600_000).toISOString() }]);
+
+    const run = spawnSync(process.execPath, [path.join(HERE, 'run-gates.mjs'), '--staged', '--owner', 'ses_me'], { cwd: dir, encoding: 'utf8' });
+    assert.equal(run.status, 0, `${run.stdout}\n${run.stderr}`);
+    assert.match(run.stdout, /\[claim\] ses_other is editing src\/\*\*/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('CLI: an unreadable claim file does not fail --staged', () => {
+  const { dir, git } = tempRepo({ 'src/a.ts': 'const a = 1;\nvoid a;\n' });
+  try {
+    writeFileSync(path.join(dir, 'src/a.ts'), 'const a = 3;\nvoid a;\n');
+    git(['add', 'src/a.ts']);
+    mkdirSync(path.join(dir, '.anti-slop', 'claims'), { recursive: true });
+    writeFileSync(path.join(dir, '.anti-slop', 'claims', 'broken.json'), 'not json');
+
+    const run = spawnSync(process.execPath, [path.join(HERE, 'run-gates.mjs'), '--staged'], { cwd: dir, encoding: 'utf8' });
+    assert.equal(run.status, 0, `${run.stdout}\n${run.stderr}`);
+    assert.match(run.stderr, /ignoring 1 unreadable claim file/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

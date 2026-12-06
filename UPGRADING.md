@@ -873,7 +873,50 @@ An uncommitted upgrade is indistinguishable from an adopter edit to the next man
 
 What to do: nothing required. Run `npx opencode-anti-slop@latest --hooks` once if you want the simplified pre-commit hook; the old one still works.
 
-### 32. Verify
+### 32. Session claims, read side only (EXPERIMENTAL)
+
+Two sessions sharing a checkout need to know what the other is editing, but a lock would be the wrong shape: the kit's rule is that cross-session state never blocks. This ships the **reader**, not the writer.
+
+Format (v1), one file per owner so two sessions cannot lose each other's writes:
+
+```
+.anti-slop/claims/<sha256(owner)[:12]>.json
+```
+
+```json
+{
+  "version": 1,
+  "owner": "ses_abc123",
+  "handle": "cost-session",
+  "updatedAt": "2026-12-06T14:03:00Z",
+  "claims": [
+    {
+      "paths": ["src/features/billing/**", "src/components/InvoiceDialog.tsx"],
+      "note": "billing slice",
+      "expiresAt": "2026-12-06T14:12:00Z"
+    }
+  ]
+}
+```
+
+`claims.mjs` validates it, ignores expired entries silently, reports an unreadable file once, and matches a claimed path as an exact file, a directory prefix, or a glob. `--list` shows live claims; `--check <paths>` shows the ones covering those paths; `--json` gives either to a harness. `--owner` (or `ANTI_SLOP_OWNER`) skips the caller's own claims.
+
+Integration: `run-gates --staged` (and therefore the pre-commit hook) prints one advisory line per *live foreign* claim that covers a staged file:
+
+```
+[claim] cost-session is editing src/features/billing/** (expires in 4m); overlaps src/features/billing/x.tsx
+```
+
+Rules, both sides:
+
+- the kit **never** writes, prunes or deletes a claim, never changes an exit code because of one, never treats one as permission to skip a gate, and never includes claims in the tree hash or skip state;
+- the writer (Agent_ in the reference setup) claims the slice it edits, not the repo, refreshes every 1–2 minutes, uses a TTL of at most 10 minutes, releases on commit or exit, and writes only its own file.
+
+The authoritative concurrency check remains the settled-tree hash. A claim is coordination; the hash is measurement validity. `.anti-slop/` is gitignored and excluded from that hash, so claim writes cannot themselves cause "tree changed".
+
+What to do: nothing. No claims means no warnings, and the reader is inert without the directory. The schema may change while this is experimental; unknown fields are ignored.
+
+### 33. Verify
 
 ```sh
 node scripts/anti-slop/upgrade-check.mjs

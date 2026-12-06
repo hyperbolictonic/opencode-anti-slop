@@ -22,6 +22,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { gateArgs } from './cli.mjs';
+import { claimsTouching, formatClaim, loadClaims } from './claims.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -63,12 +64,19 @@ export function stagedFiles(root = process.cwd()) {
  * run; reports never fail it. It lives here, and the hook calls `--staged`, so
  * a manual run and the commit cannot drift apart.
  */
-function runStaged(root) {
+function runStaged(root, owner = null) {
   const files = stagedFiles(root);
   if (files.length === 0) {
     console.log('[gates] nothing staged outside scripts/anti-slop; skipping.');
     return 0;
   }
+  // EXPERIMENTAL, advisory only: warn when another session's claim covers what
+  // is staged. Never blocks; a claim is coordination, not a lock.
+  const { claims, errors } = loadClaims(root);
+  if (errors.length > 0) {
+    console.error(`[warn] ignoring ${errors.length} unreadable claim file(s) under .anti-slop/claims.`);
+  }
+  for (const claim of claimsTouching(claims, files, owner)) console.log(formatClaim(claim));
   const steps = [
     { label: 'modularity check on staged files', script: 'check-modularity.mjs', args: files, blocking: true },
     { label: 'docs check on staged files', script: 'check-docs.mjs', args: files, blocking: true },
@@ -296,12 +304,13 @@ function main() {
   const { args } = gateArgs({
     argv: process.argv.slice(2),
     usage:
-      'Usage: node run-gates.mjs [--force] [--verbose] [--list] [--json] [--hook] [--staged]\n' +
+      'Usage: node run-gates.mjs [--force] [--verbose] [--list] [--json] [--hook] [--staged [--owner <id>]]\n' +
       'Runs every blocking gate in one command; skips when the tree is unchanged\n' +
       'since the last passing run. --staged runs exactly the pre-commit set on staged\n' +
-      'files, so a session can verify what it is about to commit. Scan roots come from\n' +
+      'files (and warns about live session claims, EXPERIMENTAL, never blocking), so a\n' +
+      'session can verify what it is about to commit. Scan roots come from\n' +
       'anti-slop.config.json. A tree that changes during the run gets no verdict.',
-    spec: { '--force': 'flag', '--verbose': 'flag', '--list': 'flag', '--json': 'flag', '--hook': 'flag', '--staged': 'flag' },
+    spec: { '--force': 'flag', '--verbose': 'flag', '--list': 'flag', '--json': 'flag', '--hook': 'flag', '--staged': 'flag', '--owner': 'string' },
     defaults: {},
     allowPositionals: false,
   });
@@ -318,7 +327,9 @@ function main() {
   ];
   const selected = args.hook ? allGates.filter((gate) => gate.hook !== false) : allGates;
 
-  if (args.staged) process.exit(runStaged(process.cwd()));
+  if (args.staged) {
+    process.exit(runStaged(process.cwd(), args.owner || process.env.ANTI_SLOP_OWNER || null));
+  }
 
   if (args.list) {
     for (const gate of selected) {

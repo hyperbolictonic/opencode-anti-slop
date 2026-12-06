@@ -623,6 +623,11 @@ scripts/anti-slop/
                                 (PowerShell round-trip mojibake), BOMs, and
                                 corruption that is still valid UTF-8 —
                                 control pictures, LRM/RLM marks, U+FFFD.
+  claims.mjs                    EXPERIMENTAL read side of the session claim
+                                protocol: live claims under .anti-slop/claims/,
+                                expiry and glob matching, --list / --check --json.
+                                The kit never writes, prunes or gates on a claim;
+                                the writer is whatever harness can see sessions.
   run-gates.mjs                 One batched entry point for the blocking gates:
                                 runs them in order, prints one line on success,
                                 and skips when the tree is unchanged since the
@@ -632,7 +637,10 @@ scripts/anti-slop/
                                 violations elsewhere never block a push.
                                 --staged runs exactly the pre-commit set on
                                 staged files, for a manual check before commit.
-                                A tree that changes during the run gets no
+                                It also prints live session claims that touch a
+                                staged file (EXPERIMENTAL, advisory, never
+                                blocking; --owner or ANTI_SLOP_OWNER skips your
+                                own). A tree that changes during the run gets no
                                 verdict: "tree changed during the run" instead of
                                 a red that another session caused.
   run-project-checks.mjs        Pre-push project checks: lockfile-based

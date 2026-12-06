@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 48 files, 207 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 49 files, 214 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (207)
+## Modules (214)
 
 | File | Export | When to use |
 |---|---|---|
@@ -55,6 +55,13 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/check-ui-guidelines.mjs` | `applySeverity` | Apply config severities; `off` rules are skipped, default is warn. |
 | `anti-slop/check-ui-guidelines.mjs` | `collectFindings` | All findings under a scan root, with severities applied. |
 | `anti-slop/check-ui-guidelines.mjs` | `vendorIgnorePaths` | Vendor roots detected from a marker, never guessed from a folder name. |
+| `anti-slop/claims.mjs` | `normaliseClaimPath` | Slash-normalised, `./`-stripped, trailing-slash-free path. |
+| `anti-slop/claims.mjs` | `claimMatchesPath` | True when a claimed path covers a file: an exact file, a directory, or a glob. |
+| `anti-slop/claims.mjs` | `loadClaims` | Live claims under `root`. Expired entries are skipped silently (a crashed |
+| `anti-slop/claims.mjs` | `claimsTouching` | Claims that cover at least one of `files`. `owner` is the caller's own id; |
+| `anti-slop/claims.mjs` | `formatClaim` | One advisory line: who is working where, and what overlaps. |
+| `anti-slop/claims.mjs` | `CLAIMS_DIR` | Directory holding one claim file per owner, repo-relative. |
+| `anti-slop/claims.mjs` | `CLAIMS_VERSION` | The only schema this reader understands. |
 | `anti-slop/cli.mjs` | `parseFlags` | Parse CLI flags uniformly across gate scripts. |
 | `anti-slop/cli.mjs` | `bootstrapGate` | Common gate bootstrap: handle -h/--help with `usage`, parse flags per `spec`, |
 | `anti-slop/cli.mjs` | `collectPathFiles` | Resolve explicit path arguments (files or directories) into { full, rel } |
