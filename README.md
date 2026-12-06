@@ -588,6 +588,12 @@ scripts/anti-slop/
                                 ellipsis, drag affordance, reduced motion, intl,
                                 min-w-0, bulk class lists). Warn by default;
                                 per-rule error/off.
+  check-chrome.mjs             Presentation contract: a dialog declares
+                                @chrome <role> (or custom(<reason>)) and the repo
+                                maps each role to the shell that must build it.
+                                Warn-first, config-driven, inert without
+                                chrome.roles. `--report` groups the inventory by
+                                role; `chrome.shell-structure` is opt-in.
   check-baseline-growth.mjs     Ratchet guard: fails when the committed
                                 anti-slop.baseline.json records more accepted
                                 debt than at the base revision (merge base,
@@ -760,6 +766,16 @@ your tuning. Editor autocomplete:
   `--update-baseline` records current error counts so adoption needs no cleanup
   PR. Judgement rules and the MIT attribution (Vercel Web Interface Guidelines,
   pinned commit `434b7f9`) live in [docs/UI-REVIEW.md](docs/UI-REVIEW.md).
+- **`chrome`** — the presentation contract for dialogs. `roles` maps a
+  `@chrome <role>` declaration to the shell that must build it
+  (`{ "confirm": { "shell": "components/ui/ConfirmDialog" } }`); `custom` can set
+  `reasonRequired`. `require` (scan-relative globs) or the default auto-detection
+  (files importing/rendering `primitive`, default `DialogContent`) chooses which
+  files must declare; `ignore` exempts shells and wrapper-only pages. Rules are
+  `warn` by default, `off` for `chrome.shell-structure`; promote them in
+  `chrome.rules`. `--report` prints the inventory grouped by role. No `roles`, no
+  contract, and the gate is inert. The vocabulary is the repo's; the kit only
+  owns the mechanism.
 - **`gates`** — `extra`: repo-owned gates that run inside the same batch as the
   kit gates. Each entry is `{ "name", "script", "args"?, "hook"? }`; `script` is
   repo-relative and runs with the same node binary, so no shell quoting. They

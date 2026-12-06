@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 47 files, 202 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 48 files, 206 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (202)
+## Modules (206)
 
 | File | Export | When to use |
 |---|---|---|
@@ -29,6 +29,10 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/check-affordances.mjs` | `findCollisions` | Capabilities declared by more than one file, with all the claimants. |
 | `anti-slop/check-affordances.mjs` | `untagged` | Untagged implementations minus the paths the repo has allowlisted. |
 | `anti-slop/check-affordances.mjs` | `SIGNATURES` | Interaction implementations worth owning once. Patterns match source, not JSX usage. |
+| `anti-slop/check-chrome.mjs` | `parseChromeTag` | Read `@chrome <role>` or `@chrome custom(<reason>)` from a file. Returns |
+| `anti-slop/check-chrome.mjs` | `chromeSeverity` | Severity for one rule; anything unrecognised keeps the rule's default. |
+| `anti-slop/check-chrome.mjs` | `analyseChromeFile` | Check one file against the contract. `required` is decided by the caller |
+| `anti-slop/check-chrome.mjs` | `CHROME_RULES` | Default severity per rule. Structure checking is opt-in because the marker |
 | `anti-slop/check-class-literals.mjs` | `normaliseClassList` | Sort tokens so `a b` and `b a` are the same literal; drop interpolations. |
 | `anti-slop/check-class-literals.mjs` | `extractClassLiterals` | Normalised className literals in one source: [{ value, line }]. |
 | `anti-slop/check-docs-links.mjs` | `repoMarkdownFiles` | Repo-relative .md files, excluding tooling and generated noise. |

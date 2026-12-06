@@ -800,7 +800,57 @@ tweaks.
 What to do: nothing. Existing behaviour is unchanged; `--preflight` and
 `/preflight` are opt-in, and the AGENTS.md block now has the one-line rule.
 
-### 30. Verify
+### 30. `@chrome`: the presentation contract, with the vocabulary left to the repo
+
+`bot_factory_electron` proved the split on 17 modals: declaration is deterministic, taste is review. The kit now ships the mechanism and not the vocabulary.
+
+A dialog declares a role:
+
+```ts
+/**
+ * Delete a session.
+ * @surface session.delete - Delete a conversation.
+ * @chrome confirm
+ */
+```
+
+and the repo maps roles to shells:
+
+```json
+{
+  "chrome": {
+    "src": "src",
+    "roles": {
+      "confirm": { "shell": "components/ui/ConfirmDialog" },
+      "form":    { "shell": "components/ui/CreateDialog" },
+      "detail":  { "shell": "components/ui/DialogShell" },
+      "review":  { "shell": "components/ui/DialogShell" },
+      "custom":  { "reasonRequired": true }
+    },
+    "ignore": ["components/ui/**"],
+    "rules": { "chrome.declared": "error" }
+  }
+}
+```
+
+Rules, all source-decidable and `warn` by default:
+
+- `chrome.declared` — a file that uses the primitive (default `DialogContent`), or matches `chrome.require`, declares a role;
+- `chrome.role-known` — the role exists in `chrome.roles`;
+- `chrome.shell-import` — a role with `shell` imports or renders that shell;
+- `chrome.custom-reason` — a role with `reasonRequired` carries `@chrome custom(<why>)`;
+- `chrome.wrapper-copy` — a file that uses a shell does not also copy the primitive (the bug that produced 17 dialogs with three chromes);
+- `chrome.shell-structure` — **off by default**: on configured shells, require a header marker, a footer marker and a scroll class. The names are design-system-specific, so it ships with shadcn-style defaults and does nothing until you enable it and set `chrome.shellStructure`.
+
+Wrapper-only files (imports a shell, renders no primitive) are exempt from `chrome.declared`: their chrome comes from the shell. `ignore` uses the kit's scan-relative glob convention. `--report` prints the inventory grouped by role with `file:line` and custom reasons.
+
+No `chrome.roles`, no contract, and the gate is inert — so upgrading cannot break an adopter.
+
+What deliberately did **not** go upstream: the JSX-skeleton duplicate arm (a ~20-token header/body/footer window fires on every card list, and the contract removes the failure it targeted), opacity-normalised class literals (`border-border` vs `/60` is often deliberate), and `ui.nested-surface` (needs the surface graph, not a line scan). They stay local until a second repo has labels to tune against.
+
+What to do: nothing, unless you want the contract. Start with `chrome.declared` as a warning, tag the existing dialogs, then promote it to `error`. Keep structural taste with the reviewer.
+
+### 31. Verify
 
 ```sh
 node scripts/anti-slop/upgrade-check.mjs
