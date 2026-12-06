@@ -40,9 +40,61 @@ export const GATES = [
   { name: 'surfaces', script: 'check-surfaces.mjs' },
   { name: 'affordances', script: 'check-affordances.mjs' },
   { name: 'ui-guidelines', script: 'check-ui-guidelines.mjs' },
+  { name: 'baseline-growth', script: 'check-baseline-growth.mjs' },
 ];
 
 const STATE_FILE = path.join('.anti-slop', 'gates.json');
+
+/**
+ * Repo-owned gates from `anti-slop.config.json` `gates.extra`:
+ * `{ name, script, args?, hook? }`. `script` is repo-relative and runs with the
+ * same node binary, so there is no shell quoting and no Windows path surprise.
+ *
+ * This is how a repo keeps a local check (a design contract, a generated-code
+ * guard) inside the same batch as the kit gates without editing the vendored
+ * runner, which `kit-files.json` would reset on the next upgrade.
+ */
+export function extraGates(root = process.cwd()) {
+  const file = path.join(root, 'anti-slop.config.json');
+  if (!existsSync(file)) return { gates: [], errors: [] };
+  let config;
+  try {
+    config = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+  } catch {
+    return { gates: [], errors: ['anti-slop.config.json is not valid JSON'] };
+  }
+  const list = config?.gates?.extra;
+  if (list === undefined) return { gates: [], errors: [] };
+  if (!Array.isArray(list)) return { gates: [], errors: ['gates.extra must be an array'] };
+
+  const gates = [];
+  const errors = [];
+  for (const [index, entry] of list.entries()) {
+    if (!entry || typeof entry !== 'object' || typeof entry.name !== 'string' || typeof entry.script !== 'string') {
+      errors.push(`gates.extra[${index}] needs a name and a script`);
+      continue;
+    }
+    const abs = path.resolve(root, entry.script);
+    const rel = path.relative(root, abs);
+    if (rel.startsWith('..') || path.isAbsolute(rel)) {
+      errors.push(`gates.extra[${index}] (${entry.name}) points outside the repo: ${entry.script}`);
+      continue;
+    }
+    if (!existsSync(abs)) {
+      errors.push(`gates.extra[${index}] (${entry.name}) script not found: ${entry.script}`);
+      continue;
+    }
+    gates.push({
+      name: entry.name,
+      script: entry.script.replace(/\\/g, '/'),
+      abs,
+      args: Array.isArray(entry.args) ? entry.args.map(String) : [],
+      hook: entry.hook !== false,
+      extra: true,
+    });
+  }
+  return { gates, errors };
+}
 
 const gitIn = (root, args) => {
   const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
@@ -95,6 +147,14 @@ export function treeHash(root = process.cwd()) {
       hash.update(`g:${gate.script}:missing\n`);
     }
   }
+  for (const gate of extraGates(root).gates) {
+    try {
+      const stat = statSync(gate.abs);
+      hash.update(`x:${gate.name}:${stat.size}:${stat.mtimeMs}\n`);
+    } catch {
+      hash.update(`x:${gate.name}:missing\n`);
+    }
+  }
   return hash.digest('hex');
 }
 
@@ -140,10 +200,24 @@ function main() {
     allowPositionals: false,
   });
 
-  const selected = args.hook ? GATES.filter((gate) => gate.hook !== false) : GATES;
+  const extras = extraGates();
+  if (extras.errors.length > 0) {
+    for (const error of extras.errors) console.error(`[x] ${error}`);
+    console.error('    gates.extra entries must name a repo-relative script that exists.');
+    process.exit(1);
+  }
+  const allGates = [
+    ...GATES.map((gate) => ({ ...gate, abs: path.join(HERE, gate.script) })),
+    ...extras.gates,
+  ];
+  const selected = args.hook ? allGates.filter((gate) => gate.hook !== false) : allGates;
 
   if (args.list) {
-    for (const gate of selected) console.log(`${gate.name}\t${gate.script}${gate.hook === false ? '\t(full run only)' : ''}`);
+    for (const gate of selected) {
+      const source = gate.extra ? 'repo' : 'kit';
+      const scope = gate.hook === false ? '\t(full run only)' : '';
+      console.log(`${gate.name}\t${gate.script}\t(${source})${scope}`);
+    }
     process.exit(0);
   }
 
@@ -164,8 +238,10 @@ function main() {
 
   const started = Date.now();
   for (const gate of selected) {
-    const script = path.join(HERE, gate.script);
-    const result = spawnSync(process.execPath, [script], { cwd: process.cwd(), encoding: 'utf8' });
+    const result = spawnSync(process.execPath, [gate.abs, ...(gate.args ?? [])], {
+      cwd: process.cwd(),
+      encoding: 'utf8',
+    });
     if (result.status !== 0) {
       // Print the failing gate in full: the summary line is for success only.
       process.stdout.write(result.stdout ?? '');

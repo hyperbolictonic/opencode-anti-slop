@@ -717,7 +717,57 @@ missing, prints the gap once with the exact line to add:
 The installer still never edits `AGENTS.md`. A repo with no `AGENTS.md` gets no
 note, because the paste-block instructions already cover that case.
 
-### 28. Verify
+### 28. Repo-owned gates, and a baseline that cannot silently grow
+
+Two additions that let a repo extend the batch without editing the vendored
+runner, and close the one hole the ratchet left.
+
+**`gates.extra`.** `run-gates.mjs` reads `anti-slop.config.json`:
+
+```json
+{
+  "gates": {
+    "extra": [
+      { "name": "ui-contract", "script": "scripts/check-ui-contract.mjs", "args": ["--staged"] }
+    ]
+  }
+}
+```
+
+Entries are `{ name, script, args?, hook? }`; `script` is repo-relative and runs
+with the same node binary, so there is no shell quoting and no Windows path
+surprise. They appear in `--list` as `(repo)`, run after the kit gates, fail the
+batch like a built-in, and participate in the unchanged-tree skip (the config and
+each script are in the fingerprint). An entry that points outside the repo,
+omits a name, or names a missing script fails the run instead of being skipped
+silently.
+
+This is the answer to "`scripts/anti-slop/*` is checksummed, so I cannot add a
+check": keep the check outside that directory and register it here. It also means
+a repo-specific gate rides the same batched turn as everything else.
+
+**`baseline-growth`.** `baselineGate` already refuses to *write* a larger
+baseline without `--force`, but a hand edit or a forced update could still land,
+and no gate compared the committed file against the branch point. The new gate
+does exactly that:
+
+- base is `--base <rev>`, else the merge base with the upstream branch, else
+  `HEAD~1`;
+- totals are compared per section (numbers, `{ kind: count }` maps, and identity
+  lists all count correctly);
+- growth fails, naming each section and its delta; shrink passes;
+- no baseline, no parent/upstream, a missing base blob (shallow clone) or an
+  unparsable base is **reported and passes**, never a false failure.
+
+For PR checks in CI, check out with full history (`fetch-depth: 0`) so the merge
+base exists; without it the gate says it cannot compare and stays green, which is
+honest but not useful.
+
+What to do: nothing unless you want a local gate (add `gates.extra`) or rely on
+the ratchet (the new gate is in the batch automatically). Do not grow the
+baseline to absorb new debt; that is the one thing it exists to prevent.
+
+### 29. Verify
 
 ```sh
 node scripts/anti-slop/upgrade-check.mjs

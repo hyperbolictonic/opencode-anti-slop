@@ -29,7 +29,7 @@ export function scanExtensions(config) {
   return null;
 }
 
-const KNOWN_SECTIONS = new Set(['duplicates', 'modularity', 'docs', 'imports', 'classLiterals', 'encoding', 'review', 'scan', 'surfaces', 'affordances', 'uiGuidelines', 'reuse', 'output', '$schema', '_comment']);
+const KNOWN_SECTIONS = new Set(['duplicates', 'modularity', 'docs', 'imports', 'classLiterals', 'encoding', 'review', 'scan', 'surfaces', 'affordances', 'uiGuidelines', 'reuse', 'gates', 'output', '$schema', '_comment']);
 
 /** Keys each section accepts. Anything else is a typo or an attempt to tune
  * the gate away; either way it must not be ignored silently. */
@@ -46,6 +46,7 @@ const KNOWN_SECTION_KEYS = {
   affordances: new Set(['src', 'reportPath', 'allow']),
   uiGuidelines: new Set(['src', 'rules', 'ignorePaths', 'bulkClassTokens']),
   reuse: new Set(['src', 'candidates', 'decisionModels', 'guruModels', 'endpoint', 'apiKeyEnv', 'apiKey', 'enabled', 'autonomy', 'embedding']),
+  gates: new Set(['extra']),
 };
 
 /** Keys `reuse.embedding` accepts; `model` is the back-compatible singular

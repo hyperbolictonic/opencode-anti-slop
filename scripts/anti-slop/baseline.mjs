@@ -111,6 +111,47 @@ export function compareSets(current, baselineItems) {
   return { added, removed };
 }
 
+/**
+ * Total units a baseline section records. A section is `{ files: {...}, ... }`
+ * where a file's value is a count, a `{ kind: count }` map, or a list of
+ * identities (cycles): numbers sum, objects sum their kinds, arrays count
+ * entries. Anything else counts as zero rather than throwing on a hand-edited
+ * baseline.
+ */
+export function baselineTotals(baseline = {}) {
+  const totals = {};
+  for (const [section, data] of Object.entries(baseline ?? {})) {
+    if (section === '_comment') continue;
+    const files = data?.files ?? {};
+    totals[section] = Object.values(files).reduce((sum, value) => {
+      if (Array.isArray(value)) return sum + value.length;
+      if (value && typeof value === 'object') {
+        return sum + Object.values(value).reduce((n, count) => n + (Number(count) || 0), 0);
+      }
+      return sum + (Number(value) || 0);
+    }, 0);
+  }
+  return totals;
+}
+
+/**
+ * Compare two committed baseline snapshots. This is the PR invariant the
+ * ratchet needs: `baselineGate` refuses to *write* a larger baseline unless
+ * `--force`, but a hand edit or a forced update still lands, and nothing
+ * compares the result against the merge base. Growth here means accepted debt
+ * increased, which is exactly what the baseline is supposed to prevent.
+ */
+export function baselineDelta(base, current) {
+  const before = baselineTotals(base);
+  const after = baselineTotals(current);
+  const sections = [...new Set([...Object.keys(before), ...Object.keys(after)])]
+    .sort()
+    .map((section) => ({ section, before: before[section] ?? 0, after: after[section] ?? 0 }))
+    .filter((entry) => entry.before !== 0 || entry.after !== 0);
+  const grew = sections.filter((entry) => entry.after > entry.before);
+  return { sections, grew };
+}
+
 /** Total of a per-file map: numbers, or per-kind objects when kindCounts. */
 function sectionTotal(files, kindCounts) {
   return Object.values(files ?? {}).reduce(

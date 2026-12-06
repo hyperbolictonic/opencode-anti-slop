@@ -575,6 +575,11 @@ scripts/anti-slop/
                                 ellipsis, drag affordance, reduced motion, intl,
                                 min-w-0, bulk class lists). Warn by default;
                                 per-rule error/off.
+  check-baseline-growth.mjs     Ratchet guard: fails when the committed
+                                anti-slop.baseline.json records more accepted
+                                debt than at the base revision (merge base,
+                                else HEAD~1). A shallow clone is reported, not
+                                failed.
   check-modularity.mjs          Monolith gate: file >500 / function >80 lines,
                                 class >10 methods. Per-file mode for git hooks.
   check-imports.mjs             Import-boundary gate: circular dependencies
@@ -742,6 +747,13 @@ your tuning. Editor autocomplete:
   `--update-baseline` records current error counts so adoption needs no cleanup
   PR. Judgement rules and the MIT attribution (Vercel Web Interface Guidelines,
   pinned commit `434b7f9`) live in [docs/UI-REVIEW.md](docs/UI-REVIEW.md).
+- **`gates`** — `extra`: repo-owned gates that run inside the same batch as the
+  kit gates. Each entry is `{ "name", "script", "args"?, "hook"? }`; `script` is
+  repo-relative and runs with the same node binary, so no shell quoting. They
+  appear in `--list` as `(repo)`, fail the batch like a built-in, and participate
+  in the unchanged-tree skip. This is how a local check (a design contract, a
+  generated-code guard) survives an upgrade: put it outside
+  `scripts/anti-slop/`, which `kit-files.json` owns, and register it here.
 - **`surfaces`** — `src`: directory scanned for `*Dialog`/`*View`/`*Pane`/
   `*Sheet` exports in `.tsx` and `.jsx`, plus **any export tagged `@surface` or
   `@primitive` in `.tsx`, `.jsx`, `.ts`, `.js`, `.mjs` or `.cjs`**. Declarations
