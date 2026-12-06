@@ -501,3 +501,16 @@ test('CLI: --preflight calls a genuinely unseen job new, still free', () => {
     rmSync(root, { recursive: true, force: true });
   }
 });
+test('buildRegistry: a missing src root still returns dependencies, not a crash', () => {
+  // Next-style repos keep UI in app/ and may leave reuse.src at its default.
+  // The registry must answer from package.json instead of scandir-throwing.
+  const root = mkdtempSync(path.join(tmpdir(), 'antislop-nosrc-'));
+  try {
+    writeFileSync(path.join(root, 'package.json'), JSON.stringify({ dependencies: { zod: '^3.0.0' } }));
+    const entries = buildRegistry(root);
+    assert.ok(entries.some((entry) => entry.kind === 'dependency' && entry.id === 'dependency:zod'));
+    assert.equal(entries.some((entry) => entry.kind === 'surface'), false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
