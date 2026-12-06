@@ -767,7 +767,40 @@ What to do: nothing unless you want a local gate (add `gates.extra`) or rely on
 the ratchet (the new gate is in the batch automatically). Do not grow the
 baseline to absorb new debt; that is the one thing it exists to prevent.
 
-### 29. Verify
+### 29. A cheap pre-flight, before a spec rather than before code
+
+`reuse-guru` already answered "use X or build new", but only when `/reuse` was
+invoked, and `/reuse` always spent a decision-model call plus a subagent run.
+Nothing ran before a spec was written, which is the moment the decision is
+cheapest to act on.
+
+`find-reuse.mjs --preflight "<job>"` is the ladder:
+
+1. **lexical** — free, offline. A strong match that clearly leads is `reuse`; an
+   empty registry is `new`; anything else is `ambiguous`, never a confident
+   `new` (a paraphrase wrongly called new is the expensive error).
+2. **embeddings** — only when `reuse.embedding.enabled` and the free pass was not
+   decisive.
+3. **one decision-model call** — only after 1–2 fail to decide, and cached by job
+   and candidate set. The default model is never used.
+
+It returns `reuse` / `ambiguous` / `new`, a `best` entry and up to two
+alternatives, and a `tier` saying what was spent. Exit is always 0.
+
+`/preflight` is the workflow around it: the **coordinating agent** runs it before
+writing a spec for a new surface/capability, records `@reuse verdict=… best=…` in
+the spec header, and escalates to `reuse-guru` only on `ambiguous` — because that
+is the case where someone has to read the candidates. The designer receives the
+verdict instead of re-litigating "new"; the builder never runs it.
+
+Timing matters: run it on the first write to a new surface. Not for edits inside
+an existing component (that is an extend), not for refactors, not for style
+tweaks.
+
+What to do: nothing. Existing behaviour is unchanged; `--preflight` and
+`/preflight` are opt-in, and the AGENTS.md block now has the one-line rule.
+
+### 30. Verify
 
 ```sh
 node scripts/anti-slop/upgrade-check.mjs

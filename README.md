@@ -185,6 +185,7 @@ Several jobs in one turn, and a cheap browse, so the common questions stop
 costing a turn each:
 
 ```sh
+node scripts/anti-slop/find-reuse.mjs --preflight "export a PDF"   # free first; a model only if ambiguous
 node scripts/anti-slop/find-reuse.mjs "settings pane" --also "keyboard shortcuts" --also "export a report"
 node scripts/anti-slop/find-reuse.mjs --list --brief    # modules and counts, no summaries
 ```
@@ -428,6 +429,12 @@ cannot claim.
                                 sequencing, acceptance gaps, at most 15 lines. Its
                                 findings become the PR checklist. Run in main for
                                 a two-file change, delegated when it must read.
+  preflight.md                  /preflight — the cheap pre-spec reuse check:
+                                lexical first (free), embeddings/decision model
+                                only on ambiguity, best entry plus up to two
+                                alternatives, then `reuse-guru` only when it must
+                                read code. Record `@reuse verdict=… best=…` in
+                                the spec header.
   review.md                     /review — launches the read-only code-reviewer
                                 subagent on the current diff (correctness,
                                 security, performance, tests, API surface).
@@ -518,6 +525,12 @@ scripts/anti-slop/
                                 carries a usage tier: shared (2+ importing
                                 modules), local (1), unused (0); ties rank
                                 toward shared, `--unused` lists dead exports.
+                                `--preflight` is the cheap pre-spec check:
+                                lexical first (free), embeddings and one
+                                decision-model call only when the free pass is
+                                not decisive, never the default model. It returns
+                                reuse/ambiguous/new with a best entry and up to
+                                two alternatives; `tier` says what was spent.
                                 Lexical is stable and offline. `--deep` is the
                                 measured design: lexical top-10 union embedding
                                 top-10 (summary + source excerpt), judged by the

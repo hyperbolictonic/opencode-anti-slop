@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 47 files, 200 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 47 files, 202 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (200)
+## Modules (202)
 
 | File | Export | When to use |
 |---|---|---|
@@ -91,8 +91,10 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/eval-surfaces.mjs` | `scoreCandidates` | Score a candidate list against labels; pure, so it is unit-testable. |
 | `anti-slop/eval-surfaces.mjs` | `scoreGroups` | Score capability groupings against labelled groups; proposals are id-based. |
 | `anti-slop/find-reuse.mjs` | `advise` | Map a decision onto advice; thresholds are deliberately conservative. |
+| `anti-slop/find-reuse.mjs` | `lexicalVerdict` | The free pre-flight verdict from the lexical ranking alone. |
 | `anti-slop/find-reuse.mjs` | `embeddingFailureClass` | The reason class of an embedding failure, short enough for one warn line. |
 | `anti-slop/find-reuse.mjs` | `indexedCandidates` | Try the cached embedding index for one job. Never throws: success returns the |
+| `anti-slop/find-reuse.mjs` | `LEXICAL_DECISIVE` | Thresholds for the free first pass. Deliberately conservative: a wrong |
 | `anti-slop/lib.mjs` | `isGenerated` | True when relPath is a generated artifact (see GENERATED_FILE). |
 | `anti-slop/lib.mjs` | `walk` | Recursively list source files under `dir`, as { full, rel } with '/'-separated rel paths. |
 | `anti-slop/lib.mjs` | `stripNoise` | Remove comments and blank string contents so brace/regex analysis is |

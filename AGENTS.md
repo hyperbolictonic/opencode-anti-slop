@@ -84,6 +84,9 @@ node scripts/anti-slop/find-reuse.mjs "<job>"
   same job. `--semantic` (experimental) settles the different-vocabulary cases;
   `/reuse` verifies with code reading.
 - **new** — name the capability and why nothing existing covers it.
+- Before writing a spec for a new surface or capability, run
+  `find-reuse.mjs --preflight "<job>"` and record `@reuse verdict=… best=…` in the
+  spec header. A weak lexical overlap is `ambiguous`, never a confident `new`.
 - Every new dialog/view/pane/sheet also needs `@surface <capability> - <summary>`.
 
 After the gates, `node scripts/anti-slop/reuse-scope.mjs --base <base>` flags a

@@ -27,6 +27,9 @@ const AGENTS_SECTION = `1. AGENTS.md — add:
      \`--no-verify\`, no weakened gate, no fix for an unverified "bug".
    - Before adding a file, export or dependency: state the job in user terms and run
      \`node scripts/anti-slop/find-reuse.mjs "<job>"\`; extend a match or say why it is new.
+   - Before writing a spec for a new surface/capability: run
+     \`find-reuse.mjs --preflight "<job>"\` and record \`@reuse verdict=… best=…\` in the
+     spec header. Weak overlap is \`ambiguous\`, never a confident \`new\`.
      Every new dialog/view/pane/sheet also needs \`@surface <capability> - <summary>\`.
      A component that implements a drag, split, tab strip, modal or menu owns it with
      \`@affordance <capability> - <summary>\`; if an owner already exists, reuse it.
