@@ -327,3 +327,28 @@ kitTest('install: says when AGENTS.md lacks the read-only role statement', () =>
     rmSync(dir, { recursive: true, force: true });
   }
 });
+kitTest('upgrade: changed kit files left uncommitted are named, not silent', () => {
+  // An uncommitted upgrade is indistinguishable from adopter edits to the next
+  // manifest, so the installer has to say what still needs one commit.
+  const dir = mkdtempSync(path.join(tmpdir(), 'antislop-dirtykit-'));
+  const git = (args) => spawnSync('git', args, { cwd: dir, encoding: 'utf8' });
+  try {
+    git(['init']);
+    git(['config', 'user.email', 'test@example.com']);
+    git(['config', 'user.name', 'test']);
+    writeFileSync(path.join(dir, 'README.md'), '# fixture\n');
+    assert.equal(install(dir).status, 0);
+    git(['add', '-A']);
+    git(['commit', '-m', 'install']);
+
+    const skill = path.join(dir, '.opencode', 'skills', 'reuse-before-create', 'SKILL.md');
+    writeFileSync(skill, `${readFileSync(skill, 'utf8')}\nlocal note\n`);
+    const run = install(dir);
+    assert.equal(run.status, 0, run.stderr);
+    assert.match(run.stdout, /left 1 kit-owned file\(s\) uncommitted/);
+    assert.match(run.stdout, /reuse-before-create\/SKILL\.md/);
+    assert.match(run.stdout, /upgrade to \d+\.\d+\.\d+/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

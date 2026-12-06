@@ -105,17 +105,21 @@ test('extraGates: an entry outside the repo or missing is an error, not a silent
 });
 
 test('CLI: gates.extra runs a repo-owned gate inside the same batch', () => {
+  // The probe writes OUTSIDE the repo: writing inside it would (correctly) be
+  // reported as "tree changed during the run" and suppress the verdict.
+  const out = path.join(tmpdir(), `antislop-probe-${process.pid}.txt`);
   const { dir } = tempRepo({
     'src/a.ts': 'const a = 1;\nvoid a;\n',
-    'scripts/probe.mjs': 'import { writeFileSync } from "node:fs";\nwriteFileSync("probe-ran.txt", process.argv.slice(2).join(","));\n',
-    'anti-slop.config.json': JSON.stringify({ gates: { extra: [{ name: 'probe', script: 'scripts/probe.mjs', args: ['a', 'b'] }] } }),
+    'scripts/probe.mjs': 'import { writeFileSync } from "node:fs";\nwriteFileSync(process.argv[2], process.argv.slice(3).join(","));\n',
+    'anti-slop.config.json': JSON.stringify({ gates: { extra: [{ name: 'probe', script: 'scripts/probe.mjs', args: [out, 'a', 'b'] }] } }),
   });
   try {
     const run = spawnSync(process.execPath, [path.join(HERE, 'run-gates.mjs'), '--force'], { cwd: dir, encoding: 'utf8' });
     assert.equal(run.status, 0, `${run.stdout}\n${run.stderr}`);
-    assert.equal(readFileSync(path.join(dir, 'probe-ran.txt'), 'utf8'), 'a,b');
+    assert.equal(readFileSync(out, 'utf8'), 'a,b');
     assert.match(run.stdout, /gates passed/);
   } finally {
+    rmSync(out, { force: true });
     rmSync(dir, { recursive: true, force: true });
   }
 });
@@ -160,6 +164,66 @@ test('baseline-growth: a grown baseline fails, a shrunk one passes', () => {
     assert.match(shrunk.stdout, /did not grow/);
   } finally {
     void git;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+test('CLI: --staged runs the hook set on staged files only', () => {
+  const { dir, git } = tempRepo({ 'src/a.ts': 'const a = 1;\nvoid a;\n', 'src/big.ts': 'const big = 1;\n' });
+  try {
+    writeFileSync(path.join(dir, 'src/a.ts'), 'const a = 2;\nvoid a;\n');
+    git(['add', 'src/a.ts']);
+    const clean = spawnSync(process.execPath, [path.join(HERE, 'run-gates.mjs'), '--staged'], { cwd: dir, encoding: 'utf8' });
+    assert.equal(clean.status, 0, `${clean.stdout}\n${clean.stderr}`);
+    assert.match(clean.stdout, /modularity check on staged files/);
+
+    writeFileSync(path.join(dir, 'src/big.ts'), 'const a = 0;\n'.repeat(501));
+    git(['add', 'src/big.ts']);
+    const blocked = spawnSync(process.execPath, [path.join(HERE, 'run-gates.mjs'), '--staged'], { cwd: dir, encoding: 'utf8' });
+    assert.equal(blocked.status, 1);
+    assert.match(blocked.stdout, /big\.ts/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('CLI: --staged with nothing staged is a no-op, not a failure', () => {
+  const { dir } = tempRepo({ 'src/a.ts': 'const a = 1;\nvoid a;\n' });
+  try {
+    const run = spawnSync(process.execPath, [path.join(HERE, 'run-gates.mjs'), '--staged'], { cwd: dir, encoding: 'utf8' });
+    assert.equal(run.status, 0, run.stderr);
+    assert.match(run.stdout, /nothing staged/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('CLI: a tree that changes during the run gets no verdict', () => {
+  const { dir } = tempRepo({
+    'src/a.ts': 'const a = 1;\nvoid a;\n',
+    'scripts/probe.mjs': 'import { writeFileSync } from "node:fs";\nwriteFileSync("mid-run.txt", "x");\n',
+    'anti-slop.config.json': JSON.stringify({ gates: { extra: [{ name: 'probe', script: 'scripts/probe.mjs' }] } }),
+  });
+  try {
+    const run = spawnSync(process.execPath, [path.join(HERE, 'run-gates.mjs'), '--force'], { cwd: dir, encoding: 'utf8' });
+    assert.equal(run.status, 0, `${run.stdout}\n${run.stderr}`);
+    assert.match(run.stdout, /tree changed during the run/);
+    assert.equal(existsSync(path.join(dir, '.anti-slop', 'gates.json')), false, 'no skip state on a moving tree');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('CLI: a failure on a moving tree is reported as unmeasurable, not red', () => {
+  const { dir } = tempRepo({
+    'src/a.ts': 'const a = 1;\nvoid a;\n',
+    'scripts/probe.mjs': 'import { writeFileSync } from "node:fs";\nwriteFileSync("mid-run.txt", "x");\nprocess.exit(1);\n',
+    'anti-slop.config.json': JSON.stringify({ gates: { extra: [{ name: 'probe', script: 'scripts/probe.mjs' }] } }),
+  });
+  try {
+    const run = spawnSync(process.execPath, [path.join(HERE, 'run-gates.mjs'), '--force'], { cwd: dir, encoding: 'utf8' });
+    assert.equal(run.status, 0, 'a false red would cost a turn; no verdict is the contract');
+    assert.match(run.stdout, /failed on the moving tree/);
+  } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 });

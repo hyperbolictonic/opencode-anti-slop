@@ -850,7 +850,30 @@ What deliberately did **not** go upstream: the JSX-skeleton duplicate arm (a ~20
 
 What to do: nothing, unless you want the contract. Start with `chrome.declared` as a warning, tag the existing dialogs, then promote it to `error`. Keep structural taste with the reviewer.
 
-### 31. Verify
+### 31. A gate verdict needs a settled tree, and an upgrade needs one commit
+
+A two-session day produced both halves of this: one session read duplicate counts while the other was mid-edit (1010 → failed, then 996 unchanged, two minutes later), and an upgrade was left uncommitted, which the next run would read as adopter edits.
+
+**No verdict on a moving tree.** `run-gates` hashes the tree before and after the run. If it changed, the run prints `tree changed during the run (before -> after)` and exits 0 without recording a skip state — even if a gate had failed on the moving tree, because that red is not a fact. `--json` returns `treeChanged: true`. The alternative (read HEAD + index only) hides real working-tree state; measuring and refusing to conclude is the honest version.
+
+**`--staged` is the hook, manually.** `run-gates --staged` runs exactly the pre-commit sequence on staged code: modularity + docs on the staged files (blocking), the import report, the surface gate (blocking), the reuse trigger and the duplicate report. The pre-commit hook now calls that same command, so a manual check and the commit cannot drift apart. Hook marker is `# anti-slop:hooks v2`; v1 hooks are still recognised, and re-running with `--hooks` refreshes them.
+
+**The installer names a dirty upgrade.** After an upgrade in a git repo, any kit-owned file the run changed and left uncommitted is listed:
+
+```
+[note] the upgrade left 3 kit-owned file(s) uncommitted:
+       .opencode/skills/verify-clean-code/SKILL.md
+       ...
+       Commit them as one "upgrade to 0.7.10" commit before the next upgrade.
+```
+
+An uncommitted upgrade is indistinguishable from an adopter edit to the next manifest, so it becomes `.kit-new` noise. One commit per upgrade is the rule; the installer does not touch your git state.
+
+**The paste block says both.** "Run it on a settled tree" and "commit a kit upgrade as one commit" are now in the AGENTS.md block, because neither is discoverable from a successful run.
+
+What to do: nothing required. Run `npx opencode-anti-slop@latest --hooks` once if you want the simplified pre-commit hook; the old one still works.
+
+### 32. Verify
 
 ```sh
 node scripts/anti-slop/upgrade-check.mjs

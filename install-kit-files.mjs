@@ -25,6 +25,7 @@
  */
 
 import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -274,4 +275,37 @@ export function installKitFiles({ target, version, trees = [], files = [], flags
   else log(`[plan] dry run: ${counts.written} would be written, ${counts.conflicts} would conflict, nothing changed.`);
 
   return { ...counts, entries: plan.entries, manifest: { version, files: plan.files } };
+}
+/**
+ * Name kit-owned files an upgrade left uncommitted.
+ *
+ * The manifest records what the kit offered, so an uncommitted upgrade is
+ * indistinguishable from adopter edits on the next run and becomes `.kit-new`
+ * noise. This only reports: it never stages, commits, or resets anything, and it
+ * stays silent outside a git repo. `dryRun` and a fresh install are skipped.
+ */
+export function reportDirtyKit(target, files, version, { dryRun, upgrading } = {}) {
+  if (dryRun || !upgrading || !existsSync(path.join(target, '.git'))) return;
+  const owned = new Set(Object.keys(files ?? {}));
+  const result = spawnSync('git', ['status', '--porcelain=v1', '--untracked-files=all'], {
+    cwd: target,
+    encoding: 'utf8',
+  });
+  if (result.error || result.status !== 0) return;
+  const dirty = [];
+  for (const line of (result.stdout ?? '').split('\n')) {
+    if (!line.trim()) continue;
+    let rel = line.slice(3).trim();
+    if (rel.includes(' -> ')) rel = rel.split(' -> ').pop();
+    rel = rel.replace(/^"|"$/g, '').replace(/\\/g, '/');
+    if (owned.has(rel)) dirty.push(rel);
+  }
+  if (dirty.length === 0) return;
+  console.log(`[note] the upgrade left ${dirty.length} kit-owned file(s) uncommitted:`);
+  for (const rel of dirty.slice(0, 8)) console.log(`       ${rel}`);
+  if (dirty.length > 8) console.log(`       ...and ${dirty.length - 8} more`);
+  console.log(
+    `       Commit them as one "upgrade to ${version}" commit before the next upgrade.\n` +
+      '       Uncommitted kit files read as local edits to the manifest.',
+  );
 }

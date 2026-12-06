@@ -42,7 +42,7 @@ import { fileURLToPath } from 'node:url';
 import { availablePresetNames, resolvePreset, mergeStarterConfig } from './presets/resolve.mjs';
 import { ensureGitignore } from './install-gitignore.mjs';
 import { printManualSteps } from './install-manual.mjs';
-import { hashOf, installKitFiles, writeManifest } from './install-kit-files.mjs';
+import { hashOf, installKitFiles, reportDirtyKit, writeManifest } from './install-kit-files.mjs';
 import {
   CONTEXT_MODES, DIGEST_INSTRUCTION, isContextMode, readContextMode,
 } from './scripts/anti-slop/context-mode.mjs';
@@ -476,6 +476,7 @@ ensureOpencodeInstructions(target, contextMode);
 ensureGitignore(target);
 
 // --- manual steps -------------------------------------------------------------
+reportDirtyKit(target, result.manifest.files, kitPackage.version, { dryRun, upgrading });
 printManualSteps(target, contextMode);
 
 // --- optional hooks ------------------------------------------------------------

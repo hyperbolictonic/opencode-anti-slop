@@ -39,30 +39,10 @@ mkdirSync(hooksDir, { recursive: true });
 
 const PRE_COMMIT = `#!/bin/sh
 # anti-slop pre-commit gate (installed by scripts/anti-slop/install-hooks.mjs)
-# anti-slop:hooks v1 - bump this when the hook shape changes; upgrade-check reads it
-staged=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '\\.(ts|tsx|js|jsx|mjs|mts)$' | grep -v '^scripts/anti-slop/')
-[ -z "$staged" ] && exit 0
-
-echo "[anti-slop] modularity check on staged files..."
-# shellcheck disable=SC2086
-node scripts/anti-slop/check-modularity.mjs $staged || exit 1
-
-echo "[anti-slop] docs check on staged files..."
-# shellcheck disable=SC2086
-node scripts/anti-slop/check-docs.mjs $staged || exit 1
-
-echo "[anti-slop] import-boundary report (non-blocking; cycles are tree-wide)..."
-node scripts/anti-slop/check-imports.mjs --report-only --quiet || true
-
-echo "[anti-slop] surface gate (two entry points doing one job)..."
-node scripts/anti-slop/check-surfaces.mjs --quiet || exit 1
-
-echo "[anti-slop] reuse trigger (advisory; new surfaces propose /reuse)..."
-node scripts/anti-slop/reuse-scope.mjs --base HEAD || true
-
-echo "[anti-slop] duplicate-code report (non-blocking; sensitivity from anti-slop.config.json):"
-node scripts/anti-slop/check-duplicates.mjs --threshold 0 --quiet || true
-
+# anti-slop:hooks v2 - bump this when the hook shape changes; upgrade-check reads it
+# One command, one definition. The staged set lives in run-gates --staged, so a
+# manual run and this hook cannot drift apart.
+node scripts/anti-slop/run-gates.mjs --staged || exit 1
 exit 0
 `;
 

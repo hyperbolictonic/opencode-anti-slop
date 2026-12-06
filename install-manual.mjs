@@ -39,6 +39,9 @@ const AGENTS_SECTION = `1. AGENTS.md — add:
    - Verification is once per change set: \`node scripts/anti-slop/run-gates.mjs\` before
      committing (or \`npm run gates\` where defined), not after every edit. It is a no-op
      on an unchanged tree, and one batched command rather than ten.
+   - Run it on a settled tree: a gate run that overlaps an editor gets no verdict
+     ("tree changed during the run"), not a red. Commit a kit upgrade as one commit
+     before the next upgrade; uncommitted kit files read as local edits.
 
    ## Cost: where work runs
    The session's whole context is re-sent on every turn, so a mechanical turn in a long

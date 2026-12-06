@@ -630,6 +630,11 @@ scripts/anti-slop/
                                 the hook-safe subset: full-tree docs/modularity
                                 stay on staged files at pre-commit, so legacy
                                 violations elsewhere never block a push.
+                                --staged runs exactly the pre-commit set on
+                                staged files, for a manual check before commit.
+                                A tree that changes during the run gets no
+                                verdict: "tree changed during the run" instead of
+                                a red that another session caused.
   run-project-checks.mjs        Pre-push project checks: lockfile-based
                                 package-manager detection, tsc --noEmit
                                 fallback, skips printed not hidden.
@@ -637,10 +642,10 @@ scripts/anti-slop/
                                 risk paths. Prints `[review] needed` with
                                 reasons, or `disabled` when the switch is off.
                                 Advice only — never a gate.
-  install-hooks.mjs             Installs pre-commit (staged files: modularity +
-                                docs, blocking) and pre-push (batched hook-safe
-                                gates, project checks, then an advisory /review
-                                nudge) git hooks.
+  install-hooks.mjs             Installs pre-commit (delegates to
+                                `run-gates --staged`, blocking) and pre-push
+                                (batched hook-safe gates, project checks, then an
+                                advisory /review nudge) git hooks.
 
 presets/                        Framework presets: <name>/manifest.json +
                                 optional preset-local skills. See

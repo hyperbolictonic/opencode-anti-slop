@@ -45,6 +45,50 @@ export const GATES = [
 ];
 
 const STATE_FILE = path.join('.anti-slop', 'gates.json');
+const STAGED_CODE = /\.(ts|tsx|js|jsx|mjs|mts)$/;
+const STAGED_EXCLUDE = /^scripts\/anti-slop\//;
+
+/** Files the pre-commit hook checks: staged code, excluding the vendored kit. */
+export function stagedFiles(root = process.cwd()) {
+  const out = gitIn(root, ['diff', '--cached', '--name-only', '--diff-filter=ACMR']) ?? '';
+  return out
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .filter((rel) => STAGED_CODE.test(rel) && !STAGED_EXCLUDE.test(rel));
+}
+
+/**
+ * The exact staged sequence the pre-commit hook runs. Blocking steps stop the
+ * run; reports never fail it. It lives here, and the hook calls `--staged`, so
+ * a manual run and the commit cannot drift apart.
+ */
+function runStaged(root) {
+  const files = stagedFiles(root);
+  if (files.length === 0) {
+    console.log('[gates] nothing staged outside scripts/anti-slop; skipping.');
+    return 0;
+  }
+  const steps = [
+    { label: 'modularity check on staged files', script: 'check-modularity.mjs', args: files, blocking: true },
+    { label: 'docs check on staged files', script: 'check-docs.mjs', args: files, blocking: true },
+    { label: 'import-boundary report (non-blocking; cycles are tree-wide)', script: 'check-imports.mjs', args: ['--report-only', '--quiet'] },
+    { label: 'surface gate (two entry points doing one job)', script: 'check-surfaces.mjs', args: ['--quiet'], blocking: true },
+    { label: 'reuse trigger (advisory; new surfaces propose /reuse)', script: 'reuse-scope.mjs', args: ['--base', 'HEAD'] },
+    { label: 'duplicate-code report (non-blocking; sensitivity from anti-slop.config.json)', script: 'check-duplicates.mjs', args: ['--threshold', '0', '--quiet'] },
+  ];
+  for (const step of steps) {
+    console.log(`[anti-slop] ${step.label}...`);
+    const result = spawnSync(process.execPath, [path.join(HERE, step.script), ...step.args], {
+      cwd: root,
+      encoding: 'utf8',
+    });
+    process.stdout.write(result.stdout ?? '');
+    process.stderr.write(result.stderr ?? '');
+    if (step.blocking && result.status !== 0) return result.status || 1;
+  }
+  return 0;
+}
 
 /**
  * Repo-owned gates from `anti-slop.config.json` `gates.extra`:
@@ -189,14 +233,75 @@ function writeState(hash, gates) {
   }
 }
 
+/** Run the selected gates and return the exit code. A tree that moved during the
+ * run gets no verdict: a false red costs a turn, "cannot measure now" does not. */
+function executeGates(selected, hash, required, args) {
+  const started = Date.now();
+  let failure = null;
+  for (const gate of selected) {
+    const result = spawnSync(process.execPath, [gate.abs, ...(gate.args ?? [])], {
+      cwd: process.cwd(),
+      encoding: 'utf8',
+    });
+    if (result.status !== 0) {
+      failure = { gate, status: result.status || 1, stdout: result.stdout ?? '', stderr: result.stderr ?? '' };
+      break;
+    }
+    if (args.verbose) console.log(`[gates] ${gate.name} ok`);
+  }
+
+  const after = hash === null ? null : treeHash();
+  if (hash !== null && after !== null && after !== hash) {
+    if (failure) {
+      process.stdout.write(failure.stdout);
+      process.stderr.write(failure.stderr);
+    }
+    if (args.json) {
+      console.log(JSON.stringify({
+        treeChanged: true,
+        before: hash,
+        after,
+        failedGate: failure?.gate.name ?? null,
+      }));
+    } else {
+      const blamed = failure ? `; ${failure.gate.name} failed on the moving tree` : '';
+      console.log(
+        `[gates] tree changed during the run (${hash.slice(0, 8)} -> ${after.slice(0, 8)})${blamed}.\n` +
+          '        No verdict recorded. Re-run on a settled tree (no editor mid-run,\n' +
+          '        one commit per upgrade).',
+      );
+    }
+    return 0;
+  }
+
+  if (failure) {
+    // Print the failing gate in full: the summary line is for success only.
+    process.stdout.write(failure.stdout);
+    process.stderr.write(failure.stderr);
+    console.error(`[gates] FAILED at ${failure.gate.name} (${failure.gate.script})`);
+    return failure.status;
+  }
+
+  if (hash !== null && after === hash) writeState(hash, required);
+  const seconds = ((Date.now() - started) / 1000).toFixed(1);
+  if (args.json) {
+    console.log(JSON.stringify({ skipped: false, hook: Boolean(args.hook), hash, seconds: Number(seconds), gates: selected.map((g) => g.name) }));
+  } else {
+    console.log(`[gates] ${selected.length} gates passed in ${seconds}s (tree ${hash.slice(0, 8)}).`);
+  }
+  return 0;
+}
+
 function main() {
   const { args } = gateArgs({
     argv: process.argv.slice(2),
     usage:
-      'Usage: node run-gates.mjs [--force] [--verbose] [--list] [--json] [--hook]\n' +
+      'Usage: node run-gates.mjs [--force] [--verbose] [--list] [--json] [--hook] [--staged]\n' +
       'Runs every blocking gate in one command; skips when the tree is unchanged\n' +
-      'since the last passing run. Scan roots come from anti-slop.config.json.',
-    spec: { '--force': 'flag', '--verbose': 'flag', '--list': 'flag', '--json': 'flag', '--hook': 'flag' },
+      'since the last passing run. --staged runs exactly the pre-commit set on staged\n' +
+      'files, so a session can verify what it is about to commit. Scan roots come from\n' +
+      'anti-slop.config.json. A tree that changes during the run gets no verdict.',
+    spec: { '--force': 'flag', '--verbose': 'flag', '--list': 'flag', '--json': 'flag', '--hook': 'flag', '--staged': 'flag' },
     defaults: {},
     allowPositionals: false,
   });
@@ -212,6 +317,8 @@ function main() {
     ...extras.gates,
   ];
   const selected = args.hook ? allGates.filter((gate) => gate.hook !== false) : allGates;
+
+  if (args.staged) process.exit(runStaged(process.cwd()));
 
   if (args.list) {
     for (const gate of selected) {
@@ -237,29 +344,7 @@ function main() {
     process.exit(0);
   }
 
-  const started = Date.now();
-  for (const gate of selected) {
-    const result = spawnSync(process.execPath, [gate.abs, ...(gate.args ?? [])], {
-      cwd: process.cwd(),
-      encoding: 'utf8',
-    });
-    if (result.status !== 0) {
-      // Print the failing gate in full: the summary line is for success only.
-      process.stdout.write(result.stdout ?? '');
-      process.stderr.write(result.stderr ?? '');
-      console.error(`[gates] FAILED at ${gate.name} (${gate.script})`);
-      process.exit(result.status || 1);
-    }
-    if (args.verbose) console.log(`[gates] ${gate.name} ok`);
-  }
-
-  if (hash !== null) writeState(hash, required);
-  const seconds = ((Date.now() - started) / 1000).toFixed(1);
-  if (args.json) {
-    console.log(JSON.stringify({ skipped: false, hook: Boolean(args.hook), hash, seconds: Number(seconds), gates: selected.map((g) => g.name) }));
-  } else {
-    console.log(`[gates] ${selected.length} gates passed in ${seconds}s (tree ${hash.slice(0, 8)}).`);
-  }
+  process.exit(executeGates(selected, hash, required, args));
 }
 
 const isMain =
