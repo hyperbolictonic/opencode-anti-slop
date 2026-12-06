@@ -373,7 +373,7 @@ function printPreflight(result) {
   }
 }
 
-const USAGE = `Usage: node find-reuse.mjs "<job>" [--also "<job>" ...] [--deep | --semantic | --preflight] [--json] [--kind surface|export|dependency]
+const USAGE = `Usage: node find-reuse.mjs "<job>" [--also "<job>" ...] [--deep | --semantic | --preflight] [--json] [--kind surface|export|dependency|class]
        node find-reuse.mjs --list [--brief] [--kind ...]
        node find-reuse.mjs --unused
 Config: anti-slop.config.json "reuse" (decisionModels, endpoint, apiKeyEnv) and
