@@ -238,12 +238,13 @@ const decision = baselineGate({
   current: perFileDup,
   extra: {
     totalDuplicatedLines: totalDup,
-    // The snapshot is only comparable to one taken with the same scan shape;
-    // includeTests and src move the file set, the rest move the counts.
+    // Only fields that change the COUNTED SET belong here. `threshold` is a
+    // ratio failure policy (run-gates pins it to 0), so stamping it made every
+    // gate run disagree with a standalone snapshot without anything counted
+    // differently.
     config: {
       src: args.src,
       minTokens: args.minTokens,
-      threshold: args.threshold,
       includeTests: Boolean(args.includeTests),
       ignore: [...IGNORE_GLOBS].sort(),
     },

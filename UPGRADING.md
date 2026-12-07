@@ -937,13 +937,13 @@ git diff anti-slop.baseline.json
 [warn] baseline grows 954 -> 980 duplicated line(s) (--force accepted).
 ```
 
-**Config identity.** The duplicates section now records the scan shape that produced it:
+**Config identity.** The duplicates section records the scan shape that produced it — only fields that change what is counted:
 
 ```json
-"config": { "src": "src", "minTokens": 50, "threshold": 3, "includeTests": false, "ignore": [] }
+"config": { "src": "src", "minTokens": 50, "includeTests": false, "ignore": [] }
 ```
 
-`ignore` is sorted before comparison so a reorder does not warn. On read, a differing config prints one warning and the delta is not comparable; the field is optional, so existing baselines keep working. Repo-owned gates that copy the `--update-baseline` pattern do not inherit this automatically — they would need to call `baselineGate` or port the same branch.
+`ignore` is sorted before comparison so a reorder does not warn. `threshold` is deliberately absent: it is a ratio failure policy (`run-gates` pins it to 0), so it changes whether a run fails, not what is counted, and stamping it made a standalone snapshot disagree with every gate run while the total was identical. On read, only the fields the current version stamps are compared, so a 0.7.12 stamp that still carries `threshold` is ignored rather than warned about; a counted-set change (`minTokens`, `src`, `includeTests`, `ignore`) still prints one warning that the delta is not comparable. Optional field; existing baselines keep working. Repo-owned gates that copy the `--update-baseline` pattern do not inherit this automatically — they would need to call `baselineGate` or port the same branch.
 
 **The hint strings changed.** "Consider `--update-baseline`" and "snapshot it once" now say "review with `--dry-run`, then snapshot". The flag is not the incentive; the message is.
 

@@ -162,14 +162,17 @@ function sectionTotal(files, kindCounts) {
 }
 
 /** One warning when the snapshot's config differs from the current config: the
- * per-file delta is then not comparable, even though the totals look comparable. */
+ * per-file delta is then not comparable, even though the totals look comparable.
+ * Only the fields the current version stamps are compared, so a baseline from an
+ * older version carrying a policy knob (e.g. threshold) does not warn forever. */
 function reportConfigDrift(section, previous, extra) {
   if (!previous?.config || !extra?.config) return;
-  const before = JSON.stringify(previous.config);
-  const after = JSON.stringify(extra.config);
-  if (before === after) return;
+  const keys = Object.keys(extra.config).sort();
+  const before = Object.fromEntries(keys.map((key) => [key, previous.config[key]]));
+  const after = Object.fromEntries(keys.map((key) => [key, extra.config[key]]));
+  if (JSON.stringify(before) === JSON.stringify(after)) return;
   console.error(
-    `[warn] ${section} baseline config was ${before}; current is ${after}.\n` +
+    `[warn] ${section} baseline config was ${JSON.stringify(before)}; current is ${JSON.stringify(after)}.\n` +
       '       The delta is not comparable; re-snapshot deliberately.',
   );
 }
