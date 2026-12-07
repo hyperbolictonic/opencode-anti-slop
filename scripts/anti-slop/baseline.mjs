@@ -206,18 +206,16 @@ export function validateBaselineArgs(args) {
   }
 }
 
-/** The `--update-baseline` branch: path guard, growth guard, dry-run, write. */
-function updateBaseline({ args, section, current, kindCounts, extra, unit }) {
-  const file = args.baseline ?? BASELINE_FILE;
-  const target = path.resolve(file);
+/** Refuse a non-default baseline target unless `--force`: a standalone snapshot
+ * holds one section, and copying it over the repo baseline drops the others.
+ * Compares resolved absolute paths, case-insensitively on win32. */
+export function guardBaselinePath({ args, section }) {
+  const target = path.resolve(args.baseline ?? BASELINE_FILE);
   const repoBaseline = path.resolve(BASELINE_FILE);
   const sameFile =
     process.platform === 'win32'
       ? target.toLowerCase() === repoBaseline.toLowerCase()
       : target === repoBaseline;
-
-  // The path guard runs first: a standalone snapshot is a structural problem,
-  // and no growth decision matters if the write itself would drop siblings.
   if (!sameFile && !args.force) {
     console.error(
       `[x] refusing to write a single-section baseline to ${target}\n` +
@@ -234,6 +232,14 @@ function updateBaseline({ args, section, current, kindCounts, extra, unit }) {
         `       Do not copy it over ${repoBaseline}.`,
     );
   }
+  return 'ok';
+}
+
+/** The `--update-baseline` branch: path guard, growth guard, dry-run, write. */
+function updateBaseline({ args, section, current, kindCounts, extra, unit }) {
+  if (guardBaselinePath({ args, section }) === 'fail') return 'fail';
+  const file = args.baseline ?? BASELINE_FILE;
+  const target = path.resolve(file);
 
   const total = sectionTotal(current, kindCounts);
   const previous = loadBaseline(file)?.[section];

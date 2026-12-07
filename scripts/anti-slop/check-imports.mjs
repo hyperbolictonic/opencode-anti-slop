@@ -28,7 +28,7 @@ import {
   gateArgs, resolveScanTarget, matchesAnyGlob,
 } from './cli.mjs';
 import { loadConfig, scanExtensions } from './config.mjs';
-import { loadBaseline, saveBaseline, compareSets, BASELINE_FILE } from './baseline.mjs';
+import { loadBaseline, saveBaseline, compareSets, guardBaselinePath, validateBaselineArgs, BASELINE_FILE } from './baseline.mjs';
 
 // --- parsing ------------------------------------------------------------------
 
@@ -312,9 +312,10 @@ function main() {
       'Config: anti-slop.config.json "imports" section (src, deny: [{from, forbid}], aliases).\n' +
       'Path aliases come from tsconfig*.json paths, or imports.aliases ({ "@/*": ["src/*"] }).\n' +
       'With a baseline file (default anti-slop.baseline.json) the gate fails only on NEW cycles.',
-    spec: { '--src': 'string', '--report-only': 'flag', '--quiet': 'flag', '--baseline': 'string', '--update-baseline': 'flag' },
+    spec: { '--src': 'string', '--report-only': 'flag', '--quiet': 'flag', '--baseline': 'string', '--update-baseline': 'flag', '--dry-run': 'flag', '--force': 'flag' },
     defaults: { src: cfgImports.src ?? 'src' },
   });
+ validateBaselineArgs(args);
 
   const src = path.resolve(args.src);
   if (!existsSync(src) || !statSync(src).isDirectory()) {
@@ -344,7 +345,13 @@ function main() {
   const cycleKeys = cycles.map((chain) => [...chain.slice(0, -1)].sort().join('~'));
 
   if (args.updateBaseline) {
+    if (guardBaselinePath({ args, section: 'imports' }) === 'fail') process.exit(1);
     const file = args.baseline ?? BASELINE_FILE;
+    if (args.dryRun) {
+      console.log(`[plan] imports: would record ${cycleKeys.length} cycle(s).`);
+      console.log('[plan] dry run: nothing written. Re-run without --dry-run to write it.');
+      process.exit(0);
+    }
     saveBaseline(file, { imports: { cycles: [...cycleKeys].sort() } });
     console.log(`[ok] Baseline written to ${file} (${cycleKeys.length} cycle(s)).`);
     console.log('    Commit it. The gate now fails only on NEW cycles; shrink the baseline as you break them.');
