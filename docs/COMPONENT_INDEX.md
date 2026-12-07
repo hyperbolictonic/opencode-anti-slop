@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 49 files, 214 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 49 files, 215 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (214)
+## Modules (215)
 
 | File | Export | When to use |
 |---|---|---|
@@ -20,6 +20,7 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/baseline.mjs` | `compareSets` | Compare an identity set (e.g. cycle keys) against a baseline array. |
 | `anti-slop/baseline.mjs` | `baselineTotals` | Total units a baseline section records. A section is `{ files: {...}, ... }` |
 | `anti-slop/baseline.mjs` | `baselineDelta` | Compare two committed baseline snapshots. This is the PR invariant the |
+| `anti-slop/baseline.mjs` | `validateBaselineArgs` | Refuse a stray --dry-run: it reads as report mode and someone will script it. |
 | `anti-slop/baseline.mjs` | `baselineGate` | Shared ratchet flow for count-based gates (duplicates/docs/modularity). |
 | `anti-slop/baseline.mjs` | `BASELINE_FILE` | Default baseline path: gates auto-ratchet when this file exists at the repo root. |
 | `anti-slop/check-affordances.mjs` | `extractAffordances` | Every `@affordance` declaration in one file, with its line. |

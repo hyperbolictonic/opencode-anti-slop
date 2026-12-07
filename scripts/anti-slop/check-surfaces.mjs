@@ -35,7 +35,7 @@ import { pathToFileURL } from 'node:url';
 
 import { gateArgs } from './cli.mjs';
 import { loadConfig } from './config.mjs';
-import { baselineGate } from './baseline.mjs';
+import { baselineGate, validateBaselineArgs } from './baseline.mjs';
 import { collectSurfaces } from './surface-extract.mjs';
 import { rankSurfaces } from './surface-rank.mjs';
 import { collectCandidates, printCandidates } from './surface-candidates.mjs';
@@ -160,7 +160,7 @@ function ratchet(missing, args) {
 
 const USAGE =
   'Usage: node check-surfaces.mjs [--src src] [--list] [--write] [--report-only] [--quiet]\n' +
-  '       node check-surfaces.mjs [--baseline file] [--update-baseline]\n' +
+  '       node check-surfaces.mjs [--baseline file] [--update-baseline [--dry-run] [--force]]\n' +
   '       node check-surfaces.mjs --find "add a chat"\n' +
   '       node check-surfaces.mjs --candidates\n' +
   'Config: anti-slop.config.json "surfaces" section (src, reportPath).\n' +
@@ -197,9 +197,12 @@ function parseArgs(cfg) {
       '--refresh': 'flag',
       '--baseline': 'string',
       '--update-baseline': 'flag',
+  '--dry-run': 'flag',
+  '--force': 'flag',
     },
     defaults: { src: cfg.src ?? 'src' },
   });
+validateBaselineArgs(args);
   return args;
 }
 

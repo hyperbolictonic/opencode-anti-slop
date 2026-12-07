@@ -2,12 +2,12 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-49 modules, 214 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
+49 modules, 215 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
 
 | Module | Exports |
 |---|---|
 | `anti-slop/add-reuse-labels.mjs` | 3: parseLabelBlocks, resolveLabel, mergeLabels |
-| `anti-slop/baseline.mjs` | 9: loadBaseline, saveBaseline, compareCounts, compareKindCounts, compareSets, baselineTotals, baselineDelta, baselineGate, … (9) |
+| `anti-slop/baseline.mjs` | 10: loadBaseline, saveBaseline, compareCounts, compareKindCounts, compareSets, baselineTotals, baselineDelta, validateBaselineArgs, … (10) |
 | `anti-slop/check-affordances.mjs` | 7: extractAffordances, signaturesIn, newSignatures, collectAffordances, findCollisions, untagged, SIGNATURES |
 | `anti-slop/check-chrome.mjs` | 4: parseChromeTag, chromeSeverity, analyseChromeFile, CHROME_RULES |
 | `anti-slop/check-class-literals.mjs` | 2: normaliseClassList, extractClassLiterals |

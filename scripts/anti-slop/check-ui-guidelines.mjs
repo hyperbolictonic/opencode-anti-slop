@@ -18,7 +18,7 @@
  *
  * Usage:
  *   node check-ui-guidelines.mjs [--src src] [--list] [--report-only]
- *   node check-ui-guidelines.mjs [--baseline file] [--update-baseline]
+ *   node check-ui-guidelines.mjs [--baseline file] [--update-baseline [--dry-run] [--force]]
  * Config: anti-slop.config.json "uiGuidelines" (src, rules).
  */
 
@@ -30,7 +30,7 @@ import { walk } from './lib.mjs';
 import { context, RULES } from './ui-rules.mjs';
 import { applyIgnorePaths, gateArgs, outputMode } from './cli.mjs';
 import { loadConfig } from './config.mjs';
-import { baselineGate } from './baseline.mjs';
+import { baselineGate, validateBaselineArgs } from './baseline.mjs';
 
 const EXTENSIONS = ['.tsx', '.jsx', '.html', '.css'];
 
@@ -252,12 +252,14 @@ function main() {
       '--report-only': 'flag',
       '--baseline': 'string',
       '--update-baseline': 'flag',
+  '--dry-run': 'flag',
       '--summary': 'flag',
       '--no-summary': 'flag',
       '--force': 'flag',
     },
     defaults: { src: cfg.src ?? 'src' },
   });
+validateBaselineArgs(args);
 
   if (args.list) {
     for (const rule of RULES) console.log(`${rule.id}\t${rule.summary}`);

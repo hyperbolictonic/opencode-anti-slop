@@ -22,20 +22,21 @@ import path from 'node:path';
 import { extractExports } from './lib.mjs';
 import { gateArgs, collectPathFiles, resolveScanTarget, applyIgnorePaths, toScanRelative } from './cli.mjs';
 import { loadConfig, scanExtensions } from './config.mjs';
-import { baselineGate } from './baseline.mjs';
+import { baselineGate, validateBaselineArgs } from './baseline.mjs';
 
 // Defaults < anti-slop.config.json < CLI flags.
 const cfgDocs = loadConfig().docs ?? {};
 const { args, positionals } = gateArgs({
   argv: process.argv.slice(2),
-  usage: 'Usage: node check-docs.mjs [paths...] [--src src] [--report-only] [--baseline file] [--update-baseline]\n' +
+  usage: 'Usage: node check-docs.mjs [paths...] [--src src] [--report-only] [--baseline file] [--update-baseline [--dry-run] [--force]]\n' +
          'Config: anti-slop.config.json "docs" section (src, ignorePaths, ignoreExports).\n' +
          'With path arguments, checks exactly those files (git-hook staged mode).\n' +
          'With a baseline file (default anti-slop.baseline.json) the gate fails only on NEW undocumented exports.',
-  spec: { '--src': 'string', '--report-only': 'flag', '--baseline': 'string', '--update-baseline': 'flag' },
+  spec: { '--src': 'string', '--report-only': 'flag', '--baseline': 'string', '--update-baseline': 'flag', '--dry-run': 'flag', '--force': 'flag' },
   defaults: { src: cfgDocs.src ?? 'src' },
   allowPositionals: true,
 });
+validateBaselineArgs(args);
 
 // Framework-owned exports that are configuration, not shared surface.
 // Defaulted on when a Next.js config is present (segment config exports).

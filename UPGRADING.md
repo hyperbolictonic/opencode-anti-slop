@@ -916,7 +916,40 @@ The authoritative concurrency check remains the settled-tree hash. A claim is co
 
 What to do: nothing. No claims means no warnings, and the reader is inert without the directory. The schema may change while this is experimental; unknown fields are ignored.
 
-### 33. Verify
+### 33. The baseline write path cannot silently drop sections
+
+A repo shrank `duplicates` by snapshotting to a temp file, diffing it, then copying it over `anti-slop.baseline.json`. The copy dropped `classLiterals`. The proximate cause was the procedure; the kit's contribution was that the safe path was non-obvious and the unsafe one silent. Precisely: the growth guard was inert because `previous === null` at the temp path, not merely because the file was fresh.
+
+**Write the repo baseline; it merges.** `saveBaseline` preserves every other top-level section, and `baselineGate` sees `previous`, so the growth guard runs. The safe loop is:
+
+```sh
+node scripts/anti-slop/check-duplicates.mjs --update-baseline --dry-run
+node scripts/anti-slop/check-duplicates.mjs --update-baseline
+git diff anti-slop.baseline.json
+```
+
+**`--dry-run`** requires `--update-baseline` (alone it exits 2). It prints old → new totals, how many files would improve or grow, and whether the file set moved; it writes nothing and exits nonzero exactly when the real run would refuse. Three outcomes, mirroring the real run: would-write (0), would-write-with-warning (0), would-refuse (nonzero). No separate `--check`.
+
+**A non-default write target is refused.** `--update-baseline --baseline elsewhere.json` fails unless `--force`, naming the resolved absolute target and the sections the repo baseline has that the snapshot would not. Path comparison is `path.resolve` plus a case-insensitive compare on win32, so `./anti-slop.baseline.json` and the default are the same file. The path guard runs **before** the growth guard, because a structural write problem outranks a count problem; with `--force`, the output says which guard was bypassed:
+
+```
+[warn] writing a standalone snapshot to C:\...\dupes.json (--force); it holds only "duplicates".
+[warn] baseline grows 954 -> 980 duplicated line(s) (--force accepted).
+```
+
+**Config identity.** The duplicates section now records the scan shape that produced it:
+
+```json
+"config": { "src": "src", "minTokens": 50, "threshold": 3, "includeTests": false, "ignore": [] }
+```
+
+`ignore` is sorted before comparison so a reorder does not warn. On read, a differing config prints one warning and the delta is not comparable; the field is optional, so existing baselines keep working. Repo-owned gates that copy the `--update-baseline` pattern do not inherit this automatically — they would need to call `baselineGate` or port the same branch.
+
+**The hint strings changed.** "Consider `--update-baseline`" and "snapshot it once" now say "review with `--dry-run`, then snapshot". The flag is not the incentive; the message is.
+
+What to do: nothing. The default path behaves as before; `--dry-run` is additive; a custom baseline path needs `--force`, which is the deliberate opt-in.
+
+### 34. Verify
 
 ```sh
 node scripts/anti-slop/upgrade-check.mjs

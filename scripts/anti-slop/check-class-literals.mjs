@@ -16,7 +16,7 @@
  * Zero dependencies. Only runs when executed directly.
  *
  * Usage: node check-class-literals.mjs [--src src] [--min-occurrences 4]
- *        [--report-only] [--baseline file] [--update-baseline]
+ *        [--report-only] [--baseline file] [--update-baseline [--dry-run] [--force]]
  * Config: anti-slop.config.json "classLiterals" section (src, minOccurrences,
  *         allow globs).
  */
@@ -28,7 +28,7 @@ import { pathToFileURL } from 'node:url';
 import { walk } from './lib.mjs';
 import { gateArgs, applyIgnorePaths } from './cli.mjs';
 import { loadConfig } from './config.mjs';
-import { baselineGate } from './baseline.mjs';
+import { baselineGate, validateBaselineArgs } from './baseline.mjs';
 
 /** Extensions that can carry JSX className literals. */
 const JSX_EXT = ['.tsx', '.jsx'];
@@ -80,12 +80,15 @@ function main() {
       '--report-only': 'flag',
       '--baseline': 'string',
       '--update-baseline': 'flag',
+  '--dry-run': 'flag',
+  '--force': 'flag',
     },
     defaults: {
       src: cfg.src ?? 'src',
       minOccurrences: cfg.minOccurrences ?? 4,
     },
   });
+validateBaselineArgs(args);
 
   const allow = Array.isArray(cfg.allow) ? cfg.allow : [];
   const srcAbs = path.resolve(args.src);
@@ -155,7 +158,7 @@ function main() {
   console.error(
     `\n[x] Class-literal check FAILED (${flagged.length} literal(s) at ${args.minOccurrences}+ repetitions).\n` +
     '    Do NOT raise minOccurrences or add ignore globs to pass; extract the component.\n' +
-    '    Adopting a repo with existing drift? Snapshot it once:\n' +
+    '    Adopting a repo with existing drift? Review with --dry-run, then snapshot:\n' +
     '    node scripts/anti-slop/check-class-literals.mjs --update-baseline',
   );
   process.exit(1);

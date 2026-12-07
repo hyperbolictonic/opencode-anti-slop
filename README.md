@@ -932,7 +932,18 @@ node scripts/anti-slop/check-modularity.mjs --update-baseline
 node scripts/anti-slop/check-duplicates.mjs --update-baseline
 node scripts/anti-slop/check-docs.mjs --update-baseline
 node scripts/anti-slop/check-surfaces.mjs --update-baseline
+
+# review the movement before writing; prints the delta and writes nothing
+node scripts/anti-slop/check-duplicates.mjs --update-baseline --dry-run
 ```
+
+Write the repo baseline directly — it merges per section, so adopting a second
+gate does not drop the first one's section. `--dry-run` is the review step: it
+prints old → new totals, how many files would improve or grow, and exits nonzero
+exactly when the real run would refuse (growth without `--force`). Never stage a
+snapshot at a temp path and copy it over the baseline: `--update-baseline`
+refuses a non-default target unless `--force`, because a standalone file holds
+one section and copying it drops the others.
 
 `check-surfaces` baselines only **missing declarations**: an existing dialog may
 stay untagged until you choose its capability, but a new untagged surface fails,

@@ -30,13 +30,13 @@ import {
   gateArgs, collectPathFiles, resolveScanTarget, applyIgnorePaths, toScanRelative,
 } from './cli.mjs';
 import { loadConfig, scanExtensions } from './config.mjs';
-import { baselineGate } from './baseline.mjs';
+import { baselineGate, validateBaselineArgs } from './baseline.mjs';
 
 // Defaults < anti-slop.config.json < CLI flags.
 const cfgMod = ((loadConfig().modularity) ?? {});
 const { args, positionals } = gateArgs({
   argv: process.argv.slice(2),
-  usage: 'Usage: node check-modularity.mjs [paths...] [--src src] [--max-file-lines 500] [--max-function-lines 80] [--max-class-methods 10] [--max-exports-per-file 20] [--report-only] [--baseline file] [--update-baseline]\n' +
+  usage: 'Usage: node check-modularity.mjs [paths...] [--src src] [--max-file-lines 500] [--max-function-lines 80] [--max-class-methods 10] [--max-exports-per-file 20] [--report-only] [--baseline file] [--update-baseline [--dry-run] [--force]]\n' +
          'Config: anti-slop.config.json "modularity" section (src, maxFileLines, maxFunctionLines, maxClassMethods, maxExportsPerFile, softFactor, maxExceptions).\n' +
          'Limits have a soft band (softFactor of the hard cap) that only prints a note.\n' +
          'A file may declare `// anti-slop: <limit> <value> — <reason>`; exceptions are printed and capped.\n' +
@@ -45,7 +45,7 @@ const { args, positionals } = gateArgs({
   spec: {
     '--src': 'string', '--max-file-lines': 'number', '--max-function-lines': 'number',
     '--max-class-methods': 'number', '--max-exports-per-file': 'number', '--report-only': 'flag',
-    '--baseline': 'string', '--update-baseline': 'flag',
+    '--baseline': 'string', '--update-baseline': 'flag', '--dry-run': 'flag', '--force': 'flag',
   },
   defaults: {
     src: cfgMod.src ?? 'src',
@@ -56,6 +56,7 @@ const { args, positionals } = gateArgs({
   },
   allowPositionals: true,
 });
+validateBaselineArgs(args);
 const paths = positionals;
 
 function analyze(source, limits, softFactor) {
@@ -294,7 +295,7 @@ console.error(
   '[x] Modularity check FAILED.\n' +
   '    Fix: split by responsibility (see the modular-architecture skill) — transport/service/domain/data,\n' +
   '    smaller functions, smaller public surfaces. Do NOT compress code, raise budgets, or disable the check.\n' +
-  '    Adopting a repo with legacy violations? Snapshot them once:\n' +
+  '    Adopting a repo with legacy violations? Review with --dry-run, then snapshot:\n' +
   '    node scripts/anti-slop/check-modularity.mjs --update-baseline — the gate then fails only on NEW ones.'
 );
 process.exit(args.reportOnly ? 0 : 1);

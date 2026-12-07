@@ -12,7 +12,7 @@
  * baselined, since rules are declared deliberately).
  */
 
-import { readFileSync, existsSync, writeFileSync } from 'node:fs';
+import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 /** Default baseline path: gates auto-ratchet when this file exists at the repo root. */
@@ -56,6 +56,7 @@ export function saveBaseline(file, snapshot) {
   }
   const merged = sortDeep({ ...existing, ...sortDeep(snapshot), _comment: BASELINE_COMMENT });
   const out = `${JSON.stringify(merged, null, 2)}\n`;
+  mkdirSync(path.dirname(abs), { recursive: true });
   writeFileSync(abs, out);
 }
 
@@ -160,14 +161,133 @@ function sectionTotal(files, kindCounts) {
   );
 }
 
+/** One warning when the snapshot's config differs from the current config: the
+ * per-file delta is then not comparable, even though the totals look comparable. */
+function reportConfigDrift(section, previous, extra) {
+  if (!previous?.config || !extra?.config) return;
+  const before = JSON.stringify(previous.config);
+  const after = JSON.stringify(extra.config);
+  if (before === after) return;
+  console.error(
+    `[warn] ${section} baseline config was ${before}; current is ${after}.\n` +
+      '       The delta is not comparable; re-snapshot deliberately.',
+  );
+}
+
+/** `--dry-run` body: the same three outcomes as the real run, writing nothing. */
+function printPlan({ section, target, previous, current, total, oldTotal, unit, kindCounts, moved, refused }) {
+  if (oldTotal === null) {
+    console.log(
+      `[plan] ${section}: no baseline section at ${target}; would record ${total} ${unit} ` +
+        `across ${Object.keys(current).length} file(s).`,
+    );
+  } else {
+    const verb = total > oldTotal ? 'grows' : total < oldTotal ? 'shrinks' : 'unchanged';
+    console.log(`[plan] ${section}: ${oldTotal} -> ${total} ${unit} (${verb})`);
+    const { newDebt, improved } = kindCounts
+      ? compareKindCounts(current, previous.files)
+      : compareCounts(current, previous.files);
+    const relocation = total === oldTotal && moved ? '; the file set moved' : '';
+    console.log(
+      `[plan] ${improved.length} file(s) would improve, ${newDebt.length} would grow or appear${relocation}.`,
+    );
+  }
+  console.log(
+    `[plan] dry run: nothing written. ` +
+      (refused ? 'This run would be refused; fix the growth first.' : 'Re-run without --dry-run to write it.'),
+  );
+}
+
+/** Refuse a stray --dry-run: it reads as report mode and someone will script it. */
+export function validateBaselineArgs(args) {
+  if (args.dryRun && !args.updateBaseline) {
+    console.error('[x] --dry-run only applies to --update-baseline: it reports what a snapshot would write.');
+    process.exit(2);
+  }
+}
+
+/** The `--update-baseline` branch: path guard, growth guard, dry-run, write. */
+function updateBaseline({ args, section, current, kindCounts, extra, unit }) {
+  const file = args.baseline ?? BASELINE_FILE;
+  const target = path.resolve(file);
+  const repoBaseline = path.resolve(BASELINE_FILE);
+  const sameFile =
+    process.platform === 'win32'
+      ? target.toLowerCase() === repoBaseline.toLowerCase()
+      : target === repoBaseline;
+
+  // The path guard runs first: a standalone snapshot is a structural problem,
+  // and no growth decision matters if the write itself would drop siblings.
+  if (!sameFile && !args.force) {
+    console.error(
+      `[x] refusing to write a single-section baseline to ${target}\n` +
+        `    A snapshot holds only "${section}"; copying it over the repo baseline\n` +
+        `    (${repoBaseline}) drops the sections it does not contain.\n` +
+        '    Run without --baseline to merge into the repo baseline, or pass --force\n' +
+        '    for a deliberate standalone snapshot.',
+    );
+    return 'fail';
+  }
+  if (!sameFile) {
+    console.error(
+      `[warn] writing a standalone snapshot to ${target} (--force); it holds only "${section}".\n` +
+        `       Do not copy it over ${repoBaseline}.`,
+    );
+  }
+
+  const total = sectionTotal(current, kindCounts);
+  const previous = loadBaseline(file)?.[section];
+  let refused = false;
+  let oldTotal = null;
+  let moved = false;
+
+  if (previous?.files) {
+    oldTotal = sectionTotal(previous.files, kindCounts);
+    moved = Object.keys(previous.files).sort().join('\n') !== Object.keys(current).sort().join('\n');
+    if (total > oldTotal) {
+      if (!args.force) {
+        console.error(
+          `[x] Refusing to update the baseline: ${section} would grow ${oldTotal} -> ${total} ${unit}.\n` +
+            '    The baseline records accepted debt; it must not absorb new debt.\n' +
+            '    Fix the new debt first. To accept it deliberately, re-run with --force.',
+        );
+        refused = true;
+      } else {
+        console.error(`[warn] baseline grows ${oldTotal} -> ${total} ${unit} (--force accepted).`);
+      }
+    } else if (total === oldTotal && moved) {
+      console.error(
+        `[warn] ${section} total unchanged (${total} ${unit}) but the files changed - ` +
+          'this looks like relocated debt (A -> B). The debt still exists; fix the move, not the baseline.',
+      );
+    }
+  }
+  reportConfigDrift(section, previous, extra);
+
+  if (args.dryRun) {
+    printPlan({ section, target, previous, current, total, oldTotal, unit, kindCounts, moved, refused });
+    return refused ? 'fail' : 'ok';
+  }
+  if (refused) return 'fail';
+
+  saveBaseline(file, { [section]: { files: current, ...extra } });
+  console.log(`[ok] Baseline written to ${file} (${total} ${unit} across ${Object.keys(current).length} file(s)).`);
+  console.log('    Commit it. The gate now fails only on NEW debt; shrink the baseline as you clean up.');
+  return 'ok';
+}
+
 /**
  * Shared ratchet flow for count-based gates (duplicates/docs/modularity).
  *
  * - `--update-baseline`: writes `{ [section]: { files: current, ...extra } }`
  *   and returns 'ok' (exit 0 in the gate). It refuses to grow the total
  *   (`total` may only fall or stay level) unless `--force` is passed, and warns
- *   when the total is unchanged but the file set moved — that is relocated
- *   debt, not a cleanup.
+ *   when the total is unchanged but the file set moved - that is relocated
+ *   debt, not a cleanup. The write target must be the repo baseline unless
+ *   `--force`: a standalone snapshot holds one section, and copying it over the
+ *   baseline drops the others. `--dry-run` (only with this flag) prints the
+ *   same decision and writes nothing; `extra.config` is compared on read and
+ *   warns when the scan shape changed.
  * - baseline file exists: fails only on NEW debt (unseen file or grown count)
  *   and returns 'fail'; otherwise 'ok' with an --update-baseline hint when
  *   files improved.
@@ -176,46 +296,19 @@ function sectionTotal(files, kindCounts) {
  * `kindCounts` compares `{ rel: { kind: count } }` instead of `{ rel: count }`.
  */
 export function baselineGate({ args, section, current, kindCounts = false, extra = {}, unit, showKind = false, fixLine }) {
-  if (args.updateBaseline) {
-    const file = args.baseline ?? BASELINE_FILE;
-    const total = sectionTotal(current, kindCounts);
-    const previous = loadBaseline(args.baseline)?.[section];
-
-    if (previous?.files) {
-      const oldTotal = sectionTotal(previous.files, kindCounts);
-      const moved =
-        Object.keys(previous.files).sort().join('\n') !== Object.keys(current).sort().join('\n');
-
-      if (total > oldTotal) {
-        if (!args.force) {
-          console.error(
-            `[x] Refusing to update the baseline: ${section} would grow ${oldTotal} -> ${total} ${unit}.\n` +
-            '    The baseline records accepted debt; it must not absorb new debt.\n' +
-            '    Fix the new debt first. To accept it deliberately, re-run with --force.'
-          );
-          return 'fail';
-        }
-        console.error(`[warn] Baseline grows ${oldTotal} -> ${total} ${unit} (--force accepted).`);
-      } else if (total === oldTotal && moved) {
-        console.error(
-          `[warn] ${section} total unchanged (${total} ${unit}) but the files changed - ` +
-          'this looks like relocated debt (A -> B). The debt still exists; fix the move, not the baseline.'
-        );
-      }
-    }
-
-    saveBaseline(file, { [section]: { files: current, ...extra } });
-    console.log(`[ok] Baseline written to ${file} (${total} ${unit} across ${Object.keys(current).length} file(s)).`);
-    console.log('    Commit it. The gate now fails only on NEW debt; shrink the baseline as you clean up.');
-    return 'ok';
+  if (args.dryRun && !args.updateBaseline) {
+    console.error('[x] --dry-run only applies to --update-baseline: it reports what a snapshot would write.');
+    process.exit(2);
   }
+  if (args.updateBaseline) return updateBaseline({ args, section, current, kindCounts, extra, unit });
   const baseline = loadBaseline(args.baseline);
   if (!baseline?.[section]) return 'none';
+  reportConfigDrift(section, baseline[section], extra);
   const { newDebt, improved } = kindCounts
     ? compareKindCounts(current, baseline[section].files)
     : compareCounts(current, baseline[section].files);
   if (newDebt.length === 0) {
-    console.log(`[ok] ${section} check passed within baseline (0 new${improved.length > 0 ? ' — consider --update-baseline to lock in the cleanup' : ''}).`);
+    console.log(`[ok] ${section} check passed within baseline (0 new${improved.length > 0 ? ' — review with --dry-run, then --update-baseline to lock in the cleanup' : ''}).`);
     return 'ok';
   }
   console.error(`[x] NEW ${unit} beyond baseline (${newDebt.length} file(s)):`);
