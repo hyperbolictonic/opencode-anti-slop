@@ -208,7 +208,11 @@ It costs one embedding pass per registry state — about 0.1–0.3¢ at
 cached under `.anti-slop/embeddings`, keyed by the entry text, the model list and
 the endpoint, so documentation edits re-embed and nothing else does.
 
-Embeddings are opt-in and bring-your-own, mirroring the decision chain:
+Embeddings are opt-in. **If you are signed in to OpenCode, you do not need a
+key**: the client reads the existing session (`opencode auth export`) and calls
+the default OpenCode Go endpoint. A key is only for CI, another machine, a
+different endpoint, or `useSession: false`. Auth order: injected key (tests),
+`apiKey` in the gitignored local file, `apiKeyEnv`, then the session.
 
 ```jsonc
 "reuse": {
@@ -216,7 +220,8 @@ Embeddings are opt-in and bring-your-own, mirroring the decision chain:
     "enabled": true,                       // false by default: lexical only
     "models": ["qwen3-embedding-8b"],      // tried in order, falls through on failure
     "endpoint": "https://…/v1/embeddings", // any OpenAI-compatible endpoint, local included
-    "apiKeyEnv": "OPENCODE_API_KEY",       // or apiKey in anti-slop.local.json (gitignored)
+    "useSession": true,                    // default; false requires an explicit key
+    "apiKeyEnv": "OPENCODE_API_KEY",       // used only when that env var exists
     "dim": 1536
   }
 }

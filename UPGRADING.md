@@ -308,8 +308,11 @@ embeddings alone. The default is unchanged: lexical, free and offline.
   usage ordering inside the union.
 
 Configure the provider under `reuse.embedding` (`model`, `endpoint`,
-`apiKeyEnv`, `batch`, `useSession`); with OpenCode signed in, no exported key is
-needed. Any OpenAI-compatible embeddings endpoint works.
+`apiKeyEnv`, `batch`, `useSession`). With OpenCode signed in, **no key at all is
+needed**: the stored session is read via `opencode auth export` (never printed)
+and used against the default OpenCode Go endpoint. A key is only for CI, another
+machine, a different endpoint, or `useSession: false`. Any OpenAI-compatible
+embeddings endpoint works.
 
 `npm run docs:collisions` lists same-file surfaces/exports whose summaries share
 their distinctive words, so only the names separate them. It is advisory (exit
