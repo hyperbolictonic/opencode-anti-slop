@@ -202,7 +202,7 @@ function parseArgs(cfg) {
     },
     defaults: { src: cfg.src ?? 'src' },
   });
-validateBaselineArgs(args);
+  validateBaselineArgs(args);
   return args;
 }
 

@@ -315,7 +315,7 @@ function main() {
     spec: { '--src': 'string', '--report-only': 'flag', '--quiet': 'flag', '--baseline': 'string', '--update-baseline': 'flag', '--dry-run': 'flag', '--force': 'flag' },
     defaults: { src: cfgImports.src ?? 'src' },
   });
- validateBaselineArgs(args);
+  validateBaselineArgs(args);
 
   const src = path.resolve(args.src);
   if (!existsSync(src) || !statSync(src).isDirectory()) {

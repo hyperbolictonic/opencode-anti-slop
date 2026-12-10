@@ -88,7 +88,7 @@ function main() {
       minOccurrences: cfg.minOccurrences ?? 4,
     },
   });
-validateBaselineArgs(args);
+  validateBaselineArgs(args);
 
   const allow = Array.isArray(cfg.allow) ? cfg.allow : [];
   const srcAbs = path.resolve(args.src);

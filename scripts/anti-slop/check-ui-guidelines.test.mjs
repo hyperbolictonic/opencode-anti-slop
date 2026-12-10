@@ -321,7 +321,29 @@ test('the kit itself has no findings (no JSX sources, gate stays inert)', () => 
     encoding: 'utf8',
   });
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /0 UI guideline finding|INERT/);
+  assert.match(result.stdout, /\[inert\]/);
+  assert.doesNotMatch(result.stdout, /0 UI guideline finding/);
+});
+
+test('a src with no UI file is INERT, not a green pass', () => {
+  // The reported footgun: `src` holding plain .js, or a demo whose UI lives in
+  // demo/ while uiGuidelines.src still points at src/. The old line was
+  // "[ok] 0 UI guideline finding(s) in 0 file(s)", which reads as coverage.
+  const root = fixture({
+    'src/app.js': 'export const x = 1;\n',
+    'anti-slop.config.json': JSON.stringify({
+      uiGuidelines: { rules: { 'ui.outline-none': 'error' } },
+    }),
+  });
+  try {
+    const result = run(root);
+    assert.equal(result.status, 0, 'inert is not a failure');
+    assert.match(result.stdout, /\[inert\]/);
+    assert.match(result.stdout, /uiGuidelines\.src/);
+    assert.doesNotMatch(result.stdout, /0 UI guideline finding/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 function fixture(files) {

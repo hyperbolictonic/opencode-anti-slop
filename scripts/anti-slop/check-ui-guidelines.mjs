@@ -223,6 +223,19 @@ function reportFindings({ findings, errors, scanned, mode }) {
 }
 
 /**
+ * A scan that matched no UI file is inert, not a pass: it says what it looked
+ * for and how to point the gate at the UI, then exits 0. Exiting nonzero would
+ * make adoption red for a repo that simply has no UI, which is not a defect.
+ */
+function reportInertScan(src) {
+  console.log(
+    `[inert] no .tsx/.jsx/.html/.css file under '${src}' - the UI guidelines gate scanned nothing.\n` +
+      '        Point "uiGuidelines.src" at the UI (e.g. "demo" or "src"), or record that this repo has no UI surface.',
+  );
+  process.exit(0);
+}
+
+/**
  * Say when nothing can fail. Every rule defaults to warn, so with no `error`
  * rule this gate prints findings and always exits 0; a green run is not coverage.
  * `--report-only` is an explicit request, so it stays quiet there.
@@ -259,7 +272,7 @@ function main() {
     },
     defaults: { src: cfg.src ?? 'src' },
   });
-validateBaselineArgs(args);
+  validateBaselineArgs(args);
 
   if (args.list) {
     for (const rule of RULES) console.log(`${rule.id}\t${rule.summary}`);
@@ -267,21 +280,20 @@ validateBaselineArgs(args);
   }
 
   const srcAbs = path.resolve(args.src);
-  if (!existsSync(srcAbs)) {
-    console.log(`[ok] No sources under ${args.src} - the UI guidelines gate is INERT.`);
-    process.exit(0);
-  }
+  if (!existsSync(srcAbs)) reportInertScan(args.src);
 
   // output is a top-level key, not part of the uiGuidelines section.
   const mode = outputMode(args, config);
   const rules = cfg.rules && typeof cfg.rules === 'object' ? cfg.rules : {};
   const ignorePaths = resolveIgnorePaths(cfg);
   reportConfigProblems(rules);
-  reportInertRules(args, rules);
   const { findings, scanned } = collectFindings(srcAbs, rules, {
     ignorePaths,
     options: { bulkClassTokens: cfg.bulkClassTokens },
   });
+
+  if (scanned === 0) reportInertScan(args.src); // inert, not a pass: say why
+  reportInertRules(args, rules);
 
   const errors = findings.filter((finding) => finding.severity === 'error');
   const byFile = {};
