@@ -6,15 +6,22 @@
  * published version and checks the parts an installer cannot update by itself:
  * the AGENTS.md protocol, the hooks, and the optional reuse config.
  *
- * Never writes, never installs. Exit 0.
+ * `--doctor` adds the install-level half of "is this install armed?" that a gate
+ * batch cannot see: a formatter rewriting vendored files, a workflow that never
+ * invokes the gates, semantic reuse configured without a credential, a generated
+ * artifact with no gate. Advisory by default; `--strict` makes a defect exit 1.
  *
- * Usage: node upgrade-check.mjs [--offline] [--json]
+ * Never writes a gate verdict and never installs. Exit 0, except `--strict`.
+ *
+ * Usage: node upgrade-check.mjs [--offline] [--json] [--doctor] [--strict]
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { extraGates } from './run-gates.mjs';
+import { opencodeSessionKey } from './embeddings.mjs';
 
 const MARKER = path.join('scripts', 'anti-slop', 'kit-version.json');
 
@@ -134,11 +141,242 @@ function read(file) {
   }
 }
 
+/** Gitignore-style path matching, enough for the patterns .prettierignore uses. */
+export function isIgnoredPath(rel, patterns) {
+  const file = rel.replace(/\\/g, '/');
+
+  for (const raw of patterns) {
+    const pattern = raw.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, '');
+    if (!pattern || pattern.startsWith('#')) continue;
+
+    const glob = pattern
+      .replace(/[.+^${}()|[\]]/g, '\\$&')
+      .replace(/\*\*\//g, '(?:.*/)?')
+      .replace(/\*\*/g, '.*')
+      .replace(/\*/g, '[^/]*');
+
+    if (pattern.includes('/')) {
+      if (new RegExp(`^${glob}(?:/|$)`).test(file)) return true;
+    } else if (new RegExp(`(?:^|/)${glob}(?:/|$)`).test(file)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Kit-owned files a formatter would rewrite, from the installed manifest. A
+ * formatter that reformats vendored files makes the next upgrade treat them as
+ * local edits; `exists` is injected so the check is testable.
+ */
+export function formatterDrift({ files, patterns, exists = () => true }) {
+  return files.filter((rel) => exists(rel) && !isIgnoredPath(rel, patterns));
+}
+
+/**
+ * Pure install-level doctor state: the half of "is this install armed?" that a
+ * gate batch cannot see. Facts come from `doctorFacts`; this only judges them.
+ */
+export function doctorState({ kit, formatted, hooks, workflows, reuse, artifacts }) {
+  const defects = [];
+  const warnings = [];
+
+  // Without the manifest there is nothing to compare against: "0 files" must
+  // not read as "0 missing", and an empty filter must not read as "all clean".
+  if (!kit.manifest) {
+    warnings.push(
+      'no kit-files.json: kit file presence and formatter drift were not checked (manual install?)',
+    );
+  }
+  if (kit.missing.length > 0) {
+    defects.push(
+      `${kit.missing.length} kit file(s) missing: ${kit.missing.slice(0, 3).join(', ')} (reinstall the kit)`,
+    );
+  }
+  for (const rel of formatted) {
+    defects.push(`the repo formatter rewrites kit-owned ${rel}; add it to .prettierignore`);
+  }
+  if (!workflows.some((workflow) => workflow.gates)) {
+    defects.push('no workflow runs the gates; CI cannot catch what the hooks miss');
+  }
+  if (reuse.configured && reuse.semantic === 'no') {
+    defects.push('semantic reuse is configured but the reuse script does not pass --semantic');
+  }
+  if (reuse.configured && reuse.semantic === 'unknown') {
+    warnings.push(
+      `could not tell whether reuse passes --semantic (${reuse.semanticReason}); semantic runs may be lexical`,
+    );
+  }
+  for (const artifact of artifacts) {
+    if (artifact.exists && !artifact.gated) {
+      defects.push(`${artifact.name} is generated but no gate or workflow checks it`);
+    }
+  }
+
+  // Environment, not repo state: a CI checkout has no hooks and no session.
+  if (!hooks.preCommit || !hooks.prePush) {
+    warnings.push('hooks are not installed in this checkout: node scripts/anti-slop/install-hooks.mjs');
+  }
+  if (reuse.configured && !reuse.credential) {
+    warnings.push(
+      'semantic reuse has no embedding credential: run `opencode auth login`, set OPENCODE_API_KEY, or reuse.embedding.apiKey in anti-slop.local.json',
+    );
+  }
+  return { defects, warnings };
+}
+
+/** Parse a JSON file, tolerating the BOM a Windows editor may leave. */
+function readJson(file) {
+  try {
+    return JSON.parse(read(file).replace(/^\uFEFF/, ''));
+  } catch {
+    return null;
+  }
+}
+
+/** The `anti-slop:hooks vN` marker a generated hook carries, or null. */
+function hookVersion(text) {
+  if (!HOOKS_MARKER.test(text)) return null;
+  const match = text.match(/anti-slop:hooks\s+(v\d+)/i);
+  return match ? match[1] : 'unversioned';
+}
+
+/** The first embedding credential the client would use, or null. Never returns the value. */
+function credentialSource(embedding) {
+  if (typeof embedding.apiKey === 'string' && embedding.apiKey.length > 0) return 'anti-slop.local.json';
+  if (embedding.apiKeyEnv && process.env[embedding.apiKeyEnv]) return 'env';
+  return opencodeSessionKey() ? 'opencode session' : null;
+}
+
+/**
+ * Whether the reuse script passes --semantic. Tri-state on purpose: the
+ * invocation may live in another script, so a missing flag in `scripts.reuse`
+ * is not proof that the semantic pass never runs. Only `no` is a defect.
+ */
+function reuseSemantic(script) {
+  if (typeof script !== 'string' || script.trim().length === 0) {
+    return { state: 'unknown', reason: 'no scripts.reuse' };
+  }
+  if (/--semantic/.test(script)) return { state: 'yes', reason: '' };
+  if (/find-reuse/.test(script)) return { state: 'no', reason: '' };
+  return { state: 'unknown', reason: 'scripts.reuse does not invoke find-reuse' };
+}
+
+/** Workflows that invoke the gates, and whether one checks the component index. */
+function workflowFacts(root) {
+  const dir = path.join(root, '.github', 'workflows');
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((name) => /\.ya?ml$/.test(name))
+    .map((name) => {
+      const text = read(path.join(dir, name));
+      return {
+        name,
+        gates: /run-gates\.mjs|(?:npm|pnpm|yarn)\s+(?:run\s+)?gates/.test(text),
+        componentIndex: /generate-component-index\.mjs[^\n]*--check/.test(text),
+        installs: /npm ci|npm install|pnpm install|yarn install/.test(text),
+      };
+    });
+}
+
+/** Gather the install-level facts the doctor judges; never writes. */
+export function doctorFacts(root = process.cwd()) {
+  const at = (rel) => path.join(root, rel);
+  const manifest = readJson(at(path.join('scripts', 'anti-slop', 'kit-files.json')));
+  const files = manifest && typeof manifest.files === 'object' ? Object.keys(manifest.files) : [];
+  const hasManifest = Boolean(manifest && typeof manifest.files === 'object');
+  const config = readJson(at('anti-slop.config.json')) ?? {};
+  const local = readJson(at('anti-slop.local.json')) ?? {};
+  const embedding = { ...(config.reuse?.embedding ?? {}), ...(local.reuse?.embedding ?? {}) };
+  const workflows = workflowFacts(root);
+  const indexGate = extraGates(root).gates.find((gate) =>
+    /generate-component-index\.mjs/.test(gate.script),
+  );
+  const semantic = reuseSemantic(readJson(at('package.json'))?.scripts?.reuse ?? '');
+
+  return {
+    kit: { manifest: hasManifest, total: files.length, missing: files.filter((rel) => !existsSync(at(rel))) },
+    formatted: formatterDrift({
+      files,
+      patterns: read(at('.prettierignore')).split(/\r?\n/),
+      exists: (rel) => existsSync(at(rel)),
+    }),
+    hooks: {
+      preCommit: hookVersion(read(at(path.join('.git', 'hooks', 'pre-commit')))),
+      prePush: hookVersion(read(at(path.join('.git', 'hooks', 'pre-push')))),
+    },
+    workflows,
+    reuse: {
+      configured:
+        Boolean(embedding.enabled) || (config.reuse?.decisionModels ?? []).length > 0,
+      semantic: semantic.state,
+      semanticReason: semantic.reason,
+      credential: credentialSource(embedding),
+    },
+    artifacts: [
+      {
+        name: 'docs/COMPONENT_INDEX.md',
+        exists: existsSync(at('docs/COMPONENT_INDEX.md')),
+        gated:
+          Boolean(indexGate?.args?.includes('--check')) ||
+          workflows.some((workflow) => workflow.componentIndex),
+      },
+    ],
+  };
+}
+
+/** Print the doctor section; `strict` only changes the defect marker and exit. */
+function printDoctor(facts, verdict, strict) {
+  console.log('\n[doctor]');
+  console.log(
+    `  kit      ${
+      facts.kit.manifest
+        ? `${facts.kit.total} file(s), ${facts.kit.missing.length} missing`
+        : 'unchecked (no kit-files.json)'
+    }`,
+  );
+  console.log(
+    `  hooks    pre-commit ${facts.hooks.preCommit ?? 'missing'}; pre-push ${facts.hooks.prePush ?? 'missing'}`,
+  );
+  const gated = facts.workflows.filter((workflow) => workflow.gates);
+  console.log(`  ci       ${gated.length > 0 ? `${gated.map((w) => w.name).join(', ')} runs the gates` : 'no workflow runs the gates'}`);
+  console.log(
+    `  format   ${
+      !facts.kit.manifest
+        ? 'unchecked (no kit-files.json)'
+        : facts.formatted.length > 0
+          ? `${facts.formatted.length} kit file(s) the formatter would rewrite`
+          : 'every kit-owned file is out of the formatter path'
+    }`,
+  );
+  const semanticLabel =
+    facts.reuse.semantic === 'yes'
+      ? 'semantic'
+      : facts.reuse.semantic === 'no'
+        ? 'lexical (script lacks --semantic)'
+        : `unknown (${facts.reuse.semanticReason})`;
+  console.log(
+    `  reuse    ${semanticLabel}${
+      facts.reuse.configured ? `, credential: ${facts.reuse.credential ?? 'none'}` : ''
+    }`,
+  );
+
+  for (const warning of verdict.warnings) console.log(`  [!] ${warning}`);
+  for (const defect of verdict.defects) console.log(`  [${strict ? 'x' : '!'}] ${defect}`);
+
+  if (verdict.defects.length === 0) console.log('  [ok] no install-level defect');
+  else if (!strict) {
+    console.log(`  [!] ${verdict.defects.length} defect(s); advisory (use --strict to fail)`);
+  }
+}
+
 function main() {
   const argv = process.argv.slice(2);
   const json = argv.includes('--json');
   const offline = argv.includes('--offline');
   const fresh = argv.includes('--fresh');
+  const doctor = argv.includes('--doctor');
+  const strict = argv.includes('--strict');
 
   const marker = path.resolve(MARKER);
   const installed = existsSync(marker) ? JSON.parse(read(marker) || '{}').version ?? null : null;
@@ -162,9 +400,14 @@ function main() {
     },
   });
 
+  const facts = doctor ? doctorFacts() : null;
+  const verdict = facts ? doctorState(facts) : null;
+
   if (json) {
-    console.log(JSON.stringify({ installed, latest, ...state }, null, 2));
-    process.exit(0);
+    const out = { installed, latest, ...state };
+    if (facts) out.doctor = { ...facts, ...verdict };
+    console.log(JSON.stringify(out, null, 2));
+    process.exit(strict && verdict?.defects.length ? 1 : 0);
   }
 
   console.log(`[upgrade] installed ${installed ?? 'unknown'}, latest ${latest ?? 'unknown (offline)'}`);
@@ -175,8 +418,10 @@ function main() {
     console.log('\nNext:');
     for (const action of state.actions) console.log(`  ${action}`);
   }
+  if (facts) printDoctor(facts, verdict, strict);
+  else console.log('\nInstall-level audit: node scripts/anti-slop/upgrade-check.mjs --doctor');
   console.log('\nFull checklist: UPGRADING.md');
-  process.exit(0);
+  process.exit(strict && verdict?.defects.length ? 1 : 0);
 }
 
 const isMain =

@@ -11,7 +11,15 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-import { cachedLatest, compareVersions, hasAgentsProtocol, upgradeState } from './upgrade-check.mjs';
+import {
+  cachedLatest,
+  compareVersions,
+  doctorState,
+  formatterDrift,
+  hasAgentsProtocol,
+  isIgnoredPath,
+  upgradeState,
+} from './upgrade-check.mjs';
 
 const GATE = fileURLToPath(new URL('./upgrade-check.mjs', import.meta.url));
 const HOOKS = fileURLToPath(new URL('./install-hooks.mjs', import.meta.url));
@@ -67,6 +75,142 @@ test('CLI: --offline --json reports the installed version and the missing hook',
     assert.equal(out.installed, '0.4.7');
     assert.equal(out.latest, null);
     assert.ok(out.reasons.some((reason) => reason.includes('pre-commit')));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('isIgnoredPath: directories, exact files and globs', () => {
+  const patterns = ['scripts/anti-slop', 'docs', 'demo/app.css', '*.md', '.opencode/commands/design-ui.md'];
+  assert.equal(isIgnoredPath('scripts/anti-slop/run-gates.mjs', patterns), true);
+  assert.equal(isIgnoredPath('docs/COMPONENT_INDEX.md', patterns), true);
+  assert.equal(isIgnoredPath('demo/app.css', patterns), true);
+  assert.equal(isIgnoredPath('README.md', patterns), true, 'a slashless pattern matches a basename');
+  assert.equal(isIgnoredPath('.opencode/commands/design-ui.md', patterns), true);
+  assert.equal(
+    isIgnoredPath('.opencode/commands/delegate.md', patterns),
+    true,
+    'a slashless glob matches at any depth',
+  );
+  assert.equal(
+    isIgnoredPath(
+      '.opencode/commands/delegate.mjs',
+      ['scripts/anti-slop', 'docs', 'demo/app.css', '.opencode/commands/design-ui.md'],
+    ),
+    false,
+  );
+});
+
+test('formatterDrift: only kit files the formatter would rewrite', () => {
+  const files = [
+    'scripts/anti-slop/run-gates.mjs',
+    'docs/COMPONENT_INDEX.md',
+    '.opencode/skills/reuse-before-create/SKILL.md',
+    'missing/file.md',
+  ];
+  const drift = formatterDrift({
+    files,
+    patterns: ['scripts/anti-slop', 'docs'],
+    exists: (rel) => rel !== 'missing/file.md',
+  });
+  assert.deepEqual(drift, ['.opencode/skills/reuse-before-create/SKILL.md']);
+});
+
+test('doctorState: a clean install has no defect and no warning', () => {
+  const state = doctorState({
+    kit: { manifest: true, missing: [] },
+    formatted: [],
+    hooks: { preCommit: 'v2', prePush: 'v1' },
+    workflows: [{ name: 'ci.yml', gates: true }],
+    reuse: { configured: false, semantic: 'unknown', credential: null },
+    artifacts: [{ name: 'docs/COMPONENT_INDEX.md', exists: true, gated: true }],
+  });
+  assert.deepEqual(state.defects, []);
+  assert.deepEqual(state.warnings, []);
+});
+
+test('doctorState: no manifest is unchecked, not a clean report', () => {
+  const state = doctorState({
+    kit: { manifest: false, missing: [] },
+    formatted: [],
+    hooks: { preCommit: 'v2', prePush: 'v1' },
+    workflows: [{ name: 'ci.yml', gates: true }],
+    reuse: { configured: false, semantic: 'unknown', credential: null },
+    artifacts: [{ name: 'docs/COMPONENT_INDEX.md', exists: false, gated: false }],
+  });
+  assert.deepEqual(state.defects, []);
+  assert.equal(state.warnings.length, 1);
+  assert.match(state.warnings[0], /no kit-files\.json.*not checked/);
+});
+
+test('doctorState: an unknown reuse invocation is a warning, not a defect', () => {
+  const state = doctorState({
+    kit: { manifest: true, missing: [] },
+    formatted: [],
+    hooks: { preCommit: 'v2', prePush: 'v1' },
+    workflows: [{ name: 'ci.yml', gates: true }],
+    reuse: {
+      configured: true,
+      semantic: 'unknown',
+      semanticReason: 'no scripts.reuse',
+      credential: 'env',
+    },
+    artifacts: [{ name: 'docs/COMPONENT_INDEX.md', exists: false, gated: false }],
+  });
+  assert.deepEqual(state.defects, []);
+  assert.equal(state.warnings.length, 1);
+  assert.match(state.warnings[0], /could not tell whether reuse passes --semantic/);
+});
+
+test('doctorState: repo omissions are defects, environment is a warning', () => {
+  const state = doctorState({
+    kit: { manifest: true, missing: ['scripts/anti-slop/lib.mjs'] },
+    formatted: ['.opencode/skills/reuse-before-create/SKILL.md'],
+    hooks: { preCommit: null, prePush: null },
+    workflows: [{ name: 'ci.yml', gates: false }],
+    reuse: { configured: true, semantic: 'no', credential: null },
+    artifacts: [{ name: 'docs/COMPONENT_INDEX.md', exists: true, gated: false }],
+  });
+  assert.equal(state.defects.length, 5, 'missing file, format drift, no gate workflow, lexical reuse, ungated artifact');
+  assert.ok(state.defects.some((d) => d.includes('kit file(s) missing')));
+  assert.ok(state.defects.some((d) => d.includes('formatter rewrites')));
+  assert.ok(state.defects.some((d) => d.includes('no workflow runs the gates')));
+  assert.ok(state.defects.some((d) => d.includes('--semantic')));
+  assert.ok(state.defects.some((d) => d.includes('no gate or workflow checks it')));
+  assert.equal(state.warnings.length, 2, 'hooks and credential are environment');
+  assert.ok(state.warnings.some((w) => w.includes('hooks are not installed')));
+  assert.ok(state.warnings.some((w) => w.includes('no embedding credential')));
+});
+
+test('CLI: --doctor is advisory, --strict fails on a defect', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'antislop-doctor-'));
+  try {
+    mkdirSync(path.join(root, '.git'), { recursive: true });
+    writeFileSync(path.join(root, 'AGENTS.md'), '<!-- anti-slop:protocol v1 -->\n');
+
+    const advisory = spawnSync(process.execPath, [GATE, '--offline', '--doctor', '--json'], {
+      cwd: root,
+      encoding: 'utf8',
+    });
+    assert.equal(advisory.status, 0, advisory.stderr);
+    const out = JSON.parse(advisory.stdout);
+    assert.ok(out.doctor.defects.some((d) => d.includes('no workflow runs the gates')));
+    assert.ok(out.doctor.warnings.some((w) => w.includes('hooks are not installed')));
+    assert.ok(out.doctor.warnings.some((w) => w.includes('no kit-files.json')));
+
+    const text = spawnSync(process.execPath, [GATE, '--offline', '--doctor'], {
+      cwd: root,
+      encoding: 'utf8',
+    });
+    assert.match(text.stdout, /kit {6}unchecked \(no kit-files\.json\)/);
+    assert.match(text.stdout, /format {3}unchecked \(no kit-files\.json\)/);
+
+    const strict = spawnSync(
+      process.execPath,
+      [GATE, '--offline', '--doctor', '--strict', '--json'],
+      { cwd: root, encoding: 'utf8' },
+    );
+    assert.equal(strict.status, 1, 'a defect fails only under --strict');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
