@@ -166,6 +166,16 @@ work inside a long chat re-sends everything for a small result.
 
 ## Working in this repo
 
+- **One working tree, one writer.** Several agent sessions work this repo and
+  they share the checkout. Only the coordinating session commits to `master`,
+  and `master` stays clean. Every other session works on its own branch in its
+  own worktree (`git worktree add ..\anti_slop_system-<topic> <branch>`), never
+  in the checked-out tree, and never pushes. These are not style points: a
+  second session editing the shared tree put its in-flight files into someone
+  else's commit via `git add -A`, and its next `git reset` silently dropped a
+  finished commit that had to be recovered from the reflog. A worktree makes
+  that class of collision impossible; a branch name alone does not, because the
+  branch is a property of the checkout, not of the session.
 - **Editing a skill**: keep it under ~150 lines, keep the YAML frontmatter
   (`name` + `description`) — the description is the trigger; if it's vague the
   skill won't load when needed. Skill IDs are path-derived (directory names are
