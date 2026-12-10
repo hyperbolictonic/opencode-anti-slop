@@ -118,24 +118,57 @@ test('formatterDrift: only kit files the formatter would rewrite', () => {
 
 test('doctorState: a clean install has no defect and no warning', () => {
   const state = doctorState({
-    kit: { missing: [] },
+    kit: { manifest: true, missing: [] },
     formatted: [],
     hooks: { preCommit: 'v2', prePush: 'v1' },
     workflows: [{ name: 'ci.yml', gates: true }],
-    reuse: { configured: false, semantic: false, credential: null },
+    reuse: { configured: false, semantic: 'unknown', credential: null },
     artifacts: [{ name: 'docs/COMPONENT_INDEX.md', exists: true, gated: true }],
   });
   assert.deepEqual(state.defects, []);
   assert.deepEqual(state.warnings, []);
 });
 
+test('doctorState: no manifest is unchecked, not a clean report', () => {
+  const state = doctorState({
+    kit: { manifest: false, missing: [] },
+    formatted: [],
+    hooks: { preCommit: 'v2', prePush: 'v1' },
+    workflows: [{ name: 'ci.yml', gates: true }],
+    reuse: { configured: false, semantic: 'unknown', credential: null },
+    artifacts: [{ name: 'docs/COMPONENT_INDEX.md', exists: false, gated: false }],
+  });
+  assert.deepEqual(state.defects, []);
+  assert.equal(state.warnings.length, 1);
+  assert.match(state.warnings[0], /no kit-files\.json.*not checked/);
+});
+
+test('doctorState: an unknown reuse invocation is a warning, not a defect', () => {
+  const state = doctorState({
+    kit: { manifest: true, missing: [] },
+    formatted: [],
+    hooks: { preCommit: 'v2', prePush: 'v1' },
+    workflows: [{ name: 'ci.yml', gates: true }],
+    reuse: {
+      configured: true,
+      semantic: 'unknown',
+      semanticReason: 'no scripts.reuse',
+      credential: 'env',
+    },
+    artifacts: [{ name: 'docs/COMPONENT_INDEX.md', exists: false, gated: false }],
+  });
+  assert.deepEqual(state.defects, []);
+  assert.equal(state.warnings.length, 1);
+  assert.match(state.warnings[0], /could not tell whether reuse passes --semantic/);
+});
+
 test('doctorState: repo omissions are defects, environment is a warning', () => {
   const state = doctorState({
-    kit: { missing: ['scripts/anti-slop/lib.mjs'] },
+    kit: { manifest: true, missing: ['scripts/anti-slop/lib.mjs'] },
     formatted: ['.opencode/skills/reuse-before-create/SKILL.md'],
     hooks: { preCommit: null, prePush: null },
     workflows: [{ name: 'ci.yml', gates: false }],
-    reuse: { configured: true, semantic: false, credential: null },
+    reuse: { configured: true, semantic: 'no', credential: null },
     artifacts: [{ name: 'docs/COMPONENT_INDEX.md', exists: true, gated: false }],
   });
   assert.equal(state.defects.length, 5, 'missing file, format drift, no gate workflow, lexical reuse, ungated artifact');
@@ -163,6 +196,14 @@ test('CLI: --doctor is advisory, --strict fails on a defect', () => {
     const out = JSON.parse(advisory.stdout);
     assert.ok(out.doctor.defects.some((d) => d.includes('no workflow runs the gates')));
     assert.ok(out.doctor.warnings.some((w) => w.includes('hooks are not installed')));
+    assert.ok(out.doctor.warnings.some((w) => w.includes('no kit-files.json')));
+
+    const text = spawnSync(process.execPath, [GATE, '--offline', '--doctor'], {
+      cwd: root,
+      encoding: 'utf8',
+    });
+    assert.match(text.stdout, /kit {6}unchecked \(no kit-files\.json\)/);
+    assert.match(text.stdout, /format {3}unchecked \(no kit-files\.json\)/);
 
     const strict = spawnSync(
       process.execPath,

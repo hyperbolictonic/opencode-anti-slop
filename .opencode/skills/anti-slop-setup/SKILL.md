@@ -27,8 +27,8 @@ that scans nothing is not coverage, and removing it hides that later.
 
 - Embeddings and decision models belong in `anti-slop.config.json`; the key
   belongs in `anti-slop.local.json` or the environment, never in git.
-- The `reuse` script must pass `--semantic`, or the embedding index is built
-  and never used.
+- The command you use to run `find-reuse` must pass `--semantic` (via the
+  `reuse` script or directly), or the embedding index is built and never used.
 - Prove one semantic call rather than trusting the config:
 
 ```sh
@@ -63,11 +63,12 @@ Finish with the install-level audit and keep its output:
 
 ```sh
 node scripts/anti-slop/upgrade-check.mjs --doctor
-# expected: armed: 9/14, inert: 5 (no JSX), report-only: 0
+# expected: [ok] no install-level defect
 ```
 
-`--strict` fails on a defect; leave it advisory in a fresh clone where hooks and
-the session credential are genuinely absent.
+The gate arming summary (armed / inert / report-only) comes from `run-gates`;
+record both. `--strict` fails on a defect; leave it advisory in a fresh clone
+where hooks and the session credential are genuinely absent.
 
 ## Writing a repo-owned gate
 

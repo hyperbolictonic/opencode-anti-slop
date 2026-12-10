@@ -181,6 +181,13 @@ export function doctorState({ kit, formatted, hooks, workflows, reuse, artifacts
   const defects = [];
   const warnings = [];
 
+  // Without the manifest there is nothing to compare against: "0 files" must
+  // not read as "0 missing", and an empty filter must not read as "all clean".
+  if (!kit.manifest) {
+    warnings.push(
+      'no kit-files.json: kit file presence and formatter drift were not checked (manual install?)',
+    );
+  }
   if (kit.missing.length > 0) {
     defects.push(
       `${kit.missing.length} kit file(s) missing: ${kit.missing.slice(0, 3).join(', ')} (reinstall the kit)`,
@@ -192,8 +199,13 @@ export function doctorState({ kit, formatted, hooks, workflows, reuse, artifacts
   if (!workflows.some((workflow) => workflow.gates)) {
     defects.push('no workflow runs the gates; CI cannot catch what the hooks miss');
   }
-  if (reuse.configured && !reuse.semantic) {
+  if (reuse.configured && reuse.semantic === 'no') {
     defects.push('semantic reuse is configured but the reuse script does not pass --semantic');
+  }
+  if (reuse.configured && reuse.semantic === 'unknown') {
+    warnings.push(
+      `could not tell whether reuse passes --semantic (${reuse.semanticReason}); semantic runs may be lexical`,
+    );
   }
   for (const artifact of artifacts) {
     if (artifact.exists && !artifact.gated) {
@@ -236,6 +248,20 @@ function credentialSource(embedding) {
   return opencodeSessionKey() ? 'opencode session' : null;
 }
 
+/**
+ * Whether the reuse script passes --semantic. Tri-state on purpose: the
+ * invocation may live in another script, so a missing flag in `scripts.reuse`
+ * is not proof that the semantic pass never runs. Only `no` is a defect.
+ */
+function reuseSemantic(script) {
+  if (typeof script !== 'string' || script.trim().length === 0) {
+    return { state: 'unknown', reason: 'no scripts.reuse' };
+  }
+  if (/--semantic/.test(script)) return { state: 'yes', reason: '' };
+  if (/find-reuse/.test(script)) return { state: 'no', reason: '' };
+  return { state: 'unknown', reason: 'scripts.reuse does not invoke find-reuse' };
+}
+
 /** Workflows that invoke the gates, and whether one checks the component index. */
 function workflowFacts(root) {
   const dir = path.join(root, '.github', 'workflows');
@@ -258,6 +284,7 @@ export function doctorFacts(root = process.cwd()) {
   const at = (rel) => path.join(root, rel);
   const manifest = readJson(at(path.join('scripts', 'anti-slop', 'kit-files.json')));
   const files = manifest && typeof manifest.files === 'object' ? Object.keys(manifest.files) : [];
+  const hasManifest = Boolean(manifest && typeof manifest.files === 'object');
   const config = readJson(at('anti-slop.config.json')) ?? {};
   const local = readJson(at('anti-slop.local.json')) ?? {};
   const embedding = { ...(config.reuse?.embedding ?? {}), ...(local.reuse?.embedding ?? {}) };
@@ -265,9 +292,10 @@ export function doctorFacts(root = process.cwd()) {
   const indexGate = extraGates(root).gates.find((gate) =>
     /generate-component-index\.mjs/.test(gate.script),
   );
+  const semantic = reuseSemantic(readJson(at('package.json'))?.scripts?.reuse ?? '');
 
   return {
-    kit: { total: files.length, missing: files.filter((rel) => !existsSync(at(rel))) },
+    kit: { manifest: hasManifest, total: files.length, missing: files.filter((rel) => !existsSync(at(rel))) },
     formatted: formatterDrift({
       files,
       patterns: read(at('.prettierignore')).split(/\r?\n/),
@@ -281,7 +309,8 @@ export function doctorFacts(root = process.cwd()) {
     reuse: {
       configured:
         Boolean(embedding.enabled) || (config.reuse?.decisionModels ?? []).length > 0,
-      semantic: /--semantic/.test(readJson(at('package.json'))?.scripts?.reuse ?? ''),
+      semantic: semantic.state,
+      semanticReason: semantic.reason,
       credential: credentialSource(embedding),
     },
     artifacts: [
@@ -299,7 +328,13 @@ export function doctorFacts(root = process.cwd()) {
 /** Print the doctor section; `strict` only changes the defect marker and exit. */
 function printDoctor(facts, verdict, strict) {
   console.log('\n[doctor]');
-  console.log(`  kit      ${facts.kit.total} file(s), ${facts.kit.missing.length} missing`);
+  console.log(
+    `  kit      ${
+      facts.kit.manifest
+        ? `${facts.kit.total} file(s), ${facts.kit.missing.length} missing`
+        : 'unchecked (no kit-files.json)'
+    }`,
+  );
   console.log(
     `  hooks    pre-commit ${facts.hooks.preCommit ?? 'missing'}; pre-push ${facts.hooks.prePush ?? 'missing'}`,
   );
@@ -307,13 +342,21 @@ function printDoctor(facts, verdict, strict) {
   console.log(`  ci       ${gated.length > 0 ? `${gated.map((w) => w.name).join(', ')} runs the gates` : 'no workflow runs the gates'}`);
   console.log(
     `  format   ${
-      facts.formatted.length > 0
-        ? `${facts.formatted.length} kit file(s) the formatter would rewrite`
-        : 'every kit-owned file is out of the formatter path'
+      !facts.kit.manifest
+        ? 'unchecked (no kit-files.json)'
+        : facts.formatted.length > 0
+          ? `${facts.formatted.length} kit file(s) the formatter would rewrite`
+          : 'every kit-owned file is out of the formatter path'
     }`,
   );
+  const semanticLabel =
+    facts.reuse.semantic === 'yes'
+      ? 'semantic'
+      : facts.reuse.semantic === 'no'
+        ? 'lexical (script lacks --semantic)'
+        : `unknown (${facts.reuse.semanticReason})`;
   console.log(
-    `  reuse    ${facts.reuse.semantic ? 'semantic' : 'lexical only'}${
+    `  reuse    ${semanticLabel}${
       facts.reuse.configured ? `, credential: ${facts.reuse.credential ?? 'none'}` : ''
     }`,
   );
