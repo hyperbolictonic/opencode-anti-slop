@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 49 files, 215 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 49 files, 220 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (215)
+## Modules (220)
 
 | File | Export | When to use |
 |---|---|---|
@@ -21,6 +21,7 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/baseline.mjs` | `baselineTotals` | Total units a baseline section records. A section is `{ files: {...}, ... }` |
 | `anti-slop/baseline.mjs` | `baselineDelta` | Compare two committed baseline snapshots. This is the PR invariant the |
 | `anti-slop/baseline.mjs` | `validateBaselineArgs` | Refuse a stray --dry-run: it reads as report mode and someone will script it. |
+| `anti-slop/baseline.mjs` | `guardBaselinePath` | Refuse a non-default baseline target unless `--force`: a standalone snapshot |
 | `anti-slop/baseline.mjs` | `baselineGate` | Shared ratchet flow for count-based gates (duplicates/docs/modularity). |
 | `anti-slop/baseline.mjs` | `BASELINE_FILE` | Default baseline path: gates auto-ratchet when this file exists at the repo root. |
 | `anti-slop/check-affordances.mjs` | `extractAffordances` | Every `@affordance` declaration in one file, with its line. |
@@ -223,6 +224,10 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/upgrade-check.mjs` | `upgradeState` | Pure upgrade state from the facts the caller gathered. |
 | `anti-slop/upgrade-check.mjs` | `latestVersion` | Latest published version, or null when offline / npm fails. |
 | `anti-slop/upgrade-check.mjs` | `cachedLatest` | `latestVersion` behind an hour of memory. The check is advisory and mostly run |
+| `anti-slop/upgrade-check.mjs` | `isIgnoredPath` | Gitignore-style path matching, enough for the patterns .prettierignore uses. |
+| `anti-slop/upgrade-check.mjs` | `formatterDrift` | Kit-owned files a formatter would rewrite, from the installed manifest. A |
+| `anti-slop/upgrade-check.mjs` | `doctorState` | Pure install-level doctor state: the half of "is this install armed?" that a |
+| `anti-slop/upgrade-check.mjs` | `doctorFacts` | Gather the install-level facts the doctor judges; never writes. |
 | `anti-slop/upgrade-check.mjs` | `HOOKS_MARKER` | The marker every generated hook carries. Bump the version in both templates |
 | `anti-slop/upgrade-check.mjs` | `AGENTS_MARKER` | The marker the paste block carries. Stable on purpose: detection must not |
 
