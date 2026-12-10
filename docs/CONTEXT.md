@@ -25,10 +25,10 @@ number is for comparing versions of the kit, not for billing.
 | Group | ≈ tokens | Entries |
 |---|---:|---:|
 | instructions | 5430 | 2 |
-| skills | 565 | 11 |
+| skills | 634 | 12 |
 | commands | 202 | 9 |
 | agents | 100 | 4 |
-| **total** | **6297** | |
+| **total** | **6366** | |
 context:end -->
 
 CI runs `measure-context --check docs/CONTEXT.md`, so this block cannot drift:
