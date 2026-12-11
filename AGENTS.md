@@ -112,6 +112,13 @@ work inside a long chat re-sends everything for a small result.
   times too high, because the discount, the mix and the cache coverage all move
   the effective rate. The response's `opencode.tokens.cache_read` is the other
   ground truth; a list price is only a floor.
+- **A model the user names resolves to their subscription, not to the first
+  provider that lists it.** `gpt-6.1-terra` exists on both `openai/` (cost `[]` —
+  the ChatGPT/Codex plan) and `openrouter/` (metered: $1/$5 per M, plus $1.25/M
+  cache write). Picking the metered one because it appeared first spent real
+  money on a review the subscription ran for nothing. Resolve by cost: `cost: []`
+  means included; a price list means a spend decision that needs an explicit yes,
+  and the answer says which provider was used.
 - **Model choice is the cached-read price, not the input price.** The same 30 days
   billed GLM 5.3 Flash at **$0.034 per 1M of context — 4.5× a DeepSeek session** —
   because cached read was $0.03/M against $0.0024/M while input and output were
