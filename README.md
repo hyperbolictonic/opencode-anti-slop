@@ -479,6 +479,13 @@ cannot claim.
                                 candidate code, confirms the same user job and
                                 returns the extend path. Dormant; /reuse launches
                                 it with the reuse.guruModels chain.
+  goat-code-reviewer.md         On-call, expensive reviewer for a release, a
+                                security boundary or a gate/installer contract.
+                                Strictly opt-in: the installer asks, and a
+                                default install does not carry it. Pins its model
+                                with --goat-reviewer <provider/model>, skips it
+                                with --no-goat-reviewer. Dormant - it costs
+                                tokens only when invoked deliberately.
 
 scripts/anti-slop/
   lib.mjs                       Shared scanning helpers (walk, stripNoise,

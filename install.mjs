@@ -42,6 +42,7 @@ import { fileURLToPath } from 'node:url';
 import { availablePresetNames, resolvePreset, mergeStarterConfig } from './presets/resolve.mjs';
 import { ensureGitignore } from './install-gitignore.mjs';
 import { printManualSteps } from './install-manual.mjs';
+import { agentFiles, chooseReviewers, modelText } from './install-agents.mjs';
 import { hashOf, installKitFiles, reportDirtyKit, writeManifest } from './install-kit-files.mjs';
 import {
   CONTEXT_MODES, DIGEST_INSTRUCTION, isContextMode, readContextMode,
@@ -54,7 +55,7 @@ function printHelp() {
   const names = ['default', ...availablePresetNames(presetsDir)]
     .filter((v, i, a) => a.indexOf(v) === i);
   console.log([
-    'Usage: npx github:hyperbolictonic/opencode-anti-slop [target-dir] [--for <preset>] [--force] [--hooks] [--keep-local] [--dry-run] [--context <mode>] [--review-model <provider/model>] [--no-reviewer]',
+    'Usage: npx github:hyperbolictonic/opencode-anti-slop [target-dir] [--for <preset>] [--force] [--hooks] [--keep-local] [--dry-run] [--context <mode>] [--review-model <provider/model>] [--no-reviewer] [--goat-reviewer <provider/model>] [--no-goat-reviewer]',
     '',
     '  target-dir      defaults to the current directory',
     `  --for           install a framework preset (available: ${names.join(', ')})`,
@@ -64,6 +65,8 @@ function printHelp() {
     `  --context       always-on prose: ${CONTEXT_MODES.join(' | ')} (default: keep the recorded mode, or standard)`,
     '  --hooks         also install the git pre-commit gate (requires .git)',
     '  --review-model  model for the optional deslop-reviewer subagent (default: inherit the session model)',
+  '  --goat-reviewer model for the on-call reviewer (installed only when asked; costs tokens only when invoked)',
+  '  --no-goat-reviewer  never install the on-call reviewer',
     '  --no-reviewer   skip the reviewer agent entirely',
   ].join('\n'));
 }
@@ -81,6 +84,7 @@ const flags = new Set();
 let forPreset = null;
 let targetArg = null;
 let reviewModel = null;
+let goatModel = null; // on-call reviewer: never installed unless asked for
 let contextArg = null;
 
 for (let i = 0; i < argv.length; i++) {
@@ -95,6 +99,13 @@ for (let i = 0; i < argv.length; i++) {
     if (!isContextMode(contextArg)) {
       fail(`--context must be one of: ${CONTEXT_MODES.join(', ')}`);
     }
+  } else if (a === '--goat-reviewer') {
+    goatModel = argv[++i];
+    if (!goatModel || goatModel.startsWith('--')) {
+      fail('--goat-reviewer requires a provider/model value (e.g. openrouter/openai/gpt-6.1-terra).');
+    }
+  } else if (a === '--no-goat-reviewer') {
+    flags.add(a);
   } else if (a === '--review-model') {
     reviewModel = argv[++i];
     if (!reviewModel || reviewModel.startsWith('--')) {
@@ -216,27 +227,11 @@ if (preset) {
   }
   console.log(`Preset: ${preset.name} (${preset.status}) — ${preset.description}`);
 }
-// --- optional reviewer (decided before copying, so the plan is one pass) -------
-let wantReviewer = !flags.has('--no-reviewer');
-let chosenModel = reviewModel;
-
-// Ask once at a terminal; CI and piped runs never block. A team that already
-// has its own review system answers n here (or passes --no-reviewer).
-if (!flags.has('--no-reviewer') && !dryRun && process.stdin.isTTY && process.stdout.isTTY) {
-  const { createInterface } = await import('node:readline/promises');
-  const rl = createInterface({ input: process.stdin, output: process.stdout });
-  const enable = (await rl.question(
-    'Install the optional independent code reviewer? Tokens are spent only when it runs. [Y/n] ',
-  )).trim().toLowerCase();
-  if (enable === 'n' || enable === 'no') wantReviewer = false;
-  if (wantReviewer && !chosenModel) {
-    const answer = (await rl.question(
-      'Reviewer model (provider/model, Enter = inherit from the session): ',
-    )).trim();
-    if (answer) chosenModel = answer;
-  }
-  rl.close();
-}
+// --- optional reviewers (decided before copying, so the plan is one pass) ------
+const reviewers = await chooseReviewers({ reviewModel, goatModel, dryRun, flags });
+const wantReviewer = reviewers.wantReviewer;
+const chosenModel = reviewers.chosenModel;
+goatModel = reviewers.goatModel;
 
 // --- kit-owned files -----------------------------------------------------------
 // Each skill is its own tree so the summary names it; commands are individual
@@ -307,16 +302,7 @@ for (const retired of ['deslop-reviewer.md']) {
   }
 }
 
-if (wantReviewer && existsSync(agentsSrc)) {
-  for (const entry of readdirSync(agentsSrc, { withFileTypes: true })) {
-    if (!entry.isFile() || !entry.name.endsWith('.md')) continue;
-    files.push({
-      label: `.opencode/agents/${entry.name}`,
-      rel: `.opencode/agents/${entry.name}`,
-      src: path.join(agentsSrc, entry.name),
-    });
-  }
-}
+files.push(...agentFiles(agentsSrc, { wantReviewer, goatModel }));
 
 mkdirSync(path.join(target, '.opencode'), { recursive: true });
 const result = installKitFiles({
@@ -344,9 +330,7 @@ if (reviewerKept) {
   const reviewerFile = path.join(agentsDest, 'code-reviewer.md');
   if (existsSync(reviewerFile)) {
     const text = readFileSync(reviewerFile, 'utf8');
-    const withModel = /^model:/m.test(text)
-      ? text.replace(/^model:.*$/m, `model: ${chosenModel}`)
-      : text.replace(/^---\r?\n/, (m) => `${m}model: ${chosenModel}\n`);
+    const withModel = modelText(text, chosenModel);
     writeFileSync(reviewerFile, withModel);
     result.manifest.files['.opencode/agents/code-reviewer.md'] = hashOf(reviewerFile);
     writeManifest(target, result.manifest);
@@ -357,6 +341,27 @@ if (reviewerKept) {
   console.log('    Invoke it deliberately with /review — it costs tokens only when used.');
 } else {
   console.log('[skip] optional code reviewer — review.enabled will be false in the starter config');
+}
+
+// The on-call reviewer: installed only when asked for, and pinned to the model
+// the user chose. It runs when invoked, never on a schedule.
+const goatEntry = result.entries.find((entry) => entry.rel === '.opencode/agents/goat-code-reviewer.md');
+if (goatModel && goatEntry) {
+  const goatFile = path.join(agentsDest, 'goat-code-reviewer.md');
+  const kept = goatEntry.action === 'keep' || goatEntry.action === 'conflict';
+  if (kept) {
+    console.log('[note] goat-code-reviewer.md kept your local edits; the model was not changed.');
+  } else if (goatModel !== 'inherit' && existsSync(goatFile)) {
+    const text = readFileSync(goatFile, 'utf8');
+    const withModel = modelText(text, goatModel);
+    writeFileSync(goatFile, withModel);
+    result.manifest.files['.opencode/agents/goat-code-reviewer.md'] = hashOf(goatFile);
+    writeManifest(target, result.manifest);
+    console.log(`[ok] goat-code-reviewer installed (model: ${goatModel}) - on call, costs tokens only when invoked.`);
+  } else {
+    console.log('[ok] goat-code-reviewer installed (model: inherited from the session) - on call.');
+  }
+  console.log('    Invoke it deliberately: @goat-code-reviewer review the diff against <base>.');
 }
 
 // --- install marker ------------------------------------------------------------
