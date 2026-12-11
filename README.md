@@ -374,6 +374,12 @@ cannot claim.
 
 ```
 .opencode/skills/
+  anti-slop-setup/              Install-time arming: name the gates that will be
+                                inert before enabling them, prove one semantic
+                                call, gate generated artifacts under gates.extra,
+                                wire CI parity, canary every gate, and record the
+                                result with upgrade-check --doctor. Includes how
+                                to write a repo-owned gate.
   reuse-before-create/          Mandatory pre-flight: search inventory + package.json
                                 before creating ANY new file. Rule of Two, extend
                                 don't clone, adapter pattern for external services.

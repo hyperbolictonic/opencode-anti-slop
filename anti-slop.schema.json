@@ -429,7 +429,7 @@
     "uiGuidelines": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Deterministic UI checks lifted from the MIT Web Interface Guidelines (pinned commit 434b7f9). Every rule defaults to warn; set a rule to \"error\" to fail or \"off\" to disable it.",
+      "description": "Deterministic UI checks lifted from the MIT Web Interface Guidelines (pinned commit 434b7f9). Every rule defaults to warn in the gate; the installer's starter config ships the thirteen defect-shaped rules at error and ui.class-list-bulk at warn. Set a rule to \"error\" to fail or \"off\" to disable it.",
       "properties": {
         "src": {
           "type": "string",
@@ -452,6 +452,12 @@
               "off"
             ]
           }
+        },
+        "bulkClassTokens": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 14,
+          "description": "A literal className with more than this many utilities is reported as ui.class-list-bulk (advice, not a defect)."
         }
       }
     }
