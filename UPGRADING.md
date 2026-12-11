@@ -1022,7 +1022,15 @@ A repo-owned gate that needs a dependency it may not have had to choose between 
 - `--json` adds `declined: [...]`, and the skipped gate is **left out** of the recorded pass state, so an unchanged-tree rerun does not inherit a pass it never got.
 - Any other nonzero exit still fails the batch, unchanged.
 
-So the `[skip]` + `exit 3` recipe in the setup skill now matches the runner. Note what this does *not* yet do: an **inert** gate (one that scans nothing but exits 0) is still counted as passed. Distinguishing armed / inert / report-only in the summary is #91 and is not in this release.
+Skip is opt-in: exit 3 counts only when the gate also prints `[skip]`. A repo gate that already used exit 3 to mean "failed" keeps failing.
+
+**Inert gates are now named.** A gate that scans nothing prints `[inert] <reason>` (class-literals, surfaces, affordances, chrome, baseline-growth, ui-guidelines) and the batch summary counts them:
+
+```
+[gates] 12 gates passed in 2.0s (tree dbe360e6), 4 inert (surfaces, ui-guidelines, chrome, baseline-growth).
+```
+
+`--json` adds `inert: [...]`. That is the reporting half of #91 - "14 gates passed" can no longer hide five that judged nothing. The arming probe (each gate answering `armed` / `inert` / `report-only` with a reason, extras included) is still open.
 
 ## If something goes wrong
 

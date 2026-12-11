@@ -79,7 +79,10 @@ where hooks and the session credential are genuinely absent.
 
 ## Writing a repo-owned gate
 
-Deterministic, offline, one failure per line, exit 1 on a finding. Print a
-distinct `[skip]` line and exit 3 when the gate declines to run, so the batch can
-tell it from a pass. Never depend on a service the gate cannot tolerate being
-absent. Run it through `gates.extra`, never by editing a vendored kit script.
+Deterministic, offline, one failure per line, exit 1 on a finding. When the gate
+declines to run, print a distinct `[skip]` line **and** exit 3 — the batch only
+accepts the skip when it sees both, so a gate that already used exit 3 for a
+failure keeps failing. Print `[inert] <reason>` when it scanned nothing; the
+summary counts those separately from passes. Never depend on a service the gate
+cannot tolerate being absent. Run it through `gates.extra`, never by editing a
+vendored kit script.
