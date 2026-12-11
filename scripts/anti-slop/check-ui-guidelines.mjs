@@ -227,12 +227,14 @@ function reportFindings({ findings, errors, scanned, mode }) {
  * for and how to point the gate at the UI, then exits 0. Exiting nonzero would
  * make adoption red for a repo that simply has no UI, which is not a defect.
  */
-function reportInertScan(src) {
+function reportInertScan(src, args = {}) {
   console.log(
     `[inert] no .tsx/.jsx/.html/.css file under '${src}' - the UI guidelines gate scanned nothing.\n` +
       '        Point "uiGuidelines.src" at the UI (e.g. "demo" or "src"), or record that this repo has no UI surface.',
   );
-  process.exit(0);
+  // A snapshot of an inert scan is a legitimate shrink to zero, so let
+  // --update-baseline clear a stale section instead of exiting before it.
+  if (!args.updateBaseline) process.exit(0);
 }
 
 /**
@@ -280,7 +282,7 @@ function main() {
   }
 
   const srcAbs = path.resolve(args.src);
-  if (!existsSync(srcAbs)) reportInertScan(args.src);
+  if (!existsSync(srcAbs)) reportInertScan(args.src, args);
 
   // output is a top-level key, not part of the uiGuidelines section.
   const mode = outputMode(args, config);
@@ -292,8 +294,10 @@ function main() {
     options: { bulkClassTokens: cfg.bulkClassTokens },
   });
 
-  if (scanned === 0) reportInertScan(args.src); // inert, not a pass: say why
-  reportInertRules(args, rules);
+  // Inert is not a pass: say why. With --update-baseline the run continues so
+  // the empty set is written (clearing a stale section) rather than skipped.
+  if (scanned === 0) reportInertScan(args.src, args);
+  else reportInertRules(args, rules);
 
   const errors = findings.filter((finding) => finding.severity === 'error');
   const byFile = {};

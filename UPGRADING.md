@@ -1009,6 +1009,21 @@ A new install with pre-existing findings is red on the first run by design. That
 
 Set `"reuse": { "src": "..." }` when your code is not under `src/`. `scripts/anti-slop` is the kit's own setting.
 
+### 37. Exit 3 is a skip the batch names
+
+A repo-owned gate that needs a dependency it may not have had to choose between failing the batch and lying. `run-gates` now reads **exit 3** as "declined to run":
+
+```
+[skip] demo-css: declined to run (exit 3)
+[gates] 12 gates passed in 0.8s (tree 3e34db73), 1 skipped (demo-css).
+```
+
+- The batch does not fail, and the skip is printed and counted rather than disappearing.
+- `--json` adds `declined: [...]`, and the skipped gate is **left out** of the recorded pass state, so an unchanged-tree rerun does not inherit a pass it never got.
+- Any other nonzero exit still fails the batch, unchanged.
+
+So the `[skip]` + `exit 3` recipe in the setup skill now matches the runner. Note what this does *not* yet do: an **inert** gate (one that scans nothing but exits 0) is still counted as passed. Distinguishing armed / inert / report-only in the summary is #91 and is not in this release.
+
 ## If something goes wrong
 
 - **“Model is unavailable”** — expected for a free model; the chain should fall

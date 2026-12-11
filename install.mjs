@@ -201,22 +201,21 @@ if (contextMode === 'lean') {
 let selectedSkills = null; // null = every skill in the kit
 let preset = null;
 
-if (forPreset) {
-  preset = resolvePreset(presetsDir, forPreset);
-  if (preset) {
-    selectedSkills = preset.skills;
-    if (preset.status === 'experimental') {
-      console.warn(
-        `\n[experimental] The "${preset.name}" preset is marked experimental: it has not been\n` +
-        'validated against a real project. Skills, rules and config may change or be\n' +
-        'wrong. Report anything that misleads at\n' +
-        'https://github.com/hyperbolictonic/opencode-anti-slop/issues\n'
-      );
-    }
-    console.log(`Preset: ${preset.name} (${preset.status}) — ${preset.description}`);
+// Resolve the default preset even when --for is absent: its manifest config is
+// the starter config, and skipping it left the shipped rules unarmed.
+preset = resolvePreset(presetsDir, forPreset ?? 'default');
+if (preset) {
+  selectedSkills = preset.skills;
+  if (preset.status === 'experimental') {
+    console.warn(
+      `\n[experimental] The "${preset.name}" preset is marked experimental: it has not been\n` +
+      'validated against a real project. Skills, rules and config may change or be\n' +
+      'wrong. Report anything that misleads at\n' +
+      'https://github.com/hyperbolictonic/opencode-anti-slop/issues\n'
+    );
   }
+  console.log(`Preset: ${preset.name} (${preset.status}) — ${preset.description}`);
 }
-
 // --- optional reviewer (decided before copying, so the plan is one pass) -------
 let wantReviewer = !flags.has('--no-reviewer');
 let chosenModel = reviewModel;

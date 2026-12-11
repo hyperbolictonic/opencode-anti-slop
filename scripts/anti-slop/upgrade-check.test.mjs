@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import {
   cachedLatest,
   compareVersions,
+  doctorFacts,
   doctorState,
   formatterDrift,
   hasAgentsProtocol,
@@ -141,6 +142,35 @@ test('doctorState: no manifest is unchecked, not a clean report', () => {
   assert.deepEqual(state.defects, []);
   assert.equal(state.warnings.length, 1);
   assert.match(state.warnings[0], /no kit-files\.json.*not checked/);
+});
+
+test('doctorFacts: no formatter configured means no drift to report', () => {
+  // A fresh install has no prettier config, and every kit file is then
+  // "not ignored" - which read as "the formatter would rewrite 115 files" and
+  // failed --strict on a repo that has no formatter at all.
+  const dir = mkdtempSync(path.join(tmpdir(), 'antislop-doctor-fmt-'));
+  try {
+    mkdirSync(path.join(dir, 'scripts', 'anti-slop'), { recursive: true });
+    writeFileSync(
+      path.join(dir, 'scripts', 'anti-slop', 'kit-files.json'),
+      JSON.stringify({ files: { 'scripts/anti-slop/lib.mjs': 'hash' } }),
+    );
+    writeFileSync(path.join(dir, 'scripts', 'anti-slop', 'lib.mjs'), 'export const a = 1;\n');
+    writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'x' }));
+    const bare = doctorFacts(dir);
+    assert.equal(bare.formatter.configured, false);
+    assert.deepEqual(bare.formatted, []);
+
+    writeFileSync(path.join(dir, '.prettierrc'), '{}\n');
+    const formatted = doctorFacts(dir);
+    assert.equal(formatted.formatter.configured, true);
+    assert.deepEqual(formatted.formatted, ['scripts/anti-slop/lib.mjs']);
+
+    writeFileSync(path.join(dir, '.prettierignore'), 'scripts/**\n');
+    assert.deepEqual(doctorFacts(dir).formatted, [], 'ignored kit files are not drift');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('doctorState: an empty reuse registry warns that every verdict is "new"', () => {

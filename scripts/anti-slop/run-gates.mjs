@@ -246,11 +246,19 @@ function writeState(hash, gates) {
 function executeGates(selected, hash, required, args) {
   const started = Date.now();
   let failure = null;
+  const skipped = [];
   for (const gate of selected) {
     const result = spawnSync(process.execPath, [gate.abs, ...(gate.args ?? [])], {
       cwd: process.cwd(),
       encoding: 'utf8',
     });
+    // Exit 3 is the gate saying it declined to run (missing dependency, no
+    // service). Not a pass: count it, name it, keep the batch going.
+    if (result.status === 3) {
+      skipped.push(gate.name);
+      if (!args.json) console.log(`[skip] ${gate.name}: declined to run (exit 3)`);
+      continue;
+    }
     if (result.status !== 0) {
       failure = { gate, status: result.status || 1, stdout: result.stdout ?? '', stderr: result.stderr ?? '' };
       break;
@@ -290,12 +298,21 @@ function executeGates(selected, hash, required, args) {
     return failure.status;
   }
 
-  if (hash !== null && after === hash) writeState(hash, required);
+  // A skipped gate is not covered: leaving it out of the state means the next
+  // unchanged-tree run re-runs the batch instead of trusting a pass it never got.
+  const covered = selected.map((g) => g.name).filter((name) => !skipped.includes(name));
+  if (hash !== null && after === hash) writeState(hash, covered);
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
+  const ran = selected.length - skipped.length;
   if (args.json) {
-    console.log(JSON.stringify({ skipped: false, hook: Boolean(args.hook), hash, seconds: Number(seconds), gates: selected.map((g) => g.name) }));
+    console.log(JSON.stringify({
+      skipped: false, hook: Boolean(args.hook), hash, seconds: Number(seconds),
+      gates: covered, declined: skipped,
+    }));
   } else {
-    console.log(`[gates] ${selected.length} gates passed in ${seconds}s (tree ${hash.slice(0, 8)}).`);
+    const tail = skipped.length > 0 ? `, ${skipped.length} skipped (${skipped.join(', ')})` : '';
+    const tree = hash === null ? 'no git' : `tree ${hash.slice(0, 8)}`;
+    console.log(`[gates] ${ran} gates passed in ${seconds}s (${tree})${tail}.`);
   }
   return 0;
 }

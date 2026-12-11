@@ -22,7 +22,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { extraGates } from './run-gates.mjs';
 import { buildRegistry } from './reuse-registry.mjs';
-import { opencodeSessionKey } from './embeddings.mjs';
+import { opencodeSessionKey, EMBEDDING_DEFAULTS } from './embeddings.mjs';
 
 const MARKER = path.join('scripts', 'anti-slop', 'kit-version.json');
 
@@ -250,7 +250,8 @@ function hookVersion(text) {
 /** The first embedding credential the client would use, or null. Never returns the value. */
 function credentialSource(embedding) {
   if (typeof embedding.apiKey === 'string' && embedding.apiKey.length > 0) return 'anti-slop.local.json';
-  if (embedding.apiKeyEnv && process.env[embedding.apiKeyEnv]) return 'env';
+  const envName = embedding.apiKeyEnv ?? EMBEDDING_DEFAULTS.apiKeyEnv;
+  if (envName && process.env[envName]) return 'env';
   return opencodeSessionKey() ? 'opencode session' : null;
 }
 
@@ -275,7 +276,12 @@ function workflowFacts(root) {
   return readdirSync(dir)
     .filter((name) => /\.ya?ml$/.test(name))
     .map((name) => {
-      const text = read(path.join(dir, name));
+      // Comments are not commands: a commented-out step must not read as a
+      // workflow that runs the gates.
+      const text = read(path.join(dir, name))
+        .split(/\r?\n/)
+        .filter((line) => !/^\s*#/.test(line))
+        .join('\n');
       return {
         name,
         gates: /run-gates\.mjs|(?:npm|pnpm|yarn)\s+(?:run\s+)?gates/.test(text),
@@ -303,15 +309,27 @@ export function doctorFacts(root = process.cwd()) {
   const indexGate = extraGates(root).gates.find((gate) =>
     /generate-component-index\.mjs/.test(gate.script),
   );
-  const semantic = reuseSemantic(readJson(at('package.json'))?.scripts?.reuse ?? '');
+  const pkg = readJson(at('package.json')) ?? {};
+  const semantic = reuseSemantic(pkg.scripts?.reuse ?? '');
+  // Without a formatter there is no drift: reporting every kit file as
+  // "would be rewritten" made a fresh install fail --strict over nothing.
+  const formatter = ['prettier.config.js', 'prettier.config.mjs', 'prettier.config.cjs',
+    'prettier.config.ts', '.prettierrc', '.prettierrc.json', '.prettierrc.yml', '.prettierrc.yaml',
+    '.prettierrc.js', '.prettierrc.cjs', '.prettierrc.mjs', '.prettierrc.toml', '.prettierignore']
+    .some((name) => existsSync(at(name))) ||
+    Boolean(pkg.prettier) ||
+    /prettier/.test(String(pkg.scripts?.format ?? ''));
 
   return {
     kit: { manifest: hasManifest, total: files.length, missing: files.filter((rel) => !existsSync(at(rel))) },
-    formatted: formatterDrift({
-      files,
-      patterns: read(at('.prettierignore')).split(/\r?\n/),
-      exists: (rel) => existsSync(at(rel)),
-    }),
+    formatter: { configured: formatter },
+    formatted: formatter
+      ? formatterDrift({
+          files,
+          patterns: read(at('.prettierignore')).split(/\r?\n/),
+          exists: (rel) => existsSync(at(rel)),
+        })
+      : [],
     hooks: {
       preCommit: hookVersion(read(at(path.join('.git', 'hooks', 'pre-commit')))),
       prePush: hookVersion(read(at(path.join('.git', 'hooks', 'pre-push')))),
@@ -357,9 +375,11 @@ function printDoctor(facts, verdict, strict) {
     `  format   ${
       !facts.kit.manifest
         ? 'unchecked (no kit-files.json)'
-        : facts.formatted.length > 0
-          ? `${facts.formatted.length} kit file(s) the formatter would rewrite`
-          : 'every kit-owned file is out of the formatter path'
+        : !(facts.formatter?.configured ?? true)
+          ? 'no formatter configured (nothing to drift)'
+          : facts.formatted.length > 0
+            ? `${facts.formatted.length} kit file(s) the formatter would rewrite`
+            : 'every kit-owned file is out of the formatter path'
     }`,
   );
   const semanticLabel =

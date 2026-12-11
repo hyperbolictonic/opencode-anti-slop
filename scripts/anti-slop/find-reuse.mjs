@@ -447,7 +447,9 @@ async function main() {
     const results = [];
     for (const one of jobs) results.push(await preflight(one, filtered, cfg, args));
     if (args.json) {
-      console.log(JSON.stringify(results.length === 1 ? results[0] : results, null, 2));
+      const meta = { entries: registry.length, src: args.src ?? 'src' };
+      const payload = results.map((result) => ({ ...result, registry: meta }));
+      console.log(JSON.stringify(results.length === 1 ? payload[0] : payload, null, 2));
     } else {
       for (const result of results) printPreflight(result);
     }
@@ -458,13 +460,10 @@ async function main() {
   for (const one of jobs) results.push(await evaluate(one, filtered, cfg, args));
 
   if (args.json) {
+    const meta = { entries: registry.length, src: args.src ?? 'src' };
     const payload = results.map((result) => ({
-      job: result.job,
-      mode: result.mode,
-      candidates: result.shown,
-      decision: result.decision,
-      advice: advise(result.decision, result.candidates, emptySrc),
-      registry: { entries: registry.length, src: args.src ?? 'src' },
+      job: result.job, mode: result.mode, candidates: result.shown, decision: result.decision,
+      advice: advise(result.decision, result.candidates, emptySrc), registry: meta,
     }));
     console.log(JSON.stringify(payload.length === 1 ? payload[0] : payload, null, 2));
     process.exit(0);

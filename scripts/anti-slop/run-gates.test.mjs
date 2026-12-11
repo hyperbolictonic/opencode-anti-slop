@@ -31,6 +31,30 @@ test('GATES: full-tree docs and modularity are excluded from the hook subset', (
   assert.ok(hookGates.includes('encoding'));
 });
 
+test('extra gates: exit 3 is a skip the batch names, not a failure', () => {
+  // The setup skill tells repo-owned gates to exit 3 when they decline to run
+  // (a missing dependency, no service). run-gates treated every nonzero exit as
+  // a failure, so following that instruction failed the batch.
+  const { dir } = tempRepo({
+    'src/a.ts': 'const a = 1;\nvoid a;\n',
+    'scripts/probe.mjs': 'console.log("[skip] probe: no dependency");\nprocess.exit(3);\n',
+    'anti-slop.config.json': JSON.stringify({ gates: { extra: [{ name: 'probe', script: 'scripts/probe.mjs' }] } }),
+  });
+  try {
+    const run = spawnSync(
+      process.execPath,
+      [path.join(HERE, 'run-gates.mjs'), '--force', '--json'],
+      { cwd: dir, encoding: 'utf8' },
+    );
+    assert.equal(run.status, 0, run.stderr);
+    const payload = JSON.parse(run.stdout.trim().split('\n').pop());
+    assert.deepEqual(payload.declined, ['probe']);
+    assert.ok(!payload.gates.includes('probe'), 'a skipped gate is not covered by the pass');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('gatesDecision: skips only an identical passing hash that covered every requested gate', () => {
   const state = { hash: 'abc', passed: true, gates: ['duplicates', 'encoding'] };
   assert.equal(gatesDecision(state, 'abc', false, ['duplicates']).skip, true);
@@ -128,12 +152,12 @@ test('CLI: gates.extra runs a repo-owned gate inside the same batch', () => {
 test('CLI: a failing extra gate blocks the batch and prints its output', () => {
   const { dir } = tempRepo({
     'src/a.ts': 'const a = 1;\nvoid a;\n',
-    'scripts/probe.mjs': 'console.error("probe says no");\nprocess.exit(3);\n',
+    'scripts/probe.mjs': 'console.error("probe says no");\nprocess.exit(1);\n',
     'anti-slop.config.json': JSON.stringify({ gates: { extra: [{ name: 'probe', script: 'scripts/probe.mjs' }] } }),
   });
   try {
     const run = spawnSync(process.execPath, [path.join(HERE, 'run-gates.mjs'), '--force'], { cwd: dir, encoding: 'utf8' });
-    assert.equal(run.status, 3);
+    assert.equal(run.status, 1);
     assert.match(run.stderr, /probe says no/);
     assert.match(run.stderr, /FAILED at probe/);
   } finally {
