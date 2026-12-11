@@ -791,10 +791,9 @@ install-manual.mjs              Prints the steps that cannot be automated
 them, so "all gates passed" cannot hide a gate that judged nothing:
 
 ```text
-[gates] 12 gates: 7 armed (modularity, imports, docs, duplicates, encoding,
-        docs-links, affordances), 5 inert (class-literals, surfaces,
-        ui-guidelines, chrome, baseline-growth), 0 report-only, 0 skipped,
-        0 unknown in 2.9s (tree 641f6b45).
+[gates] 12 gates: 7 armed (modularity, imports, docs, duplicates, encoding, docs-links, affordances),
+        5 inert (class-literals, surfaces, ui-guidelines, chrome, baseline-growth),
+        0 report-only, 0 skipped, 0 unknown in 2.7s (tree 3a3b7d1d).
 ```
 
 `inert` means the gate had nothing it could judge: no JSX sources, no chrome

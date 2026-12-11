@@ -1030,10 +1030,9 @@ and `run-gates` classifies every gate from it.
 | `unknown` | printed no arming line - **never** counted as armed |
 
 ```
-[gates] 12 gates: 7 armed (modularity, imports, docs, duplicates, encoding,
-        docs-links, affordances), 5 inert (class-literals, surfaces,
-        ui-guidelines, chrome, baseline-growth), 0 report-only, 0 skipped,
-        0 unknown in 2.9s (tree 641f6b45).
+[gates] 12 gates: 7 armed (modularity, imports, docs, duplicates, encoding, docs-links, affordances),
+        5 inert (class-literals, surfaces, ui-guidelines, chrome, baseline-growth),
+        0 report-only, 0 skipped, 0 unknown in 2.7s (tree 3a3b7d1d).
 ```
 
 - `--json` carries `arming: { "<gate>": { state, reason, scanned } }`.
