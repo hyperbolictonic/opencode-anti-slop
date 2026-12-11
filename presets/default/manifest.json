@@ -44,6 +44,25 @@
     },
     "imports": {
       "deny": []
+    },
+    "uiGuidelines": {
+      "src": "src",
+      "rules": {
+        "ui.outline-none": "error",
+        "ui.transition-all": "error",
+        "ui.icon-button-label": "error",
+        "ui.click-div": "error",
+        "ui.paste-blocked": "error",
+        "ui.img-alt": "error",
+        "ui.img-dimensions": "error",
+        "ui.zoom-disabled": "error",
+        "ui.ellipsis": "error",
+        "ui.drag-affordance": "error",
+        "ui.reduced-motion": "error",
+        "ui.hardcoded-intl": "error",
+        "ui.min-w-0": "error",
+        "ui.class-list-bulk": "warn"
+      }
     }
   }
 }

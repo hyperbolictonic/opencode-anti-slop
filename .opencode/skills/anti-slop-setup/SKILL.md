@@ -19,9 +19,16 @@ that scans nothing is not coverage, and removing it hides that later.
 - Point `uiGuidelines.src` at the real UI directory, not the default `src`.
 - Leave inert gates enabled: they cost milliseconds and arm themselves the day
   a `.tsx` appears.
-- Set a rule that does not apply to `off`, never `warn`. `off` is honest;
-  `warn` is noise the adopter learns to skim. Keep `ui.class-list-bulk` at
-  `warn`: it is advice, not a defect.
+- The starter config ships the thirteen defect-shaped UI rules at `error` and
+  `ui.class-list-bulk` at `warn`. That means a repo with pre-existing findings
+  is red on the first run - that is the point, not a bug. Turn off what does not
+  apply here (`off`, never `warn`: `off` is honest, `warn` is noise the adopter
+  learns to skim), then baseline the rest:
+
+```sh
+node scripts/anti-slop/check-ui-guidelines.mjs --update-baseline --dry-run
+node scripts/anti-slop/check-ui-guidelines.mjs --update-baseline
+```
 
 ## 2. Turn on the paid path deliberately
 

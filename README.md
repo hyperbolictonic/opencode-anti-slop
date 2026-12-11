@@ -768,9 +768,11 @@ your tuning. Editor autocomplete:
   untagged implementations without failing.
 - **`uiGuidelines`** - `src` (default `src`), `ignorePaths` and `rules`:
   per-rule severity for the 14 source-decidable UI checks (`warn` default,
-  `error` opts in, `off` disables). With no rule set to `error` the gate says it
-  is report-only and cannot fail — promote a rule before treating green as
-  coverage. Covers outline-none without a focus ring,
+  `error` opts in, `off` disables). The starter config written by the installer
+  ships the thirteen defect-shaped rules at `error` and `ui.class-list-bulk` at
+  `warn`, so a fresh install is armed rather than report-only; a repo with
+  pre-existing findings is red until you set the inapplicable rules to `off`
+  and baseline the rest. Covers outline-none without a focus ring,
   transition-all, icon-only buttons without a label, clickable divs, blocked
   paste, missing img alt or dimensions, disabled zoom, `...` literals, pointer
   drags without select-none/touch-none, animation without
@@ -937,6 +939,7 @@ node scripts/anti-slop/check-modularity.mjs --update-baseline
 node scripts/anti-slop/check-duplicates.mjs --update-baseline
 node scripts/anti-slop/check-docs.mjs --update-baseline
 node scripts/anti-slop/check-surfaces.mjs --update-baseline
+node scripts/anti-slop/check-ui-guidelines.mjs --update-baseline
 
 # review the movement before writing; prints the delta and writes nothing
 node scripts/anti-slop/check-duplicates.mjs --update-baseline --dry-run

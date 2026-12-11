@@ -961,6 +961,45 @@ node scripts/anti-slop/reuse-scope.mjs --base HEAD
 npm run gates
 ```
 
+### 35. New installs are armed; existing configs are untouched
+
+A fresh install could not fail on UI: every rule defaulted to `warn`, so the gate printed findings and exited 0, and in a batch run that read as coverage. Two installs were reported green for weeks over a UI surface the gate never judged.
+
+The **code default stays `warn`** — flipping it would turn every existing adopter red on an upgrade for a heuristic rule they did not touch. What changed is the **starter config**: `presets/default/manifest.json` now ships
+
+```json
+"uiGuidelines": {
+  "src": "src",
+  "rules": {
+    "ui.outline-none": "error",
+    "ui.transition-all": "error",
+    "ui.icon-button-label": "error",
+    "ui.click-div": "error",
+    "ui.paste-blocked": "error",
+    "ui.img-alt": "error",
+    "ui.img-dimensions": "error",
+    "ui.zoom-disabled": "error",
+    "ui.ellipsis": "error",
+    "ui.drag-affordance": "error",
+    "ui.reduced-motion": "error",
+    "ui.hardcoded-intl": "error",
+    "ui.min-w-0": "error",
+    "ui.class-list-bulk": "warn"
+  }
+}
+```
+
+Thirteen rules are defects — a missing `alt`, a disabled zoom, `outline-none` with no focus ring. `ui.class-list-bulk` is advice and stays `warn`.
+
+`anti-slop.config.json` is only written when the target has none, so **an upgrade does not rewrite your rules**. Adopting the new default means copying that block into your config, then:
+
+1. set the rules that do not apply here to `off` (not `warn` — `warn` is noise);
+2. `check-ui-guidelines.mjs --update-baseline --dry-run`, then `--update-baseline`, so existing findings become recorded debt instead of a red build.
+
+A new install with pre-existing findings is red on the first run by design. That is the state you want: it fails until someone decides, rather than passing while checking nothing.
+
+`check-ui-guidelines` also stopped reporting a zero-file scan as a pass: `uiGuidelines.src` pointing at a directory with no `.tsx/.jsx/.html/.css` now prints `[inert]` and names the source, instead of `[ok] 0 finding(s) in 0 file(s)`.
+
 ## If something goes wrong
 
 - **“Model is unavailable”** — expected for a free model; the chain should fall

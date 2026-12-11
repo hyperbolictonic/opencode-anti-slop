@@ -11,6 +11,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { RULES } from '../scripts/anti-slop/ui-rules.mjs';
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const presetsDir = path.join(root, 'presets');
 const kitSkillsDir = path.join(root, '.opencode', 'skills');
@@ -85,6 +87,27 @@ test('presets: experimental presets disclose inert gates in their description', 
         `experimental preset "${name}" scans non-JS extensions (${exts.join(', ')}) — its description must disclose which gates are inert/limited for the language`,
       );
     }
+  }
+});
+
+test('presets: the default preset arms the decidable UI rules at install', () => {
+  // A fresh install whose rules are all `warn` cannot fail, and its green line
+  // reads as coverage. Ship the defect-shaped rules as `error` so the gate is
+  // armed on day one; `ui.class-list-bulk` is advice and stays `warn`.
+  const manifest = JSON.parse(readFileSync(path.join(presetsDir, 'default', 'manifest.json'), 'utf8'));
+  const rules = manifest.config?.uiGuidelines?.rules ?? {};
+  const known = new Set(RULES.map((rule) => rule.id));
+  for (const id of Object.keys(rules)) {
+    assert.ok(known.has(id), `default preset names unknown UI rule "${id}"`);
+  }
+  for (const rule of RULES) {
+    const severity = rules[rule.id];
+    assert.ok(severity, `default preset must set a severity for ${rule.id}`);
+    assert.equal(
+      severity,
+      rule.id === 'ui.class-list-bulk' ? 'warn' : 'error',
+      `${rule.id} must ship as ${rule.id === 'ui.class-list-bulk' ? 'warn (advice)' : 'error (defect)'}`,
+    );
   }
 });
 

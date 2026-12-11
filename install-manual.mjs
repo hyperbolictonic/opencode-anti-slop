@@ -110,10 +110,11 @@ const WORKFLOW_SECTION = `3. ESLint: enable eslint-plugin-react-hooks (and the R
    Generate the surface catalog:   node scripts/anti-slop/check-surfaces.mjs --write
    Generate the affordance ledger: node scripts/anti-slop/check-affordances.mjs --write
    Untagged gestures, advisory:    node scripts/anti-slop/check-affordances.mjs --candidates
-   UI guidelines (warn-first):     node scripts/anti-slop/check-ui-guidelines.mjs
-   Per-rule opt-in: anti-slop.config.json "uiGuidelines": { "rules": { "ui.outline-none": "error" } }
+   UI guidelines (armed):          node scripts/anti-slop/check-ui-guidelines.mjs
+   The starter config sets 13 defect rules to "error"; ui.class-list-bulk stays "warn".
+   Not applicable here?            set that rule to "off" in anti-slop.config.json
+   Adopt an existing repo:         node scripts/anti-slop/check-ui-guidelines.mjs --update-baseline --dry-run
    Vendored UI kit:  "uiGuidelines": { "ignorePaths": ["**/components/ui/**"] } (shadcn's own dir is auto-detected)
-   Adopt on an existing repo:       node scripts/anti-slop/check-ui-guidelines.mjs --update-baseline
    Existing repo with untagged dialogs? Grandfather them once:
    node scripts/anti-slop/check-surfaces.mjs --update-baseline
    UI built from .ts/HTML instead of JSX? Find the entry points first:
