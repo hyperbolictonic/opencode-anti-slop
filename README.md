@@ -398,8 +398,9 @@ gate does not apply here; removing it from the batch only hides that later.
 
 **A gate printed `[skip]` — did it pass?** No. A repo-owned gate that declines to
 run (missing dependency, no service) prints `[skip]` and exits 3, and the batch
-counts it separately and keeps it out of the recorded pass state. Any other
-nonzero exit still fails the build.
+then **fails** unless that gate is listed in `gates.allowSkips` or you pass
+`--allow-skips`. That is deliberate: a skip that passes silently is a green CI
+over an unchecked artifact. Any other nonzero exit still fails the build.
 
 **How do I get a more expensive review for a release?** Install the on-call
 reviewer: `--goat-reviewer <provider/model>` (or answer yes at the installer
@@ -785,20 +786,30 @@ install-manual.mjs              Prints the steps that cannot be automated
 | Git hooks (target repo) | pre-commit checks staged files only (modularity + docs); pre-push runs full gates | New violations and undocumented exports at commit time without blocking on legacy code |
 | ESLint (config, target repo) | `eslint-plugin-react-hooks`, React Compiler rules | Hook dependency errors, redundant memoization |
 
-**The batch says what it did not check.** A gate that cannot fail prints
-`[inert] <reason>` — no JSX sources, no chrome contract, no baseline, no UI
-files — and the summary counts them separately:
+**The batch says what it did not check.** Each gate reports an arming state —
+`armed`, `inert`, `report-only`, `skipped` or `unknown` — and the summary counts
+them, so "all gates passed" cannot hide a gate that judged nothing:
 
 ```text
-[gates] 12 gates passed in 2.0s (tree 051c29ce), 4 inert (surfaces, ui-guidelines, chrome, baseline-growth).
+[gates] 12 gates: 7 armed (modularity, imports, docs, duplicates, encoding,
+        docs-links, affordances), 5 inert (class-literals, surfaces,
+        ui-guidelines, chrome, baseline-growth), 0 report-only, 0 skipped,
+        0 unknown in 2.9s (tree 641f6b45).
 ```
 
-A repo-owned gate that declines to run (a missing dependency, no service) prints
-`[skip]` and exits 3; both are required, so a gate that already used exit 3 for
-a failure keeps failing. Skipped gates are excluded from the recorded pass state,
-so an unchanged-tree rerun cannot inherit a pass it never got. `--json` adds
-`declined` and `inert` arrays. What the batch still cannot tell you is whether an
-armed gate *would* fail on a defect — that is what a canary is for
+`inert` means the gate had nothing it could judge: no JSX sources, no chrome
+contract, no baseline, no UI files under its scan root. `unknown` means a gate
+printed no arming line — treated as unknown, never as a pass. `--json` carries
+the full map (`state`, `reason`, `scanned` per gate), and `--list --json` reports
+what the batch would run without running it.
+
+**A skip fails unless you allow it.** A repo-owned gate that declines to run
+(missing dependency, no service) prints `[skip]` and exits 3; both are required,
+so a gate that already used exit 3 for a failure keeps failing. The batch then
+fails unless that gate is in `gates.allowSkips` or you pass `--allow-skips`.
+Skipped gates are left out of the recorded pass state, so an unchanged-tree
+rerun cannot inherit a pass it never got. What the batch still cannot tell you is
+whether an armed gate *would* fail on a defect — that is what a canary is for
 (`anti-slop-setup`, step 5).
 
 Rules of thumb baked into the skills:
@@ -852,11 +863,12 @@ your tuning. Editor autocomplete:
 }
 ```
 
-- **`output`** - `"full"` (default) or `"summary"`. Summary prints counts plus the
-  first occurrence per rule and says how many rows are hidden; `full` lists every
-  finding. Hooks call the gates bare, so this is how a repo makes their output
-  terse without changing exit codes (they are identical in both modes).
-  `--summary` / `--no-summary` override it per invocation.
+- **`output`** - `"full"` (default) or `"summary"`, honoured by every
+  list-printing gate. Summary prints counts plus the first occurrence per rule
+  and a mandatory tail (`N more … hidden - run without --summary to see them`);
+  `full` lists every finding. Hooks call the gates bare, so this is how a repo
+  makes their output terse without changing exit codes (identical in both
+  modes). `--summary` / `--no-summary` override it per invocation.
 - **`duplicates`** - `minTokens`: clone window size in normalized tokens
   (lower = more sensitive). `threshold`: max duplicated-lines **percent across
   the scanned tree**; `0` disables failing (report only). It is a **ratio**:
@@ -914,6 +926,9 @@ your tuning. Editor autocomplete:
   in the unchanged-tree skip. This is how a local check (a design contract, a
   generated-code guard) survives an upgrade: put it outside
   `scripts/anti-slop/`, which `kit-files.json` owns, and register it here.
+  A gate that declines to run prints `[skip]` and exits 3; that skip **fails the
+  batch** unless the gate is named in `gates.allowSkips` (or `--allow-skips` is
+  passed for a one-off run).
 - **`surfaces`** — `src`: directory scanned for `*Dialog`/`*View`/`*Pane`/
   `*Sheet` exports in `.tsx` and `.jsx`, plus **any export tagged `@surface` or
   `@primitive` in `.tsx`, `.jsx`, `.ts`, `.js`, `.mjs` or `.cjs`**. Declarations

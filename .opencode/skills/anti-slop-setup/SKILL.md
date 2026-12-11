@@ -82,7 +82,9 @@ where hooks and the session credential are genuinely absent.
 Deterministic, offline, one failure per line, exit 1 on a finding. When the gate
 declines to run, print a distinct `[skip]` line **and** exit 3 — the batch only
 accepts the skip when it sees both, so a gate that already used exit 3 for a
-failure keeps failing. Print `[inert] <reason>` when it scanned nothing; the
-summary counts those separately from passes. Never depend on a service the gate
-cannot tolerate being absent. Run it through `gates.extra`, never by editing a
-vendored kit script.
+failure keeps failing. That skip then **fails the batch** unless the gate is in
+`gates.allowSkips`; decide it deliberately, never to get a green run. Report
+`[arming] {"state":"inert","reason":"…"}` (or just `[inert] <reason>`, which the
+batch still reads) when it scanned nothing; the summary counts those separately
+from passes. Never depend on a service the gate cannot tolerate being absent.
+Run it through `gates.extra`, never by editing a vendored kit script.

@@ -1009,28 +1009,63 @@ A new install with pre-existing findings is red on the first run by design. That
 
 Set `"reuse": { "src": "..." }` when your code is not under `src/`. `scripts/anti-slop` is the kit's own setting.
 
-### 37. Exit 3 is a skip the batch names
+### 37. The batch says what it could not judge (#91, #92)
 
-A repo-owned gate that needs a dependency it may not have had to choose between failing the batch and lying. `run-gates` now reads **exit 3** as "declined to run":
-
-```
-[skip] demo-css: declined to run (exit 3)
-[gates] 12 gates passed in 0.8s (tree 3e34db73), 1 skipped (demo-css).
-```
-
-- The batch does not fail, and the skip is printed and counted rather than disappearing.
-- `--json` adds `declined: [...]`, and the skipped gate is **left out** of the recorded pass state, so an unchanged-tree rerun does not inherit a pass it never got.
-- Any other nonzero exit still fails the batch, unchanged.
-
-Skip is opt-in: exit 3 counts only when the gate also prints `[skip]`. A repo gate that already used exit 3 to mean "failed" keeps failing.
-
-**Inert gates are now named.** A gate that scans nothing prints `[inert] <reason>` (class-literals, surfaces, affordances, chrome, baseline-growth, ui-guidelines) and the batch summary counts them:
+"14 gates passed" used to mean ten gates looked at something and four scanned
+nothing. The batch now carries an **arming contract** instead of inferring from
+prose: each gate prints one line
 
 ```
-[gates] 12 gates passed in 2.0s (tree dbe360e6), 4 inert (surfaces, ui-guidelines, chrome, baseline-growth).
+[arming] {"state":"inert","reason":"no-contract","scanned":0}
 ```
 
-`--json` adds `inert: [...]`. That is the reporting half of #91 - "14 gates passed" can no longer hide five that judged nothing. The arming probe (each gate answering `armed` / `inert` / `report-only` with a reason, extras included) is still open.
+and `run-gates` classifies every gate from it.
+
+| State | Means |
+|---|---|
+| `armed` | scanned something it can judge; a defect would fail |
+| `inert` | nothing it can judge: no JSX, no contract, no baseline, no UI files |
+| `report-only` | scanned, but no rule can fail (every rule at warn, or `--report-only`) |
+| `skipped` | declined to run (missing dependency, no service) |
+| `unknown` | printed no arming line - **never** counted as armed |
+
+```
+[gates] 12 gates: 7 armed (modularity, imports, docs, duplicates, encoding,
+        docs-links, affordances), 5 inert (class-literals, surfaces,
+        ui-guidelines, chrome, baseline-growth), 0 report-only, 0 skipped,
+        0 unknown in 2.9s (tree 641f6b45).
+```
+
+- `--json` carries `arming: { "<gate>": { state, reason, scanned } }`.
+- `--list --json` lists the batch (`name`, `script`, `hook`, `extra`) without
+  running anything, so tooling can ask what would run.
+- Hooks set `ANTI_SLOP_ARMING=off` for the staged subset, so commit output stays
+  quiet; the line is for the batch, not the human.
+- Extra gates written before this contract still work: their `[inert]` text is
+  read as a fallback, everything else is `unknown`.
+
+**A skip fails the batch unless you allow it.** A repo-owned gate prints
+`[skip]` and exits 3 when it declines to run; both are required, so a gate that
+already used exit 3 for a failure keeps failing. Accept it deliberately:
+
+```json
+"gates": { "allowSkips": ["demo-css"] }
+```
+
+or pass `--allow-skips` for a one-off run. Otherwise:
+
+```
+[x] 1 gate(s) declined to run and are not allowlisted: demo-css
+    Accept it deliberately with gates.allowSkips in anti-slop.config.json,
+    or pass --allow-skips for a one-off run. A skip is not a pass.
+```
+
+The installer also says one line when `gates.extra` is non-empty: the kit's CI
+workflow installs nothing, so a dependency-backed gate must be mirrored in a
+repo workflow (see `anti-slop-setup`, step 4).
+
+Skips are left out of the recorded pass state, so an unchanged-tree rerun does
+not inherit a pass it never got.
 
 ### 38. An on-call reviewer, and a skill for arming the install
 
@@ -1073,6 +1108,31 @@ drift, semantic reuse configured without a credential, an empty reuse registry.
 Advisory by default, `--strict` exits 1 on a defect, `--json` includes it.
 
 What to do: nothing. Both are additive, and a default install behaves as before.
+
+### 39. `--summary` on every list-printing gate (#46)
+
+`check-duplicates` and `check-ui-guidelines` already had `--summary`; the other
+eight list-printing gates now honour it too:
+
+```sh
+node scripts/anti-slop/check-docs.mjs --summary
+node scripts/anti-slop/check-modularity.mjs --summary
+```
+
+or set it once for the repo, which is what a hook sees:
+
+```jsonc
+"output": "summary"
+```
+
+- Counts come first; the detail list is capped, and the tail is mandatory:
+  ` 12 more finding(s) hidden - run without --summary to see them`.
+- `--no-summary` overrides the config for one run.
+
+**A summary changes rendering only.** The scan, the severities, the arming line
+and the exit code are identical in both modes — a summary can hide a sibling,
+never a failure. If you script against gate output, read the exit code and the
+`[arming]` line, not the row count.
 
 ## If something goes wrong
 
