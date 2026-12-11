@@ -1042,10 +1042,19 @@ asks (default **no**) and a default install does not carry it, because an
 expensive reviewer nobody asked for is a bill. Install it with a pinned model:
 
 ```sh
-npx opencode-anti-slop@latest --goat-reviewer openrouter/openai/gpt-6.1-terra
+npx opencode-anti-slop@latest --goat-reviewer opencode/gpt-6.2-astra
 ```
 
-or answer yes at the prompt. `--no-goat-reviewer` silences the question. It is a
+or answer yes at the prompt. `--no-goat-reviewer` silences the question. The flag
+writes the model into the installed agent file. To pin a model per checkout
+without touching the shipped file, use the config override:
+
+```json
+"agent": { "goat-code-reviewer": { "model": "<provider>/<model>" } }
+```
+
+Prefer the `opencode/` provider for examples and defaults: it needs no separate
+API key, and a subscription-backed model can be pinned the same way. It is a
 read-only subagent like the others, dormant until invoked:
 
 ```text

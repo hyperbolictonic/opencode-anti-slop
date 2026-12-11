@@ -65,11 +65,11 @@ kitTest('the on-call reviewer is opt-in: installed only when asked for', () => {
       'a default install must not ship the on-call reviewer',
     );
 
-    const asked = run(['--no-reviewer', '--goat-reviewer', 'openrouter/openai/gpt-6.1-terra']);
+    const asked = run(['--no-reviewer', '--goat-reviewer', 'opencode/gpt-6.2-astra']);
     assert.equal(asked.status, 0, asked.stderr);
     const file = path.join(tmp, '.opencode', 'agents', 'goat-code-reviewer.md');
     assert.equal(existsSync(file), true, 'the flag must install it');
-    assert.match(readFileSync(file, 'utf8'), /^model: openrouter\/openai\/gpt-6\.1-terra$/m);
+    assert.match(readFileSync(file, 'utf8'), /^model: opencode\/gpt-6\.2-astra$/m);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

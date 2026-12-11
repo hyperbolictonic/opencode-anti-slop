@@ -102,7 +102,7 @@ for (let i = 0; i < argv.length; i++) {
   } else if (a === '--goat-reviewer') {
     goatModel = argv[++i];
     if (!goatModel || goatModel.startsWith('--')) {
-      fail('--goat-reviewer requires a provider/model value (e.g. openrouter/openai/gpt-6.1-terra).');
+      fail('--goat-reviewer requires a provider/model value (e.g. opencode/gpt-6.2-astra).');
     }
   } else if (a === '--no-goat-reviewer') {
     flags.add(a);
