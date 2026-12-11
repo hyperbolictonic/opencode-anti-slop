@@ -38,8 +38,25 @@ const RESERVED = new Set(['kit-files.json', 'kit-version.json']);
 /** Where a manifest-less upgrade puts the content it is about to replace. */
 const BACKUP_REL = '.anti-slop/pre-upgrade';
 
-/** sha256 of a buffer, in the form the manifest stores. */
+/**
+ * sha256 of the text with CRLF folded to LF, in the form the manifest stores.
+ *
+ * Kit files are text, and a checkout that normalises line endings (Linux, or
+ * `core.autocrlf` on a fresh clone) is not a local edit. Hashing raw bytes made
+ * every unmodified file on such a checkout read as `[keep] ... edited locally`
+ * and left the manifest unable to converge (#99).
+ */
 export function hashContent(content) {
+  const text = Buffer.isBuffer(content) ? content.toString('utf8') : String(content);
+  return `sha256:${createHash('sha256').update(text.replace(/\r\n/g, '\n'), 'utf8').digest('hex')}`;
+}
+
+/**
+ * The pre-normalisation hash of the same content. A manifest written by 0.7.14
+ * or earlier recorded raw bytes, so it is matched as well: without this, the
+ * fix itself would turn every existing install into a conflict.
+ */
+export function legacyHashContent(content) {
   return `sha256:${createHash('sha256').update(content).digest('hex')}`;
 }
 
@@ -47,6 +64,29 @@ export function hashContent(content) {
 export function hashOf(abs) {
   try {
     return hashContent(readFileSync(abs));
+  } catch {
+    return null;
+  }
+}
+
+/** The raw-bytes hash of a file on disk, for matching an older manifest. */
+export function legacyHashOf(abs) {
+  try {
+    return legacyHashContent(readFileSync(abs));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The raw-bytes hash of the file's text rewritten as CRLF. A manifest written
+ * on Windows before 0.7.15 recorded CRLF bytes; after a Linux checkout the same
+ * text is on disk as LF, so the CRLF form is what that older hash names (#99).
+ */
+export function legacyHashOfCrlf(abs) {
+  try {
+    const text = readFileSync(abs, 'utf8').replace(/\r\n/g, '\n').replace(/\n/g, '\r\n');
+    return legacyHashContent(text);
   } catch {
     return null;
   }
@@ -124,6 +164,11 @@ export function planFile(job, ctx) {
   const dest = path.join(ctx.target, job.rel);
   const srcHash = hashOf(job.src);
   const destHash = hashOf(dest);
+  // Older manifests recorded raw bytes; match those too so this fix does not
+  // read every existing install as edited (#99).
+  const srcLegacy = legacyHashOf(job.src);
+  const destLegacy = legacyHashOf(dest);
+  const destLegacyCrlf = legacyHashOfCrlf(dest);
   const recorded = ctx.files[job.rel] ?? null;
   const entry = { ...job, srcHash, destHash, record: srcHash };
 
@@ -134,10 +179,14 @@ export function planFile(job, ctx) {
   // already had (another skills pack, a hand-written command).
   if (!ctx.upgrading) return { ...entry, action: 'skip', reason: 'exists' };
   if (!ctx.hadManifest) return { ...entry, action: 'write', reason: 'migration', backup: true };
-  if (recorded === destHash) return { ...entry, action: 'write', reason: 'unmodified' };
+  if (recorded === destHash || recorded === destLegacy || recorded === destLegacyCrlf) {
+    return { ...entry, action: 'write', reason: 'unmodified' };
+  }
   // The kit has not changed this file since it was last offered: nothing to
   // merge, so keep the local edit without nagging every upgrade.
-  if (recorded === srcHash) return { ...entry, action: 'keep', reason: 'kit-unchanged' };
+  if (recorded === srcHash || recorded === srcLegacy) {
+    return { ...entry, action: 'keep', reason: 'kit-unchanged' };
+  }
   return { ...entry, action: 'conflict', reason: 'edited' };
 }
 

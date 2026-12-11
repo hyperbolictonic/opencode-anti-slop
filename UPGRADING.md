@@ -1135,6 +1135,41 @@ and the exit code are identical in both modes — a summary can hide a sibling,
 never a failure. If you script against gate output, read the exit code and the
 `[arming]` line, not the row count.
 
+### 40. Arming on every path that judges, and line endings that are not edits
+
+Four reports from adopters, all in the seam between 0.7.14's contracts and real
+repos.
+
+**A baselined gate said nothing.** `docs` and `modularity` called
+`reportArming` only on the no-findings path, and `check-class-literals` only
+when it found nothing. A gate whose findings a baseline accepted exited 0
+having scanned and judged, and the batch called it `unknown` (#93, #94, #96).
+The arming line now prints once, before the verdict, on every path that judges:
+`docs`, `modularity`, `class-literals`, `docs-links` and `affordances` (the last
+under `--report-only`, where it can exit 0 with findings).
+
+**`generate-component-index --check` emits arming** (#98), so listing it in
+`gates.extra` no longer adds a permanent `unknown` to the summary. A writer run
+(no `--check`) is a generator, not a check, and stays silent by design.
+
+**Line endings are not a local edit** (#99). `kit-files.json` now hashes text
+with CRLF folded to LF, so a Linux checkout or `core.autocrlf` clone matches the
+manifest instead of reporting every unmodified kit file as `[keep] ... edited
+locally`. Manifests written by 0.7.14 or earlier hold raw-byte hashes and are
+still matched, including the CRLF form of an LF file, so the fix does not turn
+every existing install into a conflict. The next upgrade rewrites those entries
+in the normalised form.
+
+**`npx opencode-anti-slop upgrade` never existed.** The 0.7.14 release note said
+to run it; the CLI takes a target directory, so `upgrade` was parsed as a path
+and failed with `Target directory not found` (#95, #97). The note is corrected,
+and that error now explains the real invocation:
+
+```sh
+npx opencode-anti-slop@latest . --dry-run   # plan
+npx opencode-anti-slop@latest .             # apply
+```
+
 ## If something goes wrong
 
 - **“Model is unavailable”** — expected for a free model; the chain should fall

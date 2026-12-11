@@ -134,7 +134,17 @@ const dryRun = flags.has('--dry-run');
 const target = path.resolve(targetArg ?? process.cwd());
 
 if (!existsSync(target) || !statSync(target).isDirectory()) {
-  console.error(`Target directory not found: ${target}`);
+  // A word where a path was expected is almost always a subcommand the CLI does
+  // not have (`... upgrade`). Naming the real invocation is cheaper than letting
+  // the adopter create a directory called `upgrade` (#95, #97).
+  console.error(
+    `Target directory not found: ${target}\n` +
+      'The positional argument is a directory, not a subcommand: there is no\n' +
+      '"upgrade" verb. To update an installed repo, run this from its root:\n' +
+      '\n' +
+      '    npx opencode-anti-slop@latest . --dry-run   # plan\n' +
+      '    npx opencode-anti-slop@latest .             # apply\n',
+  );
   process.exit(1);
 }
 if (kitTarget === target) {
