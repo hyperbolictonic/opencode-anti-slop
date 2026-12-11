@@ -27,6 +27,12 @@ the skills use the standard Agent Skills format, so they also work with Claude
 Code by copying them into `.claude/skills/`. The scripts and git hooks are
 agent-agnostic.
 
+> **Not affiliated with OpenCode.** This is an independent, third-party
+> companion — an addition built on the open Agent Skills format, not an official
+> part of [OpenCode](https://opencode.ai). It is not maintained, endorsed or
+> supported by the OpenCode team, and any bug here is the kit's, not theirs.
+> OpenCode is a great product; this kit exists to make it better still.
+
 For reuse, `find-reuse` runs lexically by default — free and offline — and adds
 `--deep` (embeddings + a decision-model judgement) when a job is phrased in words
 the code never uses. See [What it catches](#what-it-catches).
@@ -111,13 +117,27 @@ repo — no registration needed. They are advertised to the model by their
 arrives with the kit and produces a prioritized refactor plan from the same
 deterministic checks.
 
+The installer asks two questions at a terminal: whether to add the read-only
+reviewer (default yes) and whether to add an **on-call expensive reviewer** for
+one-off release or security reviews (default no). Answer them with
+`--review-model`, `--no-reviewer`, `--goat-reviewer <provider/model>` and
+`--no-goat-reviewer`; CI and piped runs never prompt. After installing, load the
+`anti-slop-setup` skill: it walks the arming checklist — which gates will be
+inert here, one proven semantic call, generated artifacts under `gates.extra`,
+CI parity, and a canary per gate — and ends with
+`node scripts/anti-slop/upgrade-check.mjs --doctor`.
+
 ## Documentation
 
 | Doc | What it is |
 |---|---|
+| [UPGRADING.md](UPGRADING.md) | Per-release notes and the manual steps an installer cannot do — read the section for the version you are moving to |
 | [presets/README.md](presets/README.md) | **Preset author guide** — manifest reference, preset-local skills, per-gate language applicability, the experimental→stable promotion bar |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | PR flow, the preset PR checklist, review criteria |
 | [docs/COMPONENT_INDEX.md](docs/COMPONENT_INDEX.md) | The kit's **own generated component index** — a live example of the artifact your repo will get |
+| [docs/CONTEXT.md](docs/CONTEXT.md) | What the kit costs in always-on context, measured; regenerate with `npm run context:write` |
+| [docs/UI-REVIEW.md](docs/UI-REVIEW.md) | The judgement rules behind the UI gate, and the pinned upstream (Vercel Web Interface Guidelines, MIT) |
+| [docs/SURFACE_DISCOVERY.md](docs/SURFACE_DISCOVERY.md) | Measurements behind `--candidates` / `--classify`: what found surfaces, what did not, and why |
 | [anti-slop.schema.json](anti-slop.schema.json) | JSON schema for `anti-slop.config.json` — point `$schema` at it for editor autocomplete |
 | [.opencode/skills/](.opencode/skills/) | Each skill's full rules live in its `SKILL.md` — the tree below only summarizes |
 | [AGENTS.md](AGENTS.md) | Conventions for working on the kit itself |
@@ -148,6 +168,11 @@ non-zero — so this kit pairs model-level skills with deterministic gates:
 | Splits that redistribute slop under new file names | `deslopping` skill: band map + redistribution test |
 | Undocumented shared exports, stale component inventory | docs gate + index generator |
 | Two user-facing entry points for one job (a second "new chat" beside "new session") | surface gate (one capability, one surface) |
+| A dialog built outside the shared shell, or a second confirm prompt | chrome contract (`@chrome` + `chrome.roles`) |
+| Accessibility and interaction defects: `outline-none` with no focus ring, `transition-all`, icon-only buttons with no name, clickable divs, missing `alt`, disabled zoom, `toLocale*` with no locale | UI gate (14 source-decidable rules, armed in the starter config) |
+| Mojibake, BOMs and encoding damage that is still valid UTF-8 | encoding gate |
+| Broken relative links and anchors in docs | docs-links gate |
+| Accepted debt creeping back into the baseline | baseline-growth gate (fails when the committed baseline grew) |
 | Reinventing an existing helper, surface or installed library | `find-reuse` (lexical registry; `--deep` adds embeddings + judgement) |
 | Features that require edits across unrelated modules | `feature-architecture` skill (change budget) |
 | Load-bearing domain rules buried in UI components | `abstraction-review` skill (post-refactor) |
@@ -364,6 +389,25 @@ of what the model did.
 keep `scripts/anti-slop/`, the hooks and the config — everything still works
 agent-free.
 
+**The batch says some gates are inert — is something broken?** No. Inert means
+the gate had nothing it could judge: no JSX sources for the component gates, no
+`chrome.roles` contract, no baseline file, or a `uiGuidelines.src` with no UI
+files. The summary names them so "all gates passed" cannot hide them. Fix the
+source (`uiGuidelines.src`, `surfaces.src`, `chrome.roles`) or accept that the
+gate does not apply here; removing it from the batch only hides that later.
+
+**A gate printed `[skip]` — did it pass?** No. A repo-owned gate that declines to
+run (missing dependency, no service) prints `[skip]` and exits 3, and the batch
+counts it separately and keeps it out of the recorded pass state. Any other
+nonzero exit still fails the build.
+
+**How do I get a more expensive review for a release?** Install the on-call
+reviewer: `--goat-reviewer <provider/model>` (or answer yes at the installer
+prompt). It is a read-only subagent, dormant until you invoke it —
+`@goat-code-reviewer review the diff against <base>` — so it costs tokens only on
+the changes you choose. The same pattern works for any model you want to spend
+on: pin it once, invoke it deliberately.
+
 **My framework isn't React or Node?** The clone detector and (for brace
 languages) the modularity gate work on other languages today; the
 docs/import gates are JS-only and say so when they are inert. See
@@ -560,6 +604,19 @@ scripts/anti-slop/
   reuse-usage.mjs               Who imports which export, and whether the imported
                                 binding is used (wiring) or only imported. Counts
                                 path aliases and named re-exports.
+  reuse-registry.mjs            Builds the registry find-reuse ranks: surfaces,
+                                documented exports, dependencies and CSS utilities.
+  reuse-scoring.mjs             Combines lexical and embedding ranks, applies the
+                                accepted labels and resolves unresolved ids.
+  reuse-decision.mjs            The decision-model client: question, candidate
+                                shortlist, model cascade (free first), CLI then
+                                HTTP, decision cache keyed by job and models.
+  reuse-arms.mjs                The retrieval arms eval-reuse measures: lexical,
+                                embedding, hybrid ordering and the union pool.
+  embeddings.mjs                OpenAI-compatible embedding client: model list,
+                                batching, cosine, corpus cache, and the auth order
+                                (injected key, local apiKey, apiKeyEnv, OpenCode
+                                session via 'opencode auth export').
   eval-reuse.mjs                Scores the reuse shortlist on a labelled job set:
                                 precision@k with and without the usage tie-break,
                                 plus opt-in decision-model, embedding and hybrid
@@ -604,8 +661,15 @@ scripts/anti-slop/
                                 transition-all, icon-button labels, clickable
                                 divs, paste blocking, img alt/dimensions, zoom,
                                 ellipsis, drag affordance, reduced motion, intl,
-                                min-w-0, bulk class lists). Warn by default;
-                                per-rule error/off.
+                                min-w-0, bulk class lists). The code default is
+                                warn; the installer's starter config ships the 13
+                                defect rules at error and the bulk-list advice at
+                                warn. A scan that matches no UI file prints
+                                [inert] instead of a green zero.
+  ui-rules.mjs                  The rule table behind check-ui-guidelines: each
+                                rule is a small predicate over tags, class tokens
+                                and source text, plus the Tailwind family
+                                classifier used by the bulk-list advice.
   check-chrome.mjs             Presentation contract: a dialog declares
                                 @chrome <role> (or custom(<reason>)) and the repo
                                 maps each role to the shell that must build it.
@@ -623,13 +687,22 @@ scripts/anti-slop/
                                 (default) plus configurable layer rules
                                 (imports.deny). Resolves tsconfig path aliases.
                                 Per-file cycles are tree-wide.
+  css-utilities.mjs             Extracts CSS utility class definitions, so a
+                                Tailwind @utility or a plain class can be ranked as a
+                                reusable entry beside components and exports.
   check-docs.mjs                Docs gate: fails when exports lack a one-line
                                 "When to use" JSDoc. Per-file mode for hooks.
+  check-docs-links.mjs          Docs link gate: relative links and anchors in
+                                markdown resolve, with GitHub's heading-slug rules.
+                                External URLs are not fetched (offline by design).
   check-doc-collisions.mjs      Advisory: same-file entries whose summaries share
                                 their distinctive words, so only the names separate
                                 them. Name what differs (purpose, or a primitive's
                                 contract); never add words every entry shares.
                                 Never fails unless --fail-over is set.
+  doc-collisions.mjs            Summary-token overlap behind check-doc-collisions:
+                                distinctive words, weighted, so two entries in one
+                                file that only the name separates are found.
   scan-untrusted.mjs            Deterministic pre-screen for attacker-controlled
                                 text (issues, PR bodies, comments): pipe-to-shell,
                                 destructive commands, GitHub API writes, PowerShell,
@@ -685,9 +758,16 @@ site/                           Astro 5 + Tailwind 4 + daisyUI 5 source for
 anti-slop.schema.json           JSON schema for anti-slop.config.json.
 install.mjs                     Installs skills + commands + scripts + CI
                                 template into a target repo.
+install-agents.mjs              The two install-time reviewer questions and the
+                                agent file list; the on-call reviewer is included
+                                only when asked for.
 install-kit-files.mjs           The per-file upgrade decision: replace, keep the
                                 local edit beside a .kit-new copy, restore a
                                 deleted file, or skip in --dry-run.
+install-gitignore.mjs           Adds the kit's ignore entries without touching a
+                                hand-written .gitignore.
+install-manual.mjs              Prints the steps that cannot be automated
+                                (AGENTS.md snippet, package scripts, ESLint).
 ```
 
 ## How enforcement works
@@ -700,8 +780,26 @@ install-kit-files.mjs           The per-file upgrade decision: replace, keep the
 | Modularity gate (script) | Size budgets: file >500 lines, function >80, class >10 methods | Monolithic files, god classes/functions |
 | Import gate (script) | Cycle detection + configurable `imports.deny` layer rules | Circular dependencies, domain logic importing transport |
 | Affordance gate (script) | Components implementing a drag, split, tab strip, modal or menu must own it via `@affordance`; one owner per capability | Two hand-rolled versions of the same gesture |
+| UI gate (script) | 14 source-decidable accessibility/interaction rules; the starter config ships them at `error` | Focus rings removed, `transition-all`, unlabeled icon buttons, blocked paste, disabled zoom, hardcoded locales |
+| Chrome gate (script) | A dialog declares `@chrome <role>`; `chrome.roles` maps each role to the shell that must build it | A second confirm dialog, a modal that bypasses the shared shell |
 | Git hooks (target repo) | pre-commit checks staged files only (modularity + docs); pre-push runs full gates | New violations and undocumented exports at commit time without blocking on legacy code |
 | ESLint (config, target repo) | `eslint-plugin-react-hooks`, React Compiler rules | Hook dependency errors, redundant memoization |
+
+**The batch says what it did not check.** A gate that cannot fail prints
+`[inert] <reason>` — no JSX sources, no chrome contract, no baseline, no UI
+files — and the summary counts them separately:
+
+```text
+[gates] 12 gates passed in 2.0s (tree 051c29ce), 4 inert (surfaces, ui-guidelines, chrome, baseline-growth).
+```
+
+A repo-owned gate that declines to run (a missing dependency, no service) prints
+`[skip]` and exits 3; both are required, so a gate that already used exit 3 for
+a failure keeps failing. Skipped gates are excluded from the recorded pass state,
+so an unchanged-tree rerun cannot inherit a pass it never got. `--json` adds
+`declined` and `inert` arrays. What the batch still cannot tell you is whether an
+armed gate *would* fail on a defect — that is what a canary is for
+(`anti-slop-setup`, step 5).
 
 Rules of thumb baked into the skills:
 
@@ -861,7 +959,11 @@ your tuning. Editor autocomplete:
   first. Collisions are never baselined. Tag a surface as you touch it and
   re-run `--update-baseline` to shrink the snapshot.
 - **`reuse`** — the finder, not a gate. Lexical ranking is stable; **`--semantic`
-  is experimental** (opt-in per run, may change). `src` (default `src`),
+  is experimental** (opt-in per run, may change). `src` (default `src`) is where
+  the registry looks; if your code is not under `src/`, set it — this repo uses
+  `"src": "scripts/anti-slop"`. An empty registry is reported rather than
+  answered: every verdict would be "new" only because nothing was scanned, so
+  `find-reuse` warns on stderr and `--json` carries `registry: { entries, src }`.
   `candidates` (default 12: top exports/dependencies beside every surface),
   `decisionModels` (tried in order, free first: `jev-1.13-free` → `jev-1.14`;
   falls through on unavailable, rate limit or transport), `guruModels` (the
@@ -1004,12 +1106,15 @@ reported the file's first docblock. If you touch the scanners, `npm test` is
 not optional.
 
 ```sh
-npm test        # unit tests for lib.mjs and cli.mjs
+npm test        # 471 tests: scanners, every gate, the installer, the presets
 npm run gates   # the kit runs its own gates on its own source
 npm run index   # regenerate the kit's own component index
+npm run context # measure what the kit costs in always-on context
 ```
 
-CI runs the tests and the self-gates on Node 20/22/24.
+CI runs the tests and the self-gates on Node 20/22/24. The kit's own gate run
+reports 12 gates, 4 of them inert here (no JSX, no chrome contract, no baseline,
+no UI files under `scripts/anti-slop`) — printed rather than counted as coverage.
 
 ## Security
 

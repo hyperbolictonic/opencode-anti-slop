@@ -8,6 +8,7 @@ import GateExample from '../components/GateExample.astro';
 <span class="red">Not the threshold.</span>
 </h1>
 <p>Independent checks catch violations that model-level instructions may miss. This page illustrates output; it does not run a gate.</p>
+<p class="text-sm">A gate that cannot fail says so: the batch summary counts <code>inert</code> gates separately from passes, and a repo-owned gate that declines to run prints <code>[skip]</code> instead of a green zero.</p>
 <GateExample />
 <section>
 <h2>What gets caught.</h2>
@@ -37,8 +38,20 @@ import GateExample from '../components/GateExample.astro';
 <p>Mojibake and other encoding corruption.</p>
 </article>
 <article class="rule">
+<h3>UI guidelines</h3>
+<p>Fourteen source-decidable accessibility and interaction rules: focus rings, <code>transition-all</code>, icon-button labels, image alt text, disabled zoom, hardcoded locales. Armed in the starter config.</p>
+</article>
+<article class="rule">
+<h3>Chrome contract</h3>
+<p>A dialog declares <code>@chrome &lt;role&gt;</code>; the repo maps each role to the shell that must build it, so a second confirm prompt fails.</p>
+</article>
+<article class="rule">
 <h3>Surfaces</h3>
 <p>One user-facing entry point per capability: no second “new chat” beside “new session”. <code>--candidates</code> finds likely entry points in .ts/HTML UIs from rendered markup.</p>
+</article>
+<article class="rule">
+<h3>Affordances</h3>
+<p>A component implementing a drag, split, tab strip, modal or menu declares the capability it owns; two owners of one gesture fail.</p>
 </article>
 </div>
 <p>

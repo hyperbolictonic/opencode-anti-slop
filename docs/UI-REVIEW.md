@@ -24,7 +24,10 @@ the pins exist so drift between this list and upstream is visible.
 `ui.ellipsis`, `ui.drag-affordance`, `ui.reduced-motion`, `ui.hardcoded-intl`,
 `ui.min-w-0`, `ui.class-list-bulk`.
 
-Every rule defaults to `warn`; opt in per rule:
+In the gate, every rule defaults to `warn`. The **installer's starter
+config** ships the thirteen defect-shaped rules at `error` and
+`ui.class-list-bulk` at `warn`, so a fresh install can fail on day one; an
+existing `anti-slop.config.json` is never rewritten. Override per rule:
 
 ```jsonc
 "uiGuidelines": {

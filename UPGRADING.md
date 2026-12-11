@@ -1032,6 +1032,39 @@ Skip is opt-in: exit 3 counts only when the gate also prints `[skip]`. A repo ga
 
 `--json` adds `inert: [...]`. That is the reporting half of #91 - "14 gates passed" can no longer hide five that judged nothing. The arming probe (each gate answering `armed` / `inert` / `report-only` with a reason, extras included) is still open.
 
+### 38. An on-call reviewer, and a skill for arming the install
+
+Two additions, both inert until you use them.
+
+**`goat-code-reviewer`** is the expensive second pass for a release, a security
+boundary or a gate/installer contract. It is strictly opt-in — the installer
+asks (default **no**) and a default install does not carry it, because an
+expensive reviewer nobody asked for is a bill. Install it with a pinned model:
+
+```sh
+npx opencode-anti-slop@latest --goat-reviewer openrouter/openai/gpt-6.1-terra
+```
+
+or answer yes at the prompt. `--no-goat-reviewer` silences the question. It is a
+read-only subagent like the others, dormant until invoked:
+
+```text
+@goat-code-reviewer review the diff against <base>
+```
+
+**`anti-slop-setup`** is a skill for the step after installing: name the gates
+that will be inert here, prove one semantic call, gate generated artifacts under
+`gates.extra`, wire CI parity, canary every gate, and record the result with
+`upgrade-check --doctor`. Load it after an install or upgrade; it is the checklist
+this kit's own release process now follows.
+
+`upgrade-check --doctor` (also new) audits install-level facts a gate batch
+cannot see: kit files present, a workflow that actually runs the gates, formatter
+drift, semantic reuse configured without a credential, an empty reuse registry.
+Advisory by default, `--strict` exits 1 on a defect, `--json` includes it.
+
+What to do: nothing. Both are additive, and a default install behaves as before.
+
 ## If something goes wrong
 
 - **“Model is unavailable”** — expected for a free model; the chain should fall

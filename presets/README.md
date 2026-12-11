@@ -134,10 +134,11 @@ The gates are JS/TS-first and are **not equally strong for every language**:
 | Import gate (cycles + `deny` rules) | JS/TS `import`/`require` only | `#include`, Python `import`, everything else |
 | Docs gate (JSDoc "When to use") | JS/TS `export` syntax only | Languages without `export` |
 
-The gates print a **vacuous-green warning** when they parse nothing (e.g. "No
-exports found in 40 file(s) — the docs gate ... is likely INERT"), so an
-inert gate is visible, not silent. An experimental preset may ship with inert
-gates; say which ones in the preset description. A **stable** preset should
+The gates say `[inert] <reason>` when they parse nothing (for example
+"No exports found in 40 file(s)"), and `run-gates` counts those separately in
+its summary, so an inert gate is visible rather than counted as a pass.
+An experimental preset may ship with inert gates; say which ones in the
+preset description. A **stable** preset should
 have gates for its language's real mechanics or state plainly which are off.
 
 For Python: the clone detector and (via a future addition) an

@@ -63,6 +63,7 @@ npx opencode-anti-slop@latest --for default --hooks</code>
 </pre>
 </div>
 <p>Then add the before-you-build block to <code>AGENTS.md</code>, baseline untagged legacy surfaces once with approval, and verify the gates. <code>/upgrade</code> runs this checklist.</p>
+<p><code>upgrade-check --doctor</code> audits the install itself - kit files, hooks, a workflow that actually runs the gates, formatter drift, the reuse credential, an empty reuse registry - and the <code>anti-slop-setup</code> skill walks the arming checklist with a canary per gate.</p>
 <p><a href="https://github.com/hyperbolictonic/opencode-anti-slop/blob/master/UPGRADING.md">UPGRADING.md ↗</a></p>
 </section>
 <p><a href={sitePath("field-notes/")}>Field notes / Markdown example →</a></p>

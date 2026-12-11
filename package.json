@@ -1,7 +1,7 @@
 {
   "name": "opencode-anti-slop",
   "version": "0.7.14",
-  "description": "OpenCode enforcement kit: agent skills plus deterministic gates that keep AI-generated React and Node code modular, DRY, and documented",
+  "description": "Third-party OpenCode companion (not affiliated): agent skills plus deterministic gates that keep AI-generated React and Node code modular, DRY and documented. Gates scan any JS/TS.",
   "license": "MIT",
   "type": "module",
   "bin": {
@@ -33,7 +33,11 @@
     "technical-debt",
     "lint",
     "git-hooks",
-    "ci"
+    "ci",
+    "anti-slop",
+    "ai-code-review",
+    "static-analysis",
+    "code-review"
   ],
   "repository": {
     "type": "git",
@@ -57,5 +61,6 @@
     "labels:add": "node scripts/anti-slop/add-reuse-labels.mjs",
     "scan:untrusted": "node scripts/anti-slop/scan-untrusted.mjs",
     "check": "node scripts/anti-slop/run-gates.mjs"
-  }
+  },
+  "author": "hyperbolictonic"
 }
