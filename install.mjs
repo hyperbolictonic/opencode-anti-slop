@@ -43,6 +43,7 @@ import { availablePresetNames, resolvePreset, mergeStarterConfig } from './prese
 import { ensureGitignore } from './install-gitignore.mjs';
 import { printManualSteps } from './install-manual.mjs';
 import { printExtraGatesNote, writeStarterConfig } from './install-config.mjs';
+import { refreshHooks } from './install-hooks-step.mjs';
 import { agentFiles, chooseReviewers, modelText } from './install-agents.mjs';
 import { hashOf, installKitFiles, reportDirtyKit, writeManifest } from './install-kit-files.mjs';
 import {
@@ -483,15 +484,4 @@ reportDirtyKit(target, result.manifest.files, kitPackage.version, { dryRun, upgr
 printManualSteps(target, contextMode);
 
 // --- optional hooks ------------------------------------------------------------
-if (wantHooks) {
-  if (!existsSync(path.join(target, '.git'))) {
-    console.error('[skip] --hooks requested but no .git directory in target; run git init first.');
-  } else {
-    const { spawnSync } = await import('node:child_process');
-    const hookScript = path.join(target, 'scripts', 'anti-slop', 'install-hooks.mjs');
-    if (existsSync(hookScript)) {
-      const res = spawnSync(process.execPath, [hookScript], { stdio: 'inherit', cwd: target });
-      if (res.error) console.error(`[warn] hook installer failed: ${res.error.message}`);
-    }
-  }
-}
+refreshHooks({ wantHooks, target, kitRoot });

@@ -140,7 +140,11 @@ console.log(`[ok] Docs check passed (${files.length} file(s), every export docum
   process.exit(0);
 }
 
-console.log(`${missing} undocumented export(s) in ${detail.length} file(s):`);
+if (missing > 0) {
+  // Reported before the verdict: this path judges too (#102).
+  reportArming(arming);
+  console.log(`${missing} undocumented export(s) in ${detail.length} file(s):`);
+}
 if (mode === 'summary') {
   const { shown, hidden } = capRows(detail, mode);
   for (const d of shown) console.log(`  ${d.rel}: ${d.names.join(', ')}`);

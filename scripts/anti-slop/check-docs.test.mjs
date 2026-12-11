@@ -94,3 +94,14 @@ test('docs: a baseline run still reports arming (#93)', () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('docs: the findings path reports arming without a baseline (#102)', () => {
+  const dir = fixture();
+  try {
+    const failed = run(dir);
+    assert.equal(failed.status, 1);
+    assert.match(failed.stdout, /\[arming\] \{"state":"armed","scanned":1\}/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -1160,6 +1160,25 @@ still matched, including the CRLF form of an LF file, so the fix does not turn
 every existing install into a conflict. The next upgrade rewrites those entries
 in the normalised form.
 
+**`imports.deny` rules are repo-relative, and now they match.** The graph was
+keyed scan-relative (`shared/x.ts`) while the documented rules are repo-relative
+(`src/shared/**`), so with the default `imports.src` every starter rule was
+inert: the gate reported "5 layer rule(s)" and enforced none of them (#101).
+Both forms are matched now, so rules written against either convention fire, and
+the violation line prints the repo-relative path. Add a canary import across a
+forbidden boundary once, and watch the gate fail, before you trust the rule set.
+
+**A failing gate now says it armed.** `encoding`, `imports`, `baseline-growth`,
+`docs` (the no-baseline findings path), `docs-links` and `affordances` printed
+the arming line only on their success path, so a red run reported `unknown` —
+the one moment the line is needed (#102). It prints before the verdict now.
+
+**The hook refresh runs the new installer.** `--hooks` used to spawn the
+target's copy of `install-hooks.mjs`, so a kept (edited or legacy) copy wrote the
+old hook and left `.git/hooks/pre-commit` stale (#100). It runs the kit's copy
+with the target as the working directory, so the hook you get matches the kit
+you installed.
+
 **`npx opencode-anti-slop upgrade` never existed.** The 0.7.14 release note said
 to run it; the CLI takes a target directory, so `upgrade` was parsed as a path
 and failed with `Target directory not found` (#95, #97). The note is corrected,

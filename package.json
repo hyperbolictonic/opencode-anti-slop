@@ -11,6 +11,7 @@
     "install.mjs",
     "install-agents.mjs",
     "install-config.mjs",
+    "install-hooks-step.mjs",
     "install-kit-files.mjs",
     "presets",
     "anti-slop.schema.json",
