@@ -29,6 +29,7 @@ import {
 } from './cli.mjs';
 import { loadConfig, scanExtensions } from './config.mjs';
 import { baselineGate, loadBaseline, validateBaselineArgs } from './baseline.mjs';
+import { reportArming } from './arming.mjs';
 
 // --- args -------------------------------------------------------------------
 // Defaults < anti-slop.config.json < CLI flags.
@@ -167,6 +168,7 @@ const pct = totalAll > 0 ? (totalDup / totalAll) * 100 : 0;
 console.log(`Checked ${files.length} files (${totalAll} lines), min-tokens=${K}, threshold=${args.threshold}%`);
 
 if (regions.length === 0) {
+  reportArming({ state: 'armed', scanned: files.length });
   console.log('[ok] No duplicates found.');
   process.exit(0);
 }
@@ -178,6 +180,7 @@ const summary = outputMode(args, loadConfig());
 const quiet = Boolean(args.quiet);
 const MAX_REPORT = summary === 'summary' ? 3 : 40;
 
+reportArming({ state: 'armed', scanned: files.length });
 if (quiet) {
   console.log(`[ok] duplicates: ${regions.length} region(s), ${totalDup}/${totalAll} lines (${pct.toFixed(1)}%)`);
 } else {

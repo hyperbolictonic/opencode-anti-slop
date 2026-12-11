@@ -25,6 +25,7 @@ import { pathToFileURL } from 'node:url';
 import { EXCLUDE_DIRS } from './lib.mjs';
 import { loadConfig } from './config.mjs';
 import { applyIgnorePaths } from './cli.mjs';
+import { reportArming } from './arming.mjs';
 
 const TEXT_EXT = /\.(md|mjs|json|ts|tsx|js|jsx|mts|cjs|txt|yml|yaml)$/;
 
@@ -188,7 +189,8 @@ function main() {
     broken++;
   }
   if (broken === 0) {
-    console.log(`[ok] Encoding check passed (${files.length} text file(s), no BOM, no double-encoded UTF-8).`);
+    reportArming({ state: 'armed', scanned: files.length });
+console.log(`[ok] Encoding check passed (${files.length} text file(s), no BOM, no double-encoded UTF-8).`);
     process.exit(0);
   }
   console.error(

@@ -29,6 +29,7 @@ import { walk } from './lib.mjs';
 import { gateArgs, applyIgnorePaths } from './cli.mjs';
 import { loadConfig } from './config.mjs';
 import { baselineGate, validateBaselineArgs } from './baseline.mjs';
+import { reportArming } from './arming.mjs';
 
 /** Extensions that can carry JSX className literals. */
 const JSX_EXT = ['.tsx', '.jsx'];
@@ -93,6 +94,7 @@ function main() {
   const allow = Array.isArray(cfg.allow) ? cfg.allow : [];
   const srcAbs = path.resolve(args.src);
   if (!existsSync(srcAbs)) {
+    reportArming({ state: 'inert', reason: 'no-jsx', scanned: 0 });
     console.log(
       `[inert] no JSX sources under ${args.src} - the class-literal gate cannot fail here.\n` +
       '    Point classLiterals.src at your components directory to enable it.',
@@ -119,6 +121,9 @@ function main() {
     .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
 
   if (flagged.length === 0) {
+    reportArming(scanned.length === 0
+      ? { state: 'inert', reason: 'no-jsx-files', scanned: 0 }
+      : { state: 'armed', scanned: scanned.length });
     console.log(
       `[ok] No className literal repeats ${args.minOccurrences}+ times ` +
       `(${scanned.length} file(s), ${occurrences.size} distinct literal(s)).`,

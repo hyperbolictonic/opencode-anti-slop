@@ -29,6 +29,7 @@ import {
 } from './cli.mjs';
 import { loadConfig, scanExtensions } from './config.mjs';
 import { loadBaseline, saveBaseline, compareSets, guardBaselinePath, validateBaselineArgs, BASELINE_FILE } from './baseline.mjs';
+import { reportArming } from './arming.mjs';
 
 // --- parsing ------------------------------------------------------------------
 
@@ -362,6 +363,7 @@ function main() {
   const violations = evaluateBoundaries(graph, cycles, deny, baseline);
 
   if (violations === 0) {
+    reportArming({ state: 'armed', scanned: graph.size });
     if (args.quiet) {
       console.log(`[ok] imports: no cycles (${graph.size} files${deny.length ? `, ${deny.length} rule(s)` : ''})`);
     } else if (deny.length === 0) {

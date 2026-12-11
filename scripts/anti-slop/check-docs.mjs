@@ -23,6 +23,7 @@ import { extractExports } from './lib.mjs';
 import { gateArgs, collectPathFiles, resolveScanTarget, applyIgnorePaths, toScanRelative } from './cli.mjs';
 import { loadConfig, scanExtensions } from './config.mjs';
 import { baselineGate, validateBaselineArgs } from './baseline.mjs';
+import { reportArming } from './arming.mjs';
 
 // Defaults < anti-slop.config.json < CLI flags.
 const cfgDocs = loadConfig().docs ?? {};
@@ -116,7 +117,8 @@ if (files.length === 0 && positionals.length > 0) {
 }
 
 if (missing === 0) {
-  console.log(`[ok] Docs check passed (${files.length} file(s), every export documented).`);
+  reportArming({ state: 'armed', scanned: files.length });
+console.log(`[ok] Docs check passed (${files.length} file(s), every export documented).`);
   process.exit(0);
 }
 

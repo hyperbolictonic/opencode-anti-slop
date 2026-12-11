@@ -23,6 +23,7 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { reportArming } from './arming.mjs';
 
 /** Repo-relative .md files, excluding tooling and generated noise. */
 export function repoMarkdownFiles(root) {
@@ -173,7 +174,8 @@ function main() {
     }
   }
   if (broken === 0) {
-    console.log(`[ok] Docs link check passed (${files.length} markdown file(s), no local-disk references, no broken links/anchors).`);
+    reportArming({ state: 'armed', scanned: files.length });
+console.log(`[ok] Docs link check passed (${files.length} markdown file(s), no local-disk references, no broken links/anchors).`);
     process.exit(0);
   }
   console.error(

@@ -20,6 +20,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 
 import { baselineDelta, BASELINE_FILE, loadBaseline } from './baseline.mjs';
+import { reportArming } from './arming.mjs';
 
 const argv = process.argv.slice(2);
 if (argv.includes('--help') || argv.includes('-h')) {
@@ -54,12 +55,14 @@ function flag(name) {
 const file = flag('--baseline') ?? BASELINE_FILE;
 const current = loadBaseline(file);
 if (!current) {
+  reportArming({ state: 'inert', reason: 'no-baseline', scanned: 0 });
   console.log(`[inert] no ${file}; there is no ratchet to grow.`);
   process.exit(0);
 }
 
 const base = resolveBase(flag('--base'));
 if (!base) {
+  reportArming({ state: 'inert', reason: 'no-base', scanned: 0 });
   console.log('[inert] baseline-growth: no parent or upstream revision; cannot compare.');
   process.exit(0);
 }
@@ -67,6 +70,7 @@ if (!base) {
 const rel = path.relative(process.cwd(), path.resolve(file)).replace(/\\/g, '/');
 const baseText = git(['show', `${base}:${rel}`]);
 if (baseText === null) {
+  reportArming({ state: 'inert', reason: 'not-in-base', scanned: 0 });
   console.log(`[note] ${file} did not exist at ${base.slice(0, 8)} (first snapshot, or a shallow clone); nothing to compare.`);
   process.exit(0);
 }
@@ -75,6 +79,7 @@ let baseBaseline;
 try {
   baseBaseline = JSON.parse(baseText.replace(/^\uFEFF/, ''));
 } catch {
+  reportArming({ state: 'inert', reason: 'unparsable-base', scanned: 0 });
   console.log(`[note] ${file} at ${base.slice(0, 8)} is unparsable; skipping the growth check.`);
   process.exit(0);
 }
@@ -84,6 +89,7 @@ const totalBefore = sections.reduce((n, entry) => n + entry.before, 0);
 const totalAfter = sections.reduce((n, entry) => n + entry.after, 0);
 
 if (grew.length === 0) {
+  reportArming({ state: 'armed', scanned: sections.length });
   const unchanged = sections.filter((entry) => entry.before === entry.after).length;
   console.log(
     `[ok] baseline did not grow (${totalAfter} unit${totalAfter === 1 ? '' : 's'}` +

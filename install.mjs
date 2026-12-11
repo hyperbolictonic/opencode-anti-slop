@@ -42,6 +42,7 @@ import { fileURLToPath } from 'node:url';
 import { availablePresetNames, resolvePreset, mergeStarterConfig } from './presets/resolve.mjs';
 import { ensureGitignore } from './install-gitignore.mjs';
 import { printManualSteps } from './install-manual.mjs';
+import { printExtraGatesNote, writeStarterConfig } from './install-config.mjs';
 import { agentFiles, chooseReviewers, modelText } from './install-agents.mjs';
 import { hashOf, installKitFiles, reportDirtyKit, writeManifest } from './install-kit-files.mjs';
 import {
@@ -377,24 +378,12 @@ console.log(`[ok] kit ${kitPackage.version} installed (scripts/anti-slop/kit-ver
 // surface exists from day one. A preset's manifest config takes precedence
 // per section; JSON has no comments, so the reasoning for starter rules is
 // printed in the manual steps below.
-const configDest = path.join(target, 'anti-slop.config.json');
-if (!existsSync(configDest)) {
-  const base = {
-    duplicates: { src: 'src', minTokens: 50, threshold: 3, ignore: [] },
-    modularity: { src: 'src', maxFileLines: 500, maxFunctionLines: 80, maxClassMethods: 10 },
-    docs: { src: 'src', ignorePaths: [], ignoreExports: [] },
-    imports: { deny: [] },
-    affordances: { src: 'src', reportPath: 'docs/AFFORDANCES.md', allow: [] },
-    uiGuidelines: { src: 'src', rules: {} },
-    review: { enabled: wantReviewer },
-  };
-  const merged = mergeStarterConfig(base, preset?.config ?? null);
-  if (preset?.extensions) {
-    merged.scan = { extensions: preset.extensions };
-  }
-  writeFileSync(configDest, `${JSON.stringify(merged, null, 2)}\n`);
+const configScaffold = writeStarterConfig({ target, preset, wantReviewer, mergeStarterConfig });
+const configDest = configScaffold.path;
+if (configScaffold.created) {
   console.log(`[ok] ${configDest} (starter — tune ignore lists to your framework's declarative files)`);
 }
+printExtraGatesNote(configDest);
 
 // The agent files are skipped when review was declined, but an existing config
 // is never rewritten. Say where the switch lives rather than leaving a repo

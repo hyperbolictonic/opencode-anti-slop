@@ -42,6 +42,7 @@ import { collectCandidates, printCandidates } from './surface-candidates.mjs';
 import { classifyCandidates } from './surface-classify.mjs';
 import { printGroups, suggestGroups } from './surface-groups.mjs';
 import { loadReuseConfig } from './reuse-decision.mjs';
+import { reportArming } from './arming.mjs';
 
 // The parsing and ranking live in their own modules, but downstream scripts
 // (and this kit's reuse registry) import them from the gate entry point, so the
@@ -224,6 +225,7 @@ function reportList(surfaces, missing, scanned) {
 
 /** A green run over zero surfaces is only trustworthy for a JSX repo. */
 function reportNoSurfaces(scanned, quiet = false) {
+  reportArming({ state: 'inert', reason: 'no-surfaces', scanned });
   console.log(`[ok] 0 surface(s) found in ${scanned} file(s).`);
   // The JSX-only explanation is useful once, not on every hook run.
   if (!quiet) {
@@ -276,6 +278,7 @@ async function main() {
 
   const srcAbs = path.resolve(args.src);
   if (!existsSync(srcAbs)) {
+    reportArming({ state: 'inert', reason: 'no-sources', scanned: 0 });
     console.log(`[inert] no sources under ${args.src} - the surface gate cannot fail here.`);
     process.exit(0);
   }
@@ -319,6 +322,7 @@ async function main() {
     reportNoSurfaces(scanned, Boolean(args.quiet));
     process.exit(0);
   }
+  reportArming({ state: 'armed', scanned });
   if (missing.length === 0) {
     console.log(`[ok] ${surfaces.length} surface(s), one per capability, all declared.`);
     process.exit(0);

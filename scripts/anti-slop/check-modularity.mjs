@@ -31,6 +31,7 @@ import {
 } from './cli.mjs';
 import { loadConfig, scanExtensions } from './config.mjs';
 import { baselineGate, validateBaselineArgs } from './baseline.mjs';
+import { reportArming } from './arming.mjs';
 
 // Defaults < anti-slop.config.json < CLI flags.
 const cfgMod = ((loadConfig().modularity) ?? {});
@@ -273,7 +274,8 @@ if (files.length === 0 && positionals.length > 0) {
 }
 
 if (violations === 0) {
-  console.log(`[ok] Modularity check passed (${files.length} files within budgets).`);
+  reportArming({ state: 'armed', scanned: files.length });
+console.log(`[ok] Modularity check passed (${files.length} files within budgets).`);
   process.exit(0);
 }
 

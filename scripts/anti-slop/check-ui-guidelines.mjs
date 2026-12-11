@@ -31,6 +31,7 @@ import { context, RULES } from './ui-rules.mjs';
 import { applyIgnorePaths, gateArgs, outputMode } from './cli.mjs';
 import { loadConfig } from './config.mjs';
 import { baselineGate, validateBaselineArgs } from './baseline.mjs';
+import { reportArming } from './arming.mjs';
 
 const EXTENSIONS = ['.tsx', '.jsx', '.html', '.css'];
 
@@ -228,6 +229,7 @@ function reportFindings({ findings, errors, scanned, mode }) {
  * make adoption red for a repo that simply has no UI, which is not a defect.
  */
 function reportInertScan(src, args = {}) {
+  reportArming({ state: 'inert', reason: 'no-ui', scanned: 0 });
   console.log(
     `[inert] no .tsx/.jsx/.html/.css file under '${src}' - the UI guidelines gate scanned nothing.\n` +
       '        Point "uiGuidelines.src" at the UI (e.g. "demo" or "src"), or record that this repo has no UI surface.',
@@ -242,12 +244,20 @@ function reportInertScan(src, args = {}) {
  * rule this gate prints findings and always exits 0; a green run is not coverage.
  * `--report-only` is an explicit request, so it stays quiet there.
  */
-function reportInertRules(args, rules) {
-  if (args.reportOnly || Object.values(rules).includes('error')) return;
+function reportInertRules(args, rules, scanned = 0) {
+  if (args.reportOnly) {
+    reportArming({ state: 'report-only', reason: 'flag', scanned });
+    return;
+  }
+  if (Object.values(rules).includes('error')) {
+    reportArming({ state: 'armed', scanned });
+    return;
+  }
   console.log(
     '[note] no rule is set to "error": this gate is report-only and cannot fail.\n' +
       '       Promote one in anti-slop.config.json uiGuidelines.rules, e.g. { "<rule-id>": "error" }.',
   );
+  reportArming({ state: 'report-only', reason: 'all-warn', scanned });
 }
 
 function main() {
@@ -296,7 +306,7 @@ function main() {
   // Inert is not a pass: say why. With --update-baseline the run continues so
   // the empty set is written (clearing a stale section) rather than skipped.
   if (scanned === 0) reportInertScan(args.src, args);
-  else reportInertRules(args, rules);
+  else reportInertRules(args, rules, scanned);
 
   const errors = findings.filter((finding) => finding.severity === 'error');
   const byFile = errors.reduce((acc, f) => ({ ...acc, [f.file]: (acc[f.file] ?? 0) + 1 }), {});

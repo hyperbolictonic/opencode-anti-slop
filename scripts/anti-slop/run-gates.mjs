@@ -23,6 +23,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { gateArgs } from './cli.mjs';
 import { claimsTouching, formatClaim, loadClaims } from './claims.mjs';
+import { armingSummary, classifyGate } from './arming.mjs';
+import { loadConfig } from './config.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -90,6 +92,7 @@ function runStaged(root, owner = null) {
     const result = spawnSync(process.execPath, [path.join(HERE, step.script), ...step.args], {
       cwd: root,
       encoding: 'utf8',
+      env: { ...process.env, ANTI_SLOP_ARMING: 'off' },
     });
     process.stdout.write(result.stdout ?? '');
     process.stderr.write(result.stderr ?? '');
@@ -241,19 +244,39 @@ function writeState(hash, gates) {
   }
 }
 
-/** Print the batch summary; skipped and inert gates are named, never hidden. */
-function reportSummary({ selected, skipped, inert, hash, started, args }) {
+/** Gate names whose skip the repo accepts, from config or the CLI flag. */
+function allowSkips(args) {
+  if (args.allowSkips) return null; // null = every skip is allowed
+  try {
+    const cfg = loadConfig() ?? {};
+    return Array.isArray(cfg.gates?.allowSkips) ? cfg.gates.allowSkips : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Print the batch summary: armed, inert, report-only, skipped and unknown are
+ * named, so "all gates passed" cannot hide a gate that judged nothing. */
+function reportSummary({ arming, hash, started, args }) {
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
-  const ran = selected.length - skipped.length;
-  const covered = selected.map((g) => g.name).filter((name) => !skipped.includes(name));
+  const counts = { armed: [], inert: [], 'report-only': [], skipped: [], unknown: [] };
+  for (const [name, state] of Object.entries(arming)) counts[state.state]?.push(name);
+  const covered = Object.entries(arming)
+    .filter(([, state]) => state.state !== 'skipped')
+    .map(([name]) => name);
   if (args.json) {
-    console.log(JSON.stringify({ skipped: false, hook: Boolean(args.hook), hash, seconds: Number(seconds), gates: covered, declined: skipped, inert }));
+    console.log(JSON.stringify({
+      skipped: false,
+      hook: Boolean(args.hook),
+      hash,
+      seconds: Number(seconds),
+      gates: covered,
+      arming,
+    }));
     return;
   }
-  const tail = [skipped.length ? `, ${skipped.length} skipped (${skipped.join(', ')})` : '',
-    inert.length ? `, ${inert.length} inert (${inert.join(', ')})` : ''].join('');
   const tree = hash === null ? 'no git' : `tree ${hash.slice(0, 8)}`;
-  console.log(`[gates] ${ran} gates passed in ${seconds}s (${tree})${tail}.`);
+  console.log(`[gates] ${armingSummary(counts)} in ${seconds}s (${tree}).`);
 }
 
 /** Run the selected gates and return the exit code. A tree that moved during the
@@ -261,30 +284,26 @@ function reportSummary({ selected, skipped, inert, hash, started, args }) {
 function executeGates(selected, hash, required, args) {
   const started = Date.now();
   let failure = null;
-  const skipped = [];
-  const inert = [];
+  const arming = {};
   for (const gate of selected) {
     const result = spawnSync(process.execPath, [gate.abs, ...(gate.args ?? [])], {
       cwd: process.cwd(),
       encoding: 'utf8',
     });
-    // Exit 3 is the gate saying it declined to run (missing dependency, no
-    // service). Not a pass: count it, name it, keep the batch going.
-    if (result.status === 3) {
-      // Skip is opt-in: the gate must say so. A gate that already used
-      // exit 3 for a failure keeps failing, because it prints no [skip].
-      const said = /\[skip\]/i.test(`${result.stdout ?? ''}${result.stderr ?? ''}`);
-      if (said) {
-        skipped.push(gate.name);
-        if (!args.json) console.log(`[skip] ${gate.name}: declined to run (exit 3)`);
-        continue;
-      }
+    const stdout = result.stdout ?? '';
+    const stderr = result.stderr ?? '';
+    // Exit 3 is the gate saying it declined to run, and only when it also says
+    // [skip]: a gate that already used exit 3 for a failure keeps failing.
+    if (result.status === 3 && /\[skip\]/i.test(stdout + stderr)) {
+      arming[gate.name] = { state: 'skipped', reason: 'exit-3' };
+      if (!args.json) console.log(`[skip] ${gate.name}: declined to run (exit 3)`);
+      continue;
     }
     if (result.status !== 0) {
-      failure = { gate, status: result.status || 1, stdout: result.stdout ?? '', stderr: result.stderr ?? '' };
+      failure = { gate, status: result.status || 1, stdout, stderr };
       break;
     }
-    if (/\[inert\]/i.test(result.stdout ?? '')) inert.push(gate.name);
+    arming[gate.name] = classifyGate({ stdout, stderr, status: result.status });
     if (args.verbose) console.log(`[gates] ${gate.name} ok`);
   }
 
@@ -320,11 +339,23 @@ function executeGates(selected, hash, required, args) {
     return failure.status;
   }
 
+  // A skip is not a pass: it is refused unless the repo allowlisted that gate.
+  const skipped = Object.keys(arming).filter((name) => arming[name].state === 'skipped');
+  const allowed = allowSkips(args);
+  const refused = allowed === null ? [] : skipped.filter((name) => !allowed.includes(name));
   // A skipped gate is not covered: leaving it out of the state means the next
   // unchanged-tree run re-runs the batch instead of trusting a pass it never got.
-  const covered = selected.map((g) => g.name).filter((name) => !skipped.includes(name));
-  if (hash !== null && after === hash) writeState(hash, covered);
-  reportSummary({ selected, skipped, inert, hash, started, args });
+  const covered = Object.keys(arming).filter((name) => !skipped.includes(name));
+  if (refused.length === 0 && hash !== null && after === hash) writeState(hash, covered);
+  reportSummary({ arming, hash, started, args });
+  if (refused.length > 0) {
+    console.error(
+      `[x] ${refused.length} gate(s) declined to run and are not allowlisted: ${refused.join(', ')}\n` +
+        '    Accept it deliberately with gates.allowSkips in anti-slop.config.json,\n' +
+        '    or pass --allow-skips for a one-off run. A skip is not a pass.',
+    );
+    return 1;
+  }
   return 0;
 }
 
@@ -332,13 +363,13 @@ function main() {
   const { args } = gateArgs({
     argv: process.argv.slice(2),
     usage:
-      'Usage: node run-gates.mjs [--force] [--verbose] [--list] [--json] [--hook] [--staged [--owner <id>]]\n' +
+      'Usage: node run-gates.mjs [--force] [--verbose] [--list] [--json] [--hook] [--staged [--owner <id>]] [--allow-skips]\n' +
       'Runs every blocking gate in one command; skips when the tree is unchanged\n' +
       'since the last passing run. --staged runs exactly the pre-commit set on staged\n' +
       'files (and warns about live session claims, EXPERIMENTAL, never blocking), so a\n' +
       'session can verify what it is about to commit. Scan roots come from\n' +
       'anti-slop.config.json. A tree that changes during the run gets no verdict.',
-    spec: { '--force': 'flag', '--verbose': 'flag', '--list': 'flag', '--json': 'flag', '--hook': 'flag', '--staged': 'flag', '--owner': 'string' },
+    spec: { '--force': 'flag', '--verbose': 'flag', '--list': 'flag', '--json': 'flag', '--hook': 'flag', '--staged': 'flag', '--owner': 'string', '--allow-skips': 'flag' },
     defaults: {},
     allowPositionals: false,
   });
@@ -360,6 +391,13 @@ function main() {
   }
 
   if (args.list) {
+    if (args.json) {
+      // The arming question, without running anything: what is in the batch.
+      console.log(JSON.stringify(selected.map((gate) => ({
+        name: gate.name, script: gate.script, hook: gate.hook !== false, extra: Boolean(gate.extra),
+      }))));
+      process.exit(0);
+    }
     for (const gate of selected) {
       const source = gate.extra ? 'repo' : 'kit';
       const scope = gate.hook === false ? '\t(full run only)' : '';

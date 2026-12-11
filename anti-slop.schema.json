@@ -460,6 +460,51 @@
           "description": "A literal className with more than this many utilities is reported as ui.class-list-bulk (advice, not a defect)."
         }
       }
+    },
+    "gates": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Repo-owned gates and the skip allowlist for the batch runner.",
+      "properties": {
+        "extra": {
+          "type": "array",
+          "description": "Repo-owned gates that run inside the same batch as the kit gates. Entries appear in --list as (repo) and participate in the unchanged-tree skip.",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "script"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "script": {
+                "type": "string",
+                "description": "Repo-relative path to the gate script."
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "hook": {
+                "type": "boolean",
+                "description": "false keeps it out of the pre-commit subset."
+              }
+            }
+          }
+        },
+        "allowSkips": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Gate names whose [skip]/exit-3 is accepted. A skip elsewhere fails the batch (#92)."
+        }
+      }
     }
   }
 }

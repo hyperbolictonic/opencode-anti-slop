@@ -33,6 +33,7 @@ import { pathToFileURL } from 'node:url';
 import { gateArgs, matchesAnyGlob } from './cli.mjs';
 import { loadConfig } from './config.mjs';
 import { lineOf, walk } from './lib.mjs';
+import { reportArming } from './arming.mjs';
 
 const EXTENSIONS = ['.tsx', '.jsx', '.ts', '.js', '.mjs', '.cjs'];
 const SEVERITIES = new Set(['warn', 'error', 'off']);
@@ -265,13 +266,15 @@ function main() {
 
   const roles = chrome?.roles && typeof chrome.roles === 'object' ? chrome.roles : {};
   if (!chrome || Object.keys(roles).length === 0) {
+    reportArming({ state: 'inert', reason: 'no-contract', scanned: 0 });
     console.log('[inert] chrome: no contract configured; nothing to check.');
     process.exit(0);
   }
 
   const srcAbs = path.resolve(args.src);
   if (!existsSync(srcAbs)) {
-    console.log(`[ok] chrome: no sources under ${args.src}; nothing to check.`);
+    reportArming({ state: 'inert', reason: 'no-sources', scanned: 0 });
+    console.log(`[inert] chrome: no sources under ${args.src}; nothing to check.`);
     process.exit(0);
   }
 
@@ -297,6 +300,13 @@ function main() {
     .filter((finding) => finding.severity !== 'off');
   const errors = active.filter((finding) => finding.severity === 'error');
   const inventory = buildInventory(declared);
+  const enforced = Object.keys(CHROME_RULES).filter((rule) => chromeSeverity(rules, rule) === 'error');
+  // A contract with every rule at warn can print findings but never fail.
+  reportArming(
+    enforced.length === 0 || args.reportOnly
+      ? { state: 'report-only', reason: args.reportOnly ? 'flag' : 'all-warn', scanned: declared.length }
+      : { state: 'armed', scanned: declared.length },
+  );
 
   if (args.json) {
     console.log(JSON.stringify({ declared: declared.length, findings: active, inventory }, null, 2));
@@ -312,7 +322,6 @@ function main() {
   } else if (errors.length === 0) {
     console.log(`\n${active.length} warning(s) in ${declared.length} declared surface(s).`);
   }
-  const enforced = Object.keys(CHROME_RULES).filter((rule) => chromeSeverity(rules, rule) === 'error');
   if (enforced.length === 0 && !args.reportOnly) {
     console.log(
       '[note] no chrome rule is set to "error": this gate is report-only and cannot fail.\n' +

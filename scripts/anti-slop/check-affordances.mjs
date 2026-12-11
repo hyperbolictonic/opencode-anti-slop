@@ -27,6 +27,7 @@ import { pathToFileURL } from 'node:url';
 import { walk, stripComments } from './lib.mjs';
 import { gateArgs, resolveScanTarget, matchesAnyGlob } from './cli.mjs';
 import { loadConfig } from './config.mjs';
+import { reportArming } from './arming.mjs';
 
 /** A role implemented as JSX (`role="dialog"`) or imperatively (`setAttribute`). */
 function rolePattern(name) {
@@ -176,6 +177,7 @@ function report({ owners, undeclared, scanned }, allow) {
   const collisions = findCollisions(owners);
   const stray = untagged(undeclared, allow);
   if (collisions.length === 0 && stray.length === 0) {
+    reportArming({ state: 'armed', scanned });
     console.log(
       `[ok] Affordances owned once (${owners.length} owner(s), ${scanned} file(s) scanned).`,
     );
@@ -240,6 +242,7 @@ function main() {
 
   const srcAbs = path.resolve(args.src);
   if (!existsSync(srcAbs)) {
+    reportArming({ state: 'inert', reason: 'no-sources', scanned: 0 });
     console.log(`[inert] no sources under ${args.src} - the affordance gate cannot fail here.`);
     console.log('    Point affordances.src at your components directory to enable it.');
     process.exit(0);
