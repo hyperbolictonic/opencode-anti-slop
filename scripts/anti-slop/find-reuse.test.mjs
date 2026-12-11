@@ -323,6 +323,17 @@ test('advise: none, confident, ambiguous and weak choices map to different advic
   assert.equal(advise({ chosen: 'surface:b', probability: 0.9 }, candidates).verdict, 'new');
 });
 
+test('advise: an empty registry is not evidence that the job is new', () => {
+  // The kit repo itself hit this: find-reuse built an empty registry (its code
+  // is under scripts/, not src/) and answered "new - no listed entry does this
+  // job", which reads as "nothing like this exists".
+  const verdict = advise({ chosen: 'none_of_these', probability: 1 }, [], 'scripts/anti-slop');
+  assert.equal(verdict.verdict, 'new');
+  assert.match(verdict.reason, /registry is empty/);
+  assert.match(verdict.reason, /scripts\/anti-slop/);
+  assert.doesNotMatch(verdict.reason, /no listed entry does this job/);
+});
+
 test('askOpencode: a missing runner is a clear error, not a crash', () => {
   assert.throws(
     () => askOpencode(buildDecisionBody('x', [], 'jev-1.14'), { runner: null }),

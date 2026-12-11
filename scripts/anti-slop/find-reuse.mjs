@@ -31,9 +31,12 @@ import { cachedCorpus, entryText, rankWithCorpus } from './embeddings.mjs';
 import { hybridOrdering, sourceExcerptReader, unionPool } from './reuse-arms.mjs';
 
 /** Map a decision onto advice; thresholds are deliberately conservative. */
-export function advise(decision, candidates) {
+export function advise(decision, candidates, emptySrc = null) {
   const chosen = decision?.chosen;
   if (!chosen || chosen === 'none_of_these') {
+    // An empty registry ranks nothing, so "new" here is not evidence of
+    // absence - it is the tool telling you it looked at no components.
+    if (emptySrc) return { verdict: 'new', reason: `registry is empty (nothing under '${emptySrc}'); not evidence of absence` };
     return { verdict: 'new', reason: 'no listed entry does this job' };
   }
   const entry = candidates.find((c) => c.id === chosen);
@@ -88,10 +91,12 @@ function location(entry) {
 }
 
 /** Human-readable result for one job. */
-function printResult(job, shown, decision, mode, adviceCandidates = shown) {
+function printResult(job, shown, decision, mode, adviceCandidates = shown, emptySrc = null) {
   console.log(`Reuse check for "${job}" (${mode})`);
   if (shown.length === 0) {
-    console.log('\n  Nothing in the registry resembles that job. That is the signal it is new.');
+    console.log(emptySrc
+      ? `\n  The registry is empty: nothing under '${emptySrc}' was ranked - not evidence the job is new.`
+      : '\n  Nothing in the registry resembles that job. That is the signal it is new.');
   } else {
     console.log('');
     for (const entry of shown) {
@@ -432,6 +437,9 @@ async function main() {
   const registry = buildRegistry(process.cwd(), { src: args.src });
   const filtered = args.kind ? registry.filter((e) => e.kind === args.kind) : registry;
 
+  // An empty registry makes every verdict "new": "nothing was scanned".
+  const emptySrc = registry.length > 0 ? null : (args.src ?? 'src');
+  if (emptySrc) console.error(`[warn] the reuse registry is empty: nothing under '${emptySrc}'; every verdict is "new" for that reason alone.`);
   if (args.list) printList(filtered, args.kind, Boolean(args.brief));
   if (args.unused) printUnused(filtered);
 
@@ -455,14 +463,15 @@ async function main() {
       mode: result.mode,
       candidates: result.shown,
       decision: result.decision,
-      advice: advise(result.decision, result.candidates),
+      advice: advise(result.decision, result.candidates, emptySrc),
+      registry: { entries: registry.length, src: args.src ?? 'src' },
     }));
     console.log(JSON.stringify(payload.length === 1 ? payload[0] : payload, null, 2));
     process.exit(0);
   }
 
   for (const result of results) {
-    printResult(result.job, result.shown, result.decision, result.mode, result.candidates);
+    printResult(result.job, result.shown, result.decision, result.mode, result.candidates, emptySrc);
   }
   process.exit(0);
 }

@@ -27,5 +27,8 @@
   },
   "uiGuidelines": {
     "src": "scripts/anti-slop"
+  },
+  "reuse": {
+    "src": "scripts/anti-slop"
   }
 }

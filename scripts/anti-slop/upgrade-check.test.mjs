@@ -143,6 +143,25 @@ test('doctorState: no manifest is unchecked, not a clean report', () => {
   assert.match(state.warnings[0], /no kit-files\.json.*not checked/);
 });
 
+test('doctorState: an empty reuse registry warns that every verdict is "new"', () => {
+  // find-reuse builds its registry from reuse.src; a wrong path yields zero
+  // entries and answers "new" to every query, which reads as "nothing like this
+  // exists". The kit repo itself had this with its code under scripts/.
+  const state = doctorState({
+    kit: { manifest: true, missing: [] },
+    formatted: [],
+    hooks: { preCommit: 'v2', prePush: 'v1' },
+    workflows: [{ name: 'ci.yml', gates: true }],
+    reuse: { configured: false, semantic: 'unknown', credential: null, src: 'app', entries: 0 },
+    artifacts: [{ name: 'docs/COMPONENT_INDEX.md', exists: false, gated: false }],
+  });
+  assert.deepEqual(state.defects, []);
+  assert.ok(
+    state.warnings.some((w) => /reuse registry is empty/.test(w) && w.includes("'app'")),
+    state.warnings.join(' | '),
+  );
+});
+
 test('doctorState: an unknown reuse invocation is a warning, not a defect', () => {
   const state = doctorState({
     kit: { manifest: true, missing: [] },

@@ -962,7 +962,6 @@ npm run gates
 ```
 
 ### 35. New installs are armed; existing configs are untouched
-
 A fresh install could not fail on UI: every rule defaulted to `warn`, so the gate printed findings and exited 0, and in a batch run that read as coverage. Two installs were reported green for weeks over a UI surface the gate never judged.
 
 The **code default stays `warn`** — flipping it would turn every existing adopter red on an upgrade for a heuristic rule they did not touch. What changed is the **starter config**: `presets/default/manifest.json` now ships
@@ -999,6 +998,16 @@ Thirteen rules are defects — a missing `alt`, a disabled zoom, `outline-none` 
 A new install with pre-existing findings is red on the first run by design. That is the state you want: it fails until someone decides, rather than passing while checking nothing.
 
 `check-ui-guidelines` also stopped reporting a zero-file scan as a pass: `uiGuidelines.src` pointing at a directory with no `.tsx/.jsx/.html/.css` now prints `[inert]` and names the source, instead of `[ok] 0 finding(s) in 0 file(s)`.
+
+### 36. An empty reuse registry no longer answers "new"
+
+`find-reuse` builds its registry from `reuse.src` (default `src`). When that path holds no components the registry is empty, and every query returned `verdict: new, reason: "no listed entry does this job"` — a confident "nothing like this exists" over nothing scanned. The kit's own repo hit this: its code lives in `scripts/`, so `find-reuse` had answered "new" for months.
+
+- It now prints `[warn] the reuse registry is empty: nothing under '<src>'; every verdict is "new" for that reason alone` on stderr, and the advice reason says the same.
+- `--json` gains `registry: { entries, src }`, so tooling can tell a real "new" from an unscanned one.
+- `upgrade-check --doctor` warns when the registry is empty and prints the entry count on its `reuse` line.
+
+Set `"reuse": { "src": "..." }` when your code is not under `src/`. `scripts/anti-slop` is the kit's own setting.
 
 ## If something goes wrong
 

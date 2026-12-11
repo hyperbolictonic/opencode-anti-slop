@@ -21,6 +21,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { extraGates } from './run-gates.mjs';
+import { buildRegistry } from './reuse-registry.mjs';
 import { opencodeSessionKey } from './embeddings.mjs';
 
 const MARKER = path.join('scripts', 'anti-slop', 'kit-version.json');
@@ -202,6 +203,11 @@ export function doctorState({ kit, formatted, hooks, workflows, reuse, artifacts
   if (reuse.configured && reuse.semantic === 'no') {
     defects.push('semantic reuse is configured but the reuse script does not pass --semantic');
   }
+  if (reuse.entries === 0) {
+    warnings.push(
+      `the reuse registry is empty: nothing under '${reuse.src}' - every find-reuse verdict is "new" for that reason`,
+    );
+  }
   if (reuse.configured && reuse.semantic === 'unknown') {
     warnings.push(
       `could not tell whether reuse passes --semantic (${reuse.semanticReason}); semantic runs may be lexical`,
@@ -289,6 +295,11 @@ export function doctorFacts(root = process.cwd()) {
   const local = readJson(at('anti-slop.local.json')) ?? {};
   const embedding = { ...(config.reuse?.embedding ?? {}), ...(local.reuse?.embedding ?? {}) };
   const workflows = workflowFacts(root);
+  // The reuse registry is built from reuse.src (default "src"). A wrong or
+  // absent directory yields zero entries, and every verdict is then "new" -
+  // the tool answering "nothing like this exists" over nothing scanned.
+  const reuseSrc = config.reuse?.src ?? 'src';
+  const reuseEntries = existsSync(at(reuseSrc)) ? buildRegistry(root, { src: reuseSrc }).length : 0;
   const indexGate = extraGates(root).gates.find((gate) =>
     /generate-component-index\.mjs/.test(gate.script),
   );
@@ -312,6 +323,8 @@ export function doctorFacts(root = process.cwd()) {
       semantic: semantic.state,
       semanticReason: semantic.reason,
       credential: credentialSource(embedding),
+      src: reuseSrc,
+      entries: reuseEntries,
     },
     artifacts: [
       {
@@ -356,7 +369,7 @@ function printDoctor(facts, verdict, strict) {
         ? 'lexical (script lacks --semantic)'
         : `unknown (${facts.reuse.semanticReason})`;
   console.log(
-    `  reuse    ${semanticLabel}${
+    `  reuse    ${semanticLabel}, ${facts.reuse.entries ?? 0} registry entr${(facts.reuse.entries ?? 0) === 1 ? 'y' : 'ies'}${
       facts.reuse.configured ? `, credential: ${facts.reuse.credential ?? 'none'}` : ''
     }`,
   );
