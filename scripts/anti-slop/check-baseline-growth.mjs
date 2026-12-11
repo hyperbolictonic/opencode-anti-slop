@@ -54,13 +54,13 @@ function flag(name) {
 const file = flag('--baseline') ?? BASELINE_FILE;
 const current = loadBaseline(file);
 if (!current) {
-  console.log(`[ok] no ${file}; there is no ratchet to grow.`);
+  console.log(`[inert] no ${file}; there is no ratchet to grow.`);
   process.exit(0);
 }
 
 const base = resolveBase(flag('--base'));
 if (!base) {
-  console.log('[note] baseline-growth: no parent or upstream revision; cannot compare.');
+  console.log('[inert] baseline-growth: no parent or upstream revision; cannot compare.');
   process.exit(0);
 }
 

@@ -94,7 +94,7 @@ function main() {
   const srcAbs = path.resolve(args.src);
   if (!existsSync(srcAbs)) {
     console.log(
-      `[ok] No JSX sources under ${args.src} - the class-literal gate is INERT for this repo.\n` +
+      `[inert] no JSX sources under ${args.src} - the class-literal gate cannot fail here.\n` +
       '    Point classLiterals.src at your components directory to enable it.',
     );
     process.exit(0);

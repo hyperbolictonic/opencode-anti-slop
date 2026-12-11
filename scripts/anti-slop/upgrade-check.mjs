@@ -178,7 +178,7 @@ export function formatterDrift({ files, patterns, exists = () => true }) {
  * Pure install-level doctor state: the half of "is this install armed?" that a
  * gate batch cannot see. Facts come from `doctorFacts`; this only judges them.
  */
-export function doctorState({ kit, formatted, hooks, workflows, reuse, artifacts }) {
+export function doctorState({ kit, formatted, formatter, hooks, workflows, reuse, artifacts }) {
   const defects = [];
   const warnings = [];
 
@@ -195,10 +195,18 @@ export function doctorState({ kit, formatted, hooks, workflows, reuse, artifacts
     );
   }
   for (const rel of formatted) {
-    defects.push(`the repo formatter rewrites kit-owned ${rel}; add it to .prettierignore`);
+    // Certain only when the formatter's scope is the whole tree; a config with
+    // files/include/overrides may not touch this file at all.
+    const line = `the repo formatter rewrites kit-owned ${rel}; add it to .prettierignore`;
+    if (formatter?.scoped) warnings.push(`${line} (unverified: the formatter is scoped)`);
+    else defects.push(line);
   }
-  if (!workflows.some((workflow) => workflow.gates)) {
+  const gated = workflows.filter((workflow) => workflow.gates);
+  if (gated.length === 0) {
     defects.push('no workflow runs the gates; CI cannot catch what the hooks miss');
+  }
+  for (const workflow of gated.filter((w) => w.conditional)) {
+    warnings.push(`${workflow.name} runs the gates behind an if: false guard; verify the job executes`);
   }
   if (reuse.configured && reuse.semantic === 'no') {
     defects.push('semantic reuse is configured but the reuse script does not pass --semantic');
@@ -284,6 +292,7 @@ function workflowFacts(root) {
         .join('\n');
       return {
         name,
+        conditional: /^\s*if:\s*(\$\{\{\s*)?false\b/m.test(text),
         gates: /run-gates\.mjs|(?:npm|pnpm|yarn)\s+(?:run\s+)?gates/.test(text),
         componentIndex: /generate-component-index\.mjs[^\n]*--check/.test(text),
         installs: /npm ci|npm install|pnpm install|yarn install/.test(text),
@@ -319,10 +328,17 @@ export function doctorFacts(root = process.cwd()) {
     .some((name) => existsSync(at(name))) ||
     Boolean(pkg.prettier) ||
     /prettier/.test(String(pkg.scripts?.format ?? ''));
+  // A formatter with files/include/overrides only touches part of the tree; its
+  // scope is then unprovable here, so drift is a warning rather than a defect.
+  const formatterConfig = ['prettier.config.json', '.prettierrc', '.prettierrc.json']
+    .map((name) => readJson(at(name)))
+    .find((value) => value && typeof value === 'object');
+  const formatterScoped = Boolean(formatterConfig &&
+    (formatterConfig.files || formatterConfig.include || formatterConfig.overrides));
 
   return {
     kit: { manifest: hasManifest, total: files.length, missing: files.filter((rel) => !existsSync(at(rel))) },
-    formatter: { configured: formatter },
+    formatter: { configured: formatter, scoped: formatterScoped },
     formatted: formatter
       ? formatterDrift({
           files,
@@ -370,7 +386,7 @@ function printDoctor(facts, verdict, strict) {
     `  hooks    pre-commit ${facts.hooks.preCommit ?? 'missing'}; pre-push ${facts.hooks.prePush ?? 'missing'}`,
   );
   const gated = facts.workflows.filter((workflow) => workflow.gates);
-  console.log(`  ci       ${gated.length > 0 ? `${gated.map((w) => w.name).join(', ')} runs the gates` : 'no workflow runs the gates'}`);
+  console.log(`  ci       ${gated.length > 0 ? `${gated.map((w) => `${w.name} runs the gates${w.conditional ? ' (conditional)' : ''}`).join(', ')}` : 'no workflow runs the gates'}`);
   console.log(
     `  format   ${
       !facts.kit.manifest

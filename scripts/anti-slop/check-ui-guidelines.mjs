@@ -281,18 +281,17 @@ function main() {
     process.exit(0);
   }
 
-  const srcAbs = path.resolve(args.src);
-  if (!existsSync(srcAbs)) reportInertScan(args.src, args);
+  const srcAbs = path.resolve(args.src), rootExists = existsSync(srcAbs);
 
   // output is a top-level key, not part of the uiGuidelines section.
   const mode = outputMode(args, config);
   const rules = cfg.rules && typeof cfg.rules === 'object' ? cfg.rules : {};
   const ignorePaths = resolveIgnorePaths(cfg);
   reportConfigProblems(rules);
-  const { findings, scanned } = collectFindings(srcAbs, rules, {
-    ignorePaths,
-    options: { bulkClassTokens: cfg.bulkClassTokens },
-  });
+  // A missing root is an empty scan; walking it would throw.
+  const { findings, scanned } = rootExists
+    ? collectFindings(srcAbs, rules, { ignorePaths, options: { bulkClassTokens: cfg.bulkClassTokens } })
+    : { findings: [], scanned: 0 };
 
   // Inert is not a pass: say why. With --update-baseline the run continues so
   // the empty set is written (clearing a stale section) rather than skipped.
@@ -300,8 +299,7 @@ function main() {
   else reportInertRules(args, rules);
 
   const errors = findings.filter((finding) => finding.severity === 'error');
-  const byFile = {};
-  for (const finding of errors) byFile[finding.file] = (byFile[finding.file] ?? 0) + 1;
+  const byFile = errors.reduce((acc, f) => ({ ...acc, [f.file]: (acc[f.file] ?? 0) + 1 }), {});
 
   const decision = baselineGate({
     args,
@@ -311,6 +309,10 @@ function main() {
     fixLine:
       'Fix: correct the finding, or set the rule to warn/off in uiGuidelines.rules if it is not a defect here.',
   });
+
+  // A refused baseline write outranks an empty finding list: an inert run that
+  // tried to absorb growth must still exit nonzero.
+  if (decision === 'fail') process.exit(args.reportOnly ? 0 : 1);
 
   if (findings.length === 0) {
     console.log(`[ok] 0 UI guideline finding(s) in ${scanned} file(s).`);

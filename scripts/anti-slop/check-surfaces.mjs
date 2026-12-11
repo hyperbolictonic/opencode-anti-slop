@@ -228,7 +228,7 @@ function reportNoSurfaces(scanned, quiet = false) {
   // The JSX-only explanation is useful once, not on every hook run.
   if (!quiet) {
     console.log(
-      '    No .tsx/.jsx component names matched a surface suffix. If this repo builds\n' +
+      '[inert] no .tsx/.jsx component names matched a surface suffix. If this repo builds\n' +
         '    UI from .ts files or HTML strings, tag each entry point with\n' +
         '    `@surface <capability> - <summary>`; suffix detection is JSX-only.\n' +
         '    Run with --candidates to list likely entry points from the code itself.',
@@ -276,7 +276,7 @@ async function main() {
 
   const srcAbs = path.resolve(args.src);
   if (!existsSync(srcAbs)) {
-    console.log(`[ok] No sources under ${args.src} - the surface gate is INERT.`);
+    console.log(`[inert] no sources under ${args.src} - the surface gate cannot fail here.`);
     process.exit(0);
   }
 

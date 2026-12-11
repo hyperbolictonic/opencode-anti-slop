@@ -240,7 +240,7 @@ function main() {
 
   const srcAbs = path.resolve(args.src);
   if (!existsSync(srcAbs)) {
-    console.log(`[ok] No sources under ${args.src} - the affordance gate is INERT.`);
+    console.log(`[inert] no sources under ${args.src} - the affordance gate cannot fail here.`);
     console.log('    Point affordances.src at your components directory to enable it.');
     process.exit(0);
   }

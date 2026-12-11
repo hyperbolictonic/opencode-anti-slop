@@ -265,7 +265,7 @@ function main() {
 
   const roles = chrome?.roles && typeof chrome.roles === 'object' ? chrome.roles : {};
   if (!chrome || Object.keys(roles).length === 0) {
-    console.log('[ok] chrome: no contract configured; nothing to check.');
+    console.log('[inert] chrome: no contract configured; nothing to check.');
     process.exit(0);
   }
 

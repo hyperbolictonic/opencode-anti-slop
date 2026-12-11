@@ -109,7 +109,7 @@ test('gate: a repo with no JSX sources is inert, not a crash', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'antislop-class-'));
   const r = run(root);
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /INERT/);
+  assert.match(r.stdout, /\[inert\]/);
   rmSync(root, { recursive: true, force: true });
 });
 

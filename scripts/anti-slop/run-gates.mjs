@@ -241,12 +241,28 @@ function writeState(hash, gates) {
   }
 }
 
+/** Print the batch summary; skipped and inert gates are named, never hidden. */
+function reportSummary({ selected, skipped, inert, hash, started, args }) {
+  const seconds = ((Date.now() - started) / 1000).toFixed(1);
+  const ran = selected.length - skipped.length;
+  const covered = selected.map((g) => g.name).filter((name) => !skipped.includes(name));
+  if (args.json) {
+    console.log(JSON.stringify({ skipped: false, hook: Boolean(args.hook), hash, seconds: Number(seconds), gates: covered, declined: skipped, inert }));
+    return;
+  }
+  const tail = [skipped.length ? `, ${skipped.length} skipped (${skipped.join(', ')})` : '',
+    inert.length ? `, ${inert.length} inert (${inert.join(', ')})` : ''].join('');
+  const tree = hash === null ? 'no git' : `tree ${hash.slice(0, 8)}`;
+  console.log(`[gates] ${ran} gates passed in ${seconds}s (${tree})${tail}.`);
+}
+
 /** Run the selected gates and return the exit code. A tree that moved during the
  * run gets no verdict: a false red costs a turn, "cannot measure now" does not. */
 function executeGates(selected, hash, required, args) {
   const started = Date.now();
   let failure = null;
   const skipped = [];
+  const inert = [];
   for (const gate of selected) {
     const result = spawnSync(process.execPath, [gate.abs, ...(gate.args ?? [])], {
       cwd: process.cwd(),
@@ -255,14 +271,20 @@ function executeGates(selected, hash, required, args) {
     // Exit 3 is the gate saying it declined to run (missing dependency, no
     // service). Not a pass: count it, name it, keep the batch going.
     if (result.status === 3) {
-      skipped.push(gate.name);
-      if (!args.json) console.log(`[skip] ${gate.name}: declined to run (exit 3)`);
-      continue;
+      // Skip is opt-in: the gate must say so. A gate that already used
+      // exit 3 for a failure keeps failing, because it prints no [skip].
+      const said = /\[skip\]/i.test(`${result.stdout ?? ''}${result.stderr ?? ''}`);
+      if (said) {
+        skipped.push(gate.name);
+        if (!args.json) console.log(`[skip] ${gate.name}: declined to run (exit 3)`);
+        continue;
+      }
     }
     if (result.status !== 0) {
       failure = { gate, status: result.status || 1, stdout: result.stdout ?? '', stderr: result.stderr ?? '' };
       break;
     }
+    if (/\[inert\]/i.test(result.stdout ?? '')) inert.push(gate.name);
     if (args.verbose) console.log(`[gates] ${gate.name} ok`);
   }
 
@@ -302,18 +324,7 @@ function executeGates(selected, hash, required, args) {
   // unchanged-tree run re-runs the batch instead of trusting a pass it never got.
   const covered = selected.map((g) => g.name).filter((name) => !skipped.includes(name));
   if (hash !== null && after === hash) writeState(hash, covered);
-  const seconds = ((Date.now() - started) / 1000).toFixed(1);
-  const ran = selected.length - skipped.length;
-  if (args.json) {
-    console.log(JSON.stringify({
-      skipped: false, hook: Boolean(args.hook), hash, seconds: Number(seconds),
-      gates: covered, declined: skipped,
-    }));
-  } else {
-    const tail = skipped.length > 0 ? `, ${skipped.length} skipped (${skipped.join(', ')})` : '';
-    const tree = hash === null ? 'no git' : `tree ${hash.slice(0, 8)}`;
-    console.log(`[gates] ${ran} gates passed in ${seconds}s (${tree})${tail}.`);
-  }
+  reportSummary({ selected, skipped, inert, hash, started, args });
   return 0;
 }
 
