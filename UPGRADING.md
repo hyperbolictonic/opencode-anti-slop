@@ -1125,8 +1125,10 @@ or set it once for the repo, which is what a hook sees:
 "output": "summary"
 ```
 
-- Counts come first; the detail list is capped, and the tail is mandatory:
-  ` 12 more finding(s) hidden - run without --summary to see them`.
+- Counts come first; the detail list is capped at ten rows, and the tail is
+  mandatory — the unit follows what the gate listed, never a generic word:
+  `  5 more file(s) hidden - run without --summary to see them`
+  (`violation(s)`, `surface(s)`, `collision(s)`, `literal(s)`, `problem(s)`).
 - `--no-summary` overrides the config for one run.
 
 **A summary changes rendering only.** The scan, the severities, the arming line

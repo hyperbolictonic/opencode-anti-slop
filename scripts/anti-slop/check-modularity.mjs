@@ -27,17 +27,19 @@ import {
   stripNoise, lineOf, isFunctionBody, extractExports, parseLimitExceptions,
 } from './lib.mjs';
 import {
-  gateArgs, collectPathFiles, resolveScanTarget, applyIgnorePaths, toScanRelative,
+  gateArgs, collectPathFiles, resolveScanTarget, applyIgnorePaths, toScanRelative, outputMode,
 } from './cli.mjs';
 import { loadConfig, scanExtensions } from './config.mjs';
 import { baselineGate, validateBaselineArgs } from './baseline.mjs';
 import { reportArming } from './arming.mjs';
+import { capRows, printHidden } from './gate-report.mjs';
 
 // Defaults < anti-slop.config.json < CLI flags.
-const cfgMod = ((loadConfig().modularity) ?? {});
+const config = loadConfig();
+const cfgMod = (config.modularity ?? {});
 const { args, positionals } = gateArgs({
   argv: process.argv.slice(2),
-  usage: 'Usage: node check-modularity.mjs [paths...] [--src src] [--max-file-lines 500] [--max-function-lines 80] [--max-class-methods 10] [--max-exports-per-file 20] [--report-only] [--baseline file] [--update-baseline [--dry-run] [--force]]\n' +
+  usage: 'Usage: node check-modularity.mjs [paths...] [--src src] [--max-file-lines 500] [--max-function-lines 80] [--max-class-methods 10] [--max-exports-per-file 20] [--report-only] [--baseline file] [--update-baseline [--dry-run] [--force]] [--summary] [--no-summary]\n' +
          'Config: anti-slop.config.json "modularity" section (src, maxFileLines, maxFunctionLines, maxClassMethods, maxExportsPerFile, softFactor, maxExceptions).\n' +
          'Limits have a soft band (softFactor of the hard cap) that only prints a note.\n' +
          'A file may declare `// anti-slop: <limit> <value> — <reason>`; exceptions are printed and capped.\n' +
@@ -47,6 +49,7 @@ const { args, positionals } = gateArgs({
     '--src': 'string', '--max-file-lines': 'number', '--max-function-lines': 'number',
     '--max-class-methods': 'number', '--max-exports-per-file': 'number', '--report-only': 'flag',
     '--baseline': 'string', '--update-baseline': 'flag', '--dry-run': 'flag', '--force': 'flag',
+    '--summary': 'flag', '--no-summary': 'flag',
   },
   defaults: {
     src: cfgMod.src ?? 'src',
@@ -59,6 +62,10 @@ const { args, positionals } = gateArgs({
 });
 validateBaselineArgs(args);
 const paths = positionals;
+// `--summary` (or `output: "summary"` in the config) changes rendering only:
+// the scan, the severities, the exit code and the arming line are identical in
+// both modes. A summary hides sibling rows, never a failure.
+const mode = outputMode(args, config);
 
 function analyze(source, limits, softFactor) {
   const hits = [];
@@ -189,6 +196,7 @@ let badExceptions = 0;
 const perFileKinds = {};
 const fileLines = {};
 const softNotes = [];
+const summaryRows = []; // summary-mode rows: { rel, totalLines, hit }
 
 /** Pick the exception that applies to a hit, marking it used. */
 function pickException(exceptions, hit) {
@@ -241,11 +249,27 @@ for (const file of files) {
   }
 
   if (fileViolations.length > 0) {
-    console.log(`${file.rel} (${totalLines} lines):`);
-    for (const v of fileViolations) console.log(`  [${v.kind}] line ${v.line}: ${v.detail}`);
+    // Full mode keeps the per-file grouping; summary defers the same findings
+    // into one capped flat list. Neither changes the count or the exit code.
+    if (mode === 'summary') {
+      for (const v of fileViolations) summaryRows.push({ rel: file.rel, totalLines, hit: v });
+    } else {
+      console.log(`${file.rel} (${totalLines} lines):`);
+      for (const v of fileViolations) console.log(`  [${v.kind}] line ${v.line}: ${v.detail}`);
+    }
     violations += fileViolations.length;
     perFileKinds[file.rel] = kinds;
   }
+}
+
+if (summaryRows.length > 0) {
+  const { shown, hidden } = capRows(summaryRows, mode);
+  for (const row of shown) {
+    console.log(
+      `  ${row.rel} (${row.totalLines} lines) [${row.hit.kind}] line ${row.hit.line}: ${row.hit.detail}`,
+    );
+  }
+  printHidden(hidden, 'violation(s)');
 }
 
 if (exceptionCount > MAX_EXCEPTIONS) {

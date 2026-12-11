@@ -226,6 +226,26 @@ test('gate: .jsx surfaces are scanned, not silently skipped', () => {
   rmSync(root, { recursive: true, force: true });
 });
 
+test('gate: --summary keeps the exit code and caps the failure list', () => {
+  const files = {};
+  for (let i = 0; i < 12; i++) {
+    files[`src/Ghost${i}Pane.tsx`] = `export function Ghost${i}Pane() { return null }\n`;
+  }
+  const root = fixture(files);
+  try {
+    const plain = run(root);
+    const summary = run(root, ['--summary']);
+    assert.equal(plain.status, 1);
+    assert.equal(summary.status, 1, 'a summary hides rows, never the failure');
+    assert.match(summary.stdout, /2 more surface\(s\) hidden - run without --summary/);
+    const count = (out) => out.split('\n').filter((line) => /^\s{2}Ghost\d+Pane\.tsx:/.test(line)).length;
+    assert.equal(count(plain.stdout), 12);
+    assert.equal(count(summary.stdout), 10);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('gate: --report-only exits 0 even on a capability collision', () => {
   const root = fixture({
     'src/one.tsx': dialog('OneDialog', 'conversation.start'),

@@ -25,11 +25,12 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { stripComments } from './lib.mjs';
 import {
-  gateArgs, resolveScanTarget, matchesAnyGlob,
+  gateArgs, resolveScanTarget, matchesAnyGlob, outputMode,
 } from './cli.mjs';
 import { loadConfig, scanExtensions } from './config.mjs';
 import { loadBaseline, saveBaseline, compareSets, guardBaselinePath, validateBaselineArgs, BASELINE_FILE } from './baseline.mjs';
 import { reportArming } from './arming.mjs';
+import { capRows, printHidden } from './gate-report.mjs';
 
 // --- parsing ------------------------------------------------------------------
 
@@ -260,9 +261,13 @@ const isMain =
  * Returns the violation count. Deny-rule violations are never baselined:
  * rules are declared deliberately, so violating one is new debt by definition.
  */
-function evaluateBoundaries(graph, cycles, deny, baseline) {
+function evaluateBoundaries(graph, cycles, deny, baseline, mode = 'full') {
   let violations = 0;
   const cycleKeys = cycles.map((chain) => [...chain.slice(0, -1)].sort().join('~'));
+  // Rendering only: rows are collected in order, then printed through the
+  // summary cap. The violation count and exit code are computed exactly as in
+  // full mode; a summary hides sibling rows, never the failure.
+  const rows = []; // { heading } | { text }
 
   if (cycles.length > 0) {
     if (baseline?.imports) {
@@ -270,17 +275,17 @@ function evaluateBoundaries(graph, cycles, deny, baseline) {
       if (added.length === 0) {
         console.log(`[ok] No NEW cycles (${cycles.length} baselined cycle(s) remain; ${graph.size} files).`);
       } else {
-        console.log(`NEW circular dependencies (${added.length}):`);
+        rows.push({ heading: `NEW circular dependencies (${added.length}):` });
         for (const key of added.slice(0, 20)) {
           const chain = cycles.find((c) => [...c.slice(0, -1)].sort().join('~') === key);
-          console.log(`  ${chain ? chain.join(' -> ') : key}`);
+          rows.push({ text: `  ${chain ? chain.join(' -> ') : key}` });
         }
         violations += added.length;
       }
     } else {
-      console.log(`Circular dependencies (${cycles.length}):`);
+      rows.push({ heading: `Circular dependencies (${cycles.length}):` });
       for (const chain of cycles.slice(0, 20)) {
-        console.log(`  ${chain.join(' -> ')}`);
+        rows.push({ text: `  ${chain.join(' -> ')}` });
         violations++;
       }
     }
@@ -295,12 +300,20 @@ function evaluateBoundaries(graph, cycles, deny, baseline) {
       if (!matchesAnyGlob(from, [rule.from])) continue;
       for (const to of edges) {
         if (matchesAnyGlob(to, [rule.forbid])) {
-          console.log(`Layer violation: ${from} imports ${to} (deny: from '${rule.from}' forbid '${rule.forbid}')`);
+          rows.push({ text: `Layer violation: ${from} imports ${to} (deny: from '${rule.from}' forbid '${rule.forbid}')` });
           violations++;
         }
       }
     }
   }
+
+  const { shown, hidden } = capRows(rows.filter((row) => !row.heading), mode);
+  const keep = new Set(shown);
+  for (const row of rows) {
+    if (row.heading) console.log(row.heading);
+    else if (keep.has(row)) console.log(row.text);
+  }
+  printHidden(hidden, 'violation(s)');
   return violations;
 }
 
@@ -309,14 +322,16 @@ function main() {
   const cfgImports = config.imports ?? {};
   const { args } = gateArgs({
     argv: process.argv.slice(2),
-    usage: 'Usage: node check-imports.mjs [--src src] [--report-only] [--baseline file] [--update-baseline]\n' +
+    usage: 'Usage: node check-imports.mjs [--src src] [--report-only] [--baseline file] [--update-baseline] [--summary] [--no-summary]\n' +
       'Config: anti-slop.config.json "imports" section (src, deny: [{from, forbid}], aliases).\n' +
       'Path aliases come from tsconfig*.json paths, or imports.aliases ({ "@/*": ["src/*"] }).\n' +
       'With a baseline file (default anti-slop.baseline.json) the gate fails only on NEW cycles.',
-    spec: { '--src': 'string', '--report-only': 'flag', '--quiet': 'flag', '--baseline': 'string', '--update-baseline': 'flag', '--dry-run': 'flag', '--force': 'flag' },
+    spec: { '--src': 'string', '--report-only': 'flag', '--quiet': 'flag', '--baseline': 'string', '--update-baseline': 'flag', '--dry-run': 'flag', '--force': 'flag', '--summary': 'flag', '--no-summary': 'flag' },
     defaults: { src: cfgImports.src ?? 'src' },
   });
   validateBaselineArgs(args);
+  // `--summary` changes rendering only: same graph, same exit code, same arming.
+  const mode = outputMode(args, config);
 
   const src = path.resolve(args.src);
   if (!existsSync(src) || !statSync(src).isDirectory()) {
@@ -360,7 +375,7 @@ function main() {
   }
 
   const baseline = loadBaseline(args.baseline);
-  const violations = evaluateBoundaries(graph, cycles, deny, baseline);
+  const violations = evaluateBoundaries(graph, cycles, deny, baseline, mode);
 
   if (violations === 0) {
     reportArming({ state: 'armed', scanned: graph.size });

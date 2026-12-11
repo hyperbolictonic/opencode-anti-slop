@@ -33,9 +33,10 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { gateArgs } from './cli.mjs';
+import { gateArgs, outputMode } from './cli.mjs';
 import { loadConfig } from './config.mjs';
 import { baselineGate, validateBaselineArgs } from './baseline.mjs';
+import { capRows, printHidden } from './gate-report.mjs';
 import { collectSurfaces } from './surface-extract.mjs';
 import { rankSurfaces } from './surface-rank.mjs';
 import { collectCandidates, printCandidates } from './surface-candidates.mjs';
@@ -112,11 +113,17 @@ function findCollisions(surfaces) {
 }
 
 /** Print both classes of failure with the fix each one needs. */
-function reportFailures(missing, duplicates) {
+function reportFailures(missing, duplicates, mode = 'full') {
   if (missing.length > 0) {
     console.log(`${missing.length} surface(s) without a declaration:\n`);
-    for (const entry of missing) {
-      console.log(`  ${entry.file}:${entry.line}  ${entry.name}`);
+    if (mode === 'summary') {
+      const { shown, hidden } = capRows(missing, mode);
+      for (const entry of shown) console.log(`  ${entry.file}:${entry.line}  ${entry.name}`);
+      printHidden(hidden, 'surface(s)');
+    } else {
+      for (const entry of missing) {
+        console.log(`  ${entry.file}:${entry.line}  ${entry.name}`);
+      }
     }
     console.log(
       '\n  Add `@surface <capability> - <summary>` to the JSDoc, or `@primitive <reason>`\n' +
@@ -125,10 +132,20 @@ function reportFailures(missing, duplicates) {
   }
   if (duplicates.length > 0) {
     console.log(`\n${duplicates.length} capability collision(s):\n`);
-    for (const [first, second] of duplicates) {
-      console.log(`  ${first.capability}`);
-      console.log(`    ${first.file}:${first.line}  ${first.name}`);
-      console.log(`    ${second.file}:${second.line}  ${second.name}`);
+    if (mode === 'summary') {
+      const rows = duplicates.map(
+        ([first, second]) =>
+          `  ${first.capability}: ${first.file}:${first.line}, ${second.file}:${second.line}`,
+      );
+      const { shown, hidden } = capRows(rows, mode);
+      for (const row of shown) console.log(row);
+      printHidden(hidden, 'collision(s)');
+    } else {
+      for (const [first, second] of duplicates) {
+        console.log(`  ${first.capability}`);
+        console.log(`    ${first.file}:${first.line}  ${first.name}`);
+        console.log(`    ${second.file}:${second.line}  ${second.name}`);
+      }
     }
     console.log(
       '\n  Two surfaces do the same job. Fold one into the other, or give them\n' +
@@ -160,7 +177,7 @@ function ratchet(missing, args) {
 }
 
 const USAGE =
-  'Usage: node check-surfaces.mjs [--src src] [--list] [--write] [--report-only] [--quiet]\n' +
+  'Usage: node check-surfaces.mjs [--src src] [--list] [--write] [--report-only] [--quiet] [--summary] [--no-summary]\n' +
   '       node check-surfaces.mjs [--baseline file] [--update-baseline [--dry-run] [--force]]\n' +
   '       node check-surfaces.mjs --find "add a chat"\n' +
   '       node check-surfaces.mjs --candidates\n' +
@@ -200,6 +217,8 @@ function parseArgs(cfg) {
       '--update-baseline': 'flag',
   '--dry-run': 'flag',
   '--force': 'flag',
+      '--summary': 'flag',
+      '--no-summary': 'flag',
     },
     defaults: { src: cfg.src ?? 'src' },
   });
@@ -273,8 +292,11 @@ async function reportCandidates(surfaces, primitives, srcAbs, options) {
 }
 
 async function main() {
-  const cfg = loadConfig().surfaces ?? {};
+  const config = loadConfig();
+  const cfg = config.surfaces ?? {};
   const args = parseArgs(cfg);
+  // `--summary` changes rendering only: same scan, same exit code, same arming.
+  const mode = outputMode(args, config);
 
   const srcAbs = path.resolve(args.src);
   if (!existsSync(srcAbs)) {
@@ -314,7 +336,7 @@ async function main() {
   // not two entry points doing the same job.
   const duplicates = findCollisions(surfaces);
   if (duplicates.length > 0) {
-    reportFailures([], duplicates);
+    reportFailures([], duplicates, mode);
     process.exit(args.reportOnly ? 0 : 1);
   }
 
@@ -331,7 +353,7 @@ async function main() {
   const decision = ratchet(missing, args);
   if (decision !== null) process.exit(decision);
 
-  reportFailures(missing, []);
+  reportFailures(missing, [], mode);
   process.exit(args.reportOnly ? 0 : 1);
 }
 

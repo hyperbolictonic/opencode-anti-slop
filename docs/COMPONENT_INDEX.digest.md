@@ -2,11 +2,12 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-49 modules, 220 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
+51 modules, 229 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
 
 | Module | Exports |
 |---|---|
 | `anti-slop/add-reuse-labels.mjs` | 3: parseLabelBlocks, resolveLabel, mergeLabels |
+| `anti-slop/arming.mjs` | 5: reportArming, parseArming, classifyGate, armingSummary, ARMING_STATES |
 | `anti-slop/baseline.mjs` | 11: loadBaseline, saveBaseline, compareCounts, compareKindCounts, compareSets, baselineTotals, baselineDelta, validateBaselineArgs, … (11) |
 | `anti-slop/check-affordances.mjs` | 7: extractAffordances, signaturesIn, newSignatures, collectAffordances, findCollisions, untagged, SIGNATURES |
 | `anti-slop/check-chrome.mjs` | 4: parseChromeTag, chromeSeverity, analyseChromeFile, CHROME_RULES |
@@ -24,6 +25,7 @@
 | `anti-slop/embeddings.mjs` | 11: modelList, opencodeSessionKey, embedTexts, cosine, entryText, embedCorpus, corpusKey, jsonlVectorStore, … (11) |
 | `anti-slop/eval-surfaces.mjs` | 2: scoreCandidates, scoreGroups |
 | `anti-slop/find-reuse.mjs` | 5: advise, lexicalVerdict, embeddingFailureClass, indexedCandidates, LEXICAL_DECISIVE |
+| `anti-slop/gate-report.mjs` | 4: capRows, printHidden, firstPerKey, HIDDEN_HINT |
 | `anti-slop/lib.mjs` | 17: isGenerated, walk, stripNoise, stripComments, tokenize, lineOf, parseLimitExceptions, isControlFlow, … (17) |
 | `anti-slop/measure-context.mjs` | 6: estimateTokens, parseFrontmatter, collectContext, renderBlock, writeContextBlock, blockMatches |
 | `anti-slop/reuse-arms.mjs` | 5: hybridOrdering, unionPool, sourceExcerptReader, measureArms, EMBEDDING_TEXT_MODES |

@@ -2,17 +2,22 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 49 files, 220 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 51 files, 229 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (220)
+## Modules (229)
 
 | File | Export | When to use |
 |---|---|---|
 | `anti-slop/add-reuse-labels.mjs` | `parseLabelBlocks` | Parse JOB/PRIMARY/ALSO blocks into rows; other lines and blocks are ignored. |
 | `anti-slop/add-reuse-labels.mjs` | `resolveLabel` | Resolve one row's names to registry ids. `surface:x` stays; `path:Name` |
 | `anti-slop/add-reuse-labels.mjs` | `mergeLabels` | Merge rows into a fixture, refusing duplicates and unresolved ids. The batch |
+| `anti-slop/arming.mjs` | `reportArming` | Print the one line the batch reads. `reason` is a short slug for an inert or |
+| `anti-slop/arming.mjs` | `parseArming` | The last arming line in a gate's output, or null. Only the last one counts: |
+| `anti-slop/arming.mjs` | `classifyGate` | Classify one finished gate. The arming line is authoritative; a gate that |
+| `anti-slop/arming.mjs` | `armingSummary` | `12 gates: 8 armed, 4 inert (a, b), 0 report-only, 0 skipped, 0 unknown` |
+| `anti-slop/arming.mjs` | `ARMING_STATES` | arming.mjs — how a gate says whether it could fail. |
 | `anti-slop/baseline.mjs` | `loadBaseline` | Load a baseline snapshot; null when the file is absent, warn+null when unparsable. |
 | `anti-slop/baseline.mjs` | `saveBaseline` | Write a baseline snapshot with sorted keys so diffs stay stable. Merges with |
 | `anti-slop/baseline.mjs` | `compareCounts` | Compare per-file counts against a baseline { rel: count }. New = file unseen or count grew. |
@@ -108,6 +113,10 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/find-reuse.mjs` | `embeddingFailureClass` | The reason class of an embedding failure, short enough for one warn line. |
 | `anti-slop/find-reuse.mjs` | `indexedCandidates` | Try the cached embedding index for one job. Never throws: success returns the |
 | `anti-slop/find-reuse.mjs` | `LEXICAL_DECISIVE` | Thresholds for the free first pass. Deliberately conservative: a wrong |
+| `anti-slop/gate-report.mjs` | `capRows` | Cap a row list for `summary` mode. `full` always returns every row and hides |
+| `anti-slop/gate-report.mjs` | `printHidden` | One line saying how many rows a summary hid; prints nothing when none were. |
+| `anti-slop/gate-report.mjs` | `firstPerKey` | Rows deduped by key, first occurrence kept, order preserved. For gates that |
+| `anti-slop/gate-report.mjs` | `HIDDEN_HINT` | The phrase every hidden tail ends with; one definition, so it cannot drift. |
 | `anti-slop/lib.mjs` | `isGenerated` | True when relPath is a generated artifact (see GENERATED_FILE). |
 | `anti-slop/lib.mjs` | `walk` | Recursively list source files under `dir`, as { full, rel } with '/'-separated rel paths. |
 | `anti-slop/lib.mjs` | `stripNoise` | Remove comments and blank string contents so brace/regex analysis is |

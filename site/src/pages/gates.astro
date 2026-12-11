@@ -8,7 +8,7 @@ import GateExample from '../components/GateExample.astro';
 <span class="red">Not the threshold.</span>
 </h1>
 <p>Independent checks catch violations that model-level instructions may miss. This page illustrates output; it does not run a gate.</p>
-<p class="text-sm">A gate that cannot fail says so: the batch summary counts <code>inert</code> gates separately from passes, and a repo-owned gate that declines to run prints <code>[skip]</code> instead of a green zero.</p>
+<p class="text-sm">A gate that cannot fail says so: every gate reports an arming state (<code>armed</code>, <code>inert</code>, <code>report-only</code>, <code>skipped</code> or <code>unknown</code>) and the batch summary counts them, so "all gates passed" cannot hide one that judged nothing. A repo-owned gate that declines to run prints <code>[skip]</code> and exits 3, and that skip <em>fails</em> the batch unless the gate is in <code>gates.allowSkips</code>.</p>
 <GateExample />
 <section>
 <h2>What gets caught.</h2>
