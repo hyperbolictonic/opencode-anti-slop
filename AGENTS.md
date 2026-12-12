@@ -35,7 +35,8 @@ it is not itself an app. See `README.md` for the full picture and install flow.
   load + validation), `baseline.mjs` (ratchet), `arming.mjs` (the arming
   contract: armed/inert/report-only/skipped/unknown, one line per gate),
   `gate-report.mjs` (shared `--summary` renderer — rendering only, never the
-  scan, severity, arming line or exit code).
+  scan, severity, arming line or exit code), `context-baseline.mjs` (reads the
+  docs/CONTEXT.md block back and names the group a stale baseline moved).
   Zero-dependency Node ≥ 18 ESM — do not add
   runtime npm dependencies to this repo, and do not shell out to npx-based
   tools in the gates (verified: jscpd via npx scans 0 files on some Windows

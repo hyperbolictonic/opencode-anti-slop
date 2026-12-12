@@ -2,7 +2,7 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-51 modules, 229 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
+52 modules, 233 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
 
 | Module | Exports |
 |---|---|
@@ -19,6 +19,7 @@
 | `anti-slop/claims.mjs` | 7: normaliseClaimPath, claimMatchesPath, loadClaims, claimsTouching, formatClaim, CLAIMS_DIR, CLAIMS_VERSION |
 | `anti-slop/cli.mjs` | 10: parseFlags, bootstrapGate, collectPathFiles, toScanRelative, resolveScanTarget, gateArgs, outputMode, applyIgnorePaths, … (10) |
 | `anti-slop/config.mjs` | 4: scanExtensions, embeddingOptions, loadConfig, EMBEDDING_CONFIG_DEFAULTS |
+| `anti-slop/context-baseline.mjs` | 4: parseContextBlock, contextDrift, formatDrift, CONTEXT_GROUPS |
 | `anti-slop/context-mode.mjs` | 7: isContextMode, readContextMode, writeContextMode, CONTEXT_MODES, DEFAULT_CONTEXT_MODE, MARKER_REL, DIGEST_INSTRUCTION |
 | `anti-slop/css-utilities.mjs` | 1: extractCssUtilities |
 | `anti-slop/doc-collisions.mjs` | 4: summaryTokens, tokenWeights, overlapScore, findCollisions |

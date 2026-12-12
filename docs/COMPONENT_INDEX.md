@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 51 files, 229 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 52 files, 233 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (229)
+## Modules (233)
 
 | File | Export | When to use |
 |---|---|---|
@@ -83,6 +83,10 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/config.mjs` | `embeddingOptions` | Resolve `reuse.embedding`: `enabled` defaults to false, and `models` prefers |
 | `anti-slop/config.mjs` | `loadConfig` | Reads `anti-slop.config.json` from process.cwd() (repo root), returning the |
 | `anti-slop/config.mjs` | `EMBEDDING_CONFIG_DEFAULTS` | Defaults for `reuse.embedding`: off unless a repo opts in. Endpoint and |
+| `anti-slop/context-baseline.mjs` | `parseContextBlock` | The totals recorded in a generated block, or null when they cannot be read. |
+| `anti-slop/context-baseline.mjs` | `contextDrift` | What moved between the recorded block and this tree, largest change first. |
+| `anti-slop/context-baseline.mjs` | `formatDrift` | One line per moved group, in the shape the stale-baseline error prints. |
+| `anti-slop/context-baseline.mjs` | `CONTEXT_GROUPS` | The groups a block records, in the order `renderBlock` writes them. |
 | `anti-slop/context-mode.mjs` | `isContextMode` | True when `value` is a mode this kit understands. |
 | `anti-slop/context-mode.mjs` | `readContextMode` | The recorded mode, or the default when the repo predates modes. |
 | `anti-slop/context-mode.mjs` | `writeContextMode` | Record the mode in the install marker, leaving the version (and anything else) alone. |

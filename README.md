@@ -663,6 +663,10 @@ scripts/anti-slop/
                                 kit-version.json. A mode changes prose, never a
                                 gate: lean drops the digest instruction and
                                 writes the digest without export names.
+  context-baseline.mjs          Reads the generated block in docs/CONTEXT.md back
+                                and diffs it against this tree, so a stale
+                                baseline names the group that moved (AGENTS.md vs
+                                a skill description) instead of just "stale".
   check-affordances.mjs         Interaction gate: a component implementing a
                                 drag, split, tab strip, modal or menu owns it
                                 with @affordance; two owners of one capability
@@ -1136,7 +1140,7 @@ reported the file's first docblock. If you touch the scanners, `npm test` is
 not optional.
 
 ```sh
-npm test        # 507 tests: scanners, every gate, the installer, the presets
+npm test        # 510 tests: scanners, every gate, the installer, the presets
 npm run gates   # the kit runs its own gates on its own source
 npm run index   # regenerate the kit's own component index
 npm run context # measure what the kit costs in always-on context
