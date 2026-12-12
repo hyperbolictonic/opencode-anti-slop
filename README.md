@@ -541,6 +541,15 @@ scripts/anti-slop/
                                 anti-slop.config.json, scan.extensions.
   baseline.mjs                  Ratchet helpers: baseline load/save/compare
                                 and the shared baselineGate flow.
+  arming.mjs                    The arming contract: reportArming/parseArming/
+                                classifyGate and the batch summary line. States
+                                are armed, inert, report-only, skipped, unknown;
+                                a gate that prints nothing is unknown, never
+                                armed.
+  gate-report.mjs               Shared --summary renderer (capRows, printHidden,
+                                firstPerKey) for the list-printing gates.
+                                Rendering only: never the scan, the severity,
+                                the arming line or the exit code.
   generate-component-index.mjs  Scans src/ and (re)generates docs/COMPONENT_INDEX.md;
                                 pulls each export's "When to use" from its JSDoc.
   check-duplicates.mjs          Copy/paste detector (token-based, zero deps);
@@ -764,7 +773,14 @@ install-agents.mjs              The two install-time reviewer questions and the
                                 only when asked for.
 install-kit-files.mjs           The per-file upgrade decision: replace, keep the
                                 local edit beside a .kit-new copy, restore a
-                                deleted file, or skip in --dry-run.
+                                deleted file, or skip in --dry-run. Hashes text
+                                with CRLF folded to LF, so a Linux checkout of an
+                                unmodified file is not a local edit.
+install-config.mjs              Writes the starter anti-slop.config.json and says
+                                when gates.extra needs a repo workflow.
+install-hooks-step.mjs          The --hooks tail: runs the kit's own hook
+                                installer with the target as cwd, so a kept old
+                                copy cannot leave the hook stale.
 install-gitignore.mjs           Adds the kit's ignore entries without touching a
                                 hand-written .gitignore.
 install-manual.mjs              Prints the steps that cannot be automated
@@ -1120,15 +1136,16 @@ reported the file's first docblock. If you touch the scanners, `npm test` is
 not optional.
 
 ```sh
-npm test        # 471 tests: scanners, every gate, the installer, the presets
+npm test        # 507 tests: scanners, every gate, the installer, the presets
 npm run gates   # the kit runs its own gates on its own source
 npm run index   # regenerate the kit's own component index
 npm run context # measure what the kit costs in always-on context
 ```
 
 CI runs the tests and the self-gates on Node 20/22/24. The kit's own gate run
-reports 12 gates, 4 of them inert here (no JSX, no chrome contract, no baseline,
-no UI files under `scripts/anti-slop`) — printed rather than counted as coverage.
+reports 12 gates, 5 of them inert here (no JSX sources, no declared surfaces, no
+chrome contract, no baseline, no UI files under `scripts/anti-slop`) — printed
+rather than counted as coverage.
 
 ## Security
 

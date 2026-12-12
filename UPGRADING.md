@@ -1135,9 +1135,9 @@ and the exit code are identical in both modes — a summary can hide a sibling,
 never a failure. If you script against gate output, read the exit code and the
 `[arming]` line, not the row count.
 
-### 40. Arming on every path that judges, and line endings that are not edits
+### 40. Arming on every path that judges, deny rules that match, line endings that are not edits
 
-Four reports from adopters, all in the seam between 0.7.14's contracts and real
+Ten reports from adopters, all in the seam between 0.7.14's contracts and real
 repos.
 
 **A baselined gate said nothing.** `docs` and `modularity` called
