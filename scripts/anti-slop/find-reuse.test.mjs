@@ -296,6 +296,16 @@ test('askDecision: direct endpoint is the fallback when no CLI exists', async ()
   assert.equal(bodySeen.questions.match.type, 'choice');
 });
 
+test('askDecision: with no CLI and no key, the error points at the session, not at buying a key', async () => {
+  await assert.rejects(
+    askDecision('job', [{ id: 's:a', kind: 'surface', name: 'A', summary: 'a' }], {}, {
+      runner: null,
+      key: '',
+    }),
+    (err) => /opencode auth login/.test(err.message) && /no API key is needed when signed in/.test(err.message),
+  );
+});
+
 test('loadReuseConfig: the local file overrides only the reuse section', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'antislop-reuse-cfg-'));
   const original = process.cwd();

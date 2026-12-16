@@ -124,7 +124,9 @@ const WORKFLOW_SECTION = `3. ESLint: enable eslint-plugin-react-hooks (and the R
    Experimental reuse finder:      node scripts/anti-slop/find-reuse.mjs "<job>"
    Dead exports (nothing imports):  node scripts/anti-slop/find-reuse.mjs --unused
    (--list adds a usage tier per export: shared 2+, local 1, unused 0.)
-   Without OpenCode Go, keys go in anti-slop.local.json (gitignored):
+   No key is needed when OpenCode is signed in: the session carries the
+   credential for embeddings and decision models. Only for CI, another machine
+   or a custom endpoint, put a key in anti-slop.local.json (gitignored):
    { "reuse": { "apiKey": "..." } }
 
 5. Git gates (recommended):  git init && node scripts/anti-slop/install-hooks.mjs

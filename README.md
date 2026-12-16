@@ -1006,7 +1006,11 @@ your tuning. Editor autocomplete:
   the chain falls through to the next, then the session model), `endpoint` and
   `apiKeyEnv` for the direct System One endpoint when the OpenCode CLI is not
   available, and `apiKey` only in `anti-slop.local.json` (gitignored) or an env
-  var - never in the committed config. The local file overrides only `reuse`
+  var - never in the committed config. **No key is needed when the OpenCode CLI
+  is signed in**: the CLI is tried first and uses the stored session, so
+  `opencode-go/*` models work without `apiKeyEnv` — a missing key note means no
+  signed-in session (run `opencode auth login`), not "you must buy a key". The
+  local file overrides only `reuse`
   keys, so it cannot weaken a gate. A missing server/model/key falls back to the
   lexical answer with a printed note. Exports also carry a usage tier from the
   import graph - `shared` (2+ importing modules), `local` (1) or `unused` (0,
@@ -1140,7 +1144,7 @@ reported the file's first docblock. If you touch the scanners, `npm test` is
 not optional.
 
 ```sh
-npm test        # 510 tests: scanners, every gate, the installer, the presets
+npm test        # 511 tests: scanners, every gate, the installer, the presets
 npm run gates   # the kit runs its own gates on its own source
 npm run index   # regenerate the kit's own component index
 npm run context # measure what the kit costs in always-on context
