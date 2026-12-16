@@ -995,9 +995,12 @@ your tuning. Editor autocomplete:
 - **`reuse`** — the finder, not a gate. Lexical ranking is stable; **`--semantic`
   is experimental** (opt-in per run, may change). `src` (default `src`) is where
   the registry looks; if your code is not under `src/`, set it — this repo uses
-  `"src": "scripts/anti-slop"`. An empty registry is reported rather than
-  answered: every verdict would be "new" only because nothing was scanned, so
-  `find-reuse` warns on stderr and `--json` carries `registry: { entries, src }`.
+  `"src": "scripts/anti-slop"`. A wrong `src` is reported rather than answered:
+  `package.json` dependencies are always indexed, so the warning keys off
+  **source** entries (a dependency-only registry answers "new" for every job
+  without having read your code). `find-reuse` warns on stderr
+  (`scanned no source files under '<src>' ... Set reuse.src or --src`) and
+  `--json` carries `registry: { entries, sources, src }`.
   `candidates` (default 12: top exports/dependencies beside every surface),
   `decisionModels` (tried in order, free first: `jev-1.13-free` → `jev-1.14`;
   falls through on unavailable, rate limit or transport), `guruModels` (the
@@ -1144,7 +1147,7 @@ reported the file's first docblock. If you touch the scanners, `npm test` is
 not optional.
 
 ```sh
-npm test        # 511 tests: scanners, every gate, the installer, the presets
+npm test        # 512 tests: scanners, every gate, the installer, the presets
 npm run gates   # the kit runs its own gates on its own source
 npm run index   # regenerate the kit's own component index
 npm run context # measure what the kit costs in always-on context

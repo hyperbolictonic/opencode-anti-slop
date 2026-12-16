@@ -2,7 +2,7 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-52 modules, 233 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
+52 modules, 234 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
 
 | Module | Exports |
 |---|---|
@@ -31,7 +31,7 @@
 | `anti-slop/measure-context.mjs` | 6: estimateTokens, parseFrontmatter, collectContext, renderBlock, writeContextBlock, blockMatches |
 | `anti-slop/reuse-arms.mjs` | 5: hybridOrdering, unionPool, sourceExcerptReader, measureArms, EMBEDDING_TEXT_MODES |
 | `anti-slop/reuse-decision.mjs` | 12: decisionKey, cachedDecision, loadReuseConfig, resolveOpencode, buildDecisionBody, buildHttpBody, askOpencode, parseDecision, … (12) |
-| `anti-slop/reuse-registry.mjs` | 3: buildRegistry, rankReuse, shortlist |
+| `anti-slop/reuse-registry.mjs` | 4: buildRegistry, noSourceWarning, rankReuse, shortlist |
 | `anti-slop/reuse-scope.mjs` | 5: isSurfacePath, nameStatus, capabilitiesIn, newCapabilities, scopeDecision |
 | `anti-slop/reuse-scoring.mjs` | 4: acceptedIds, unresolvedLabels, scoreRanking, combineScores |
 | `anti-slop/reuse-usage.mjs` | 5: parseImports, parseReExports, isWired, buildUsage, usageFor |

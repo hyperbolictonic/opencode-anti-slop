@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 52 files, 233 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 52 files, 234 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (233)
+## Modules (234)
 
 | File | Export | When to use |
 |---|---|---|
@@ -162,6 +162,7 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/reuse-decision.mjs` | `readKey` | The direct key from the environment or the local override, never printed. |
 | `anti-slop/reuse-decision.mjs` | `DEFAULT_ENDPOINT` | System One endpoint used when the OpenCode CLI is not available. |
 | `anti-slop/reuse-registry.mjs` | `buildRegistry` | Every registry entry: surfaces, documented exports and installed dependencies. |
+| `anti-slop/reuse-registry.mjs` | `noSourceWarning` | A warning naming the scanned root when the registry holds no SOURCE entry, |
 | `anti-slop/reuse-registry.mjs` | `rankReuse` | Rank entries lexically; ties go to the more shared entry, then to order. |
 | `anti-slop/reuse-registry.mjs` | `shortlist` | Candidates for the semantic pass. Every surface is included (lexically ranked |
 | `anti-slop/reuse-scope.mjs` | `isSurfacePath` | True when a path names a user-facing surface file. |
