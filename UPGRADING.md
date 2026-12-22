@@ -1189,6 +1189,50 @@ npx opencode-anti-slop@latest . --dry-run   # plan
 npx opencode-anti-slop@latest .             # apply
 ```
 
+### 41. The generated catalogs can be checked, and `--write` will not blank them
+
+`docs/SURFACES.md` and `docs/AFFORDANCES.md` are rendered views of the
+`@surface` / `@affordance` tags in source. Nothing checked them against the
+tags, so they drifted silently; and `--write` overwrote unconditionally, so a
+misconfigured `src` could replace a real catalog with an empty table.
+
+Both gates now have `--check`:
+
+```sh
+node scripts/anti-slop/check-surfaces.mjs --check
+# [ok] docs/SURFACES.md matches (12 surfaces).
+# or
+# [x] docs/SURFACES.md is stale: the tags say 13 surfaces, the file has 12.
+#     Run `node scripts/anti-slop/check-surfaces.mjs --write` and commit the result.
+```
+
+A missing file, a count change, and a same-count content change (renamed
+capability, changed summary) all fail and name the command to fix them; CRLF vs
+LF is not stale (same rule as the component index). `--check` prints one arming
+line (`armed`, with the scanned count), so it can sit in `gates.extra`:
+
+```jsonc
+"gates": {
+  "extra": [
+    { "name": "surfaces-doc", "script": "scripts/anti-slop/check-surfaces.mjs", "args": ["--check"] },
+    { "name": "affordances-doc", "script": "scripts/anti-slop/check-affordances.mjs", "args": ["--check"] }
+  ]
+}
+```
+
+They are still **not auto-written** by hooks or CI: a hook that rewrites tracked
+files during a commit causes staged/unstaged confusion, and a bad `src` would
+blank the file. Instead `--write` refuses to replace a non-empty catalog from a
+scan that found nothing unless `--force` is given:
+
+```
+[x] refusing to blank docs/SURFACES.md: the file has 12 surfaces but the scan found none under 'src'.
+    Check the configured src; if the removals are real, pass --force.
+```
+
+So the workflow is: change tags → `--write` → commit; CI (with the check gate)
+tells you if you forgot.
+
 ## If something goes wrong
 
 - **“Model is unavailable”** — expected for a free model; the chain should fall

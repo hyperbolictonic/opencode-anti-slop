@@ -550,6 +550,11 @@ scripts/anti-slop/
                                 firstPerKey) for the list-printing gates.
                                 Rendering only: never the scan, the severity,
                                 the arming line or the exit code.
+  catalog-doc.mjs               Shared `--check` and write-guard for the two
+                                generated catalogs (docs/SURFACES.md,
+                                docs/AFFORDANCES.md): stale/missing fails with
+                                the --write command; --write refuses to blank a
+                                non-empty table from an empty scan unless --force.
   generate-component-index.mjs  Scans src/ and (re)generates docs/COMPONENT_INDEX.md;
                                 pulls each export's "When to use" from its JSDoc.
   check-duplicates.mjs          Copy/paste detector (token-based, zero deps);
@@ -906,8 +911,11 @@ your tuning. Editor autocomplete:
   capability it owns (`@affordance <capability> - <summary>`); two owners of one
   capability fail, and an implementation with no owner fails unless its path is
   in `allow` (globs, for vendored or generated code). `reportPath` is the ledger
-  `--write` generates, default `docs/AFFORDANCES.md`. `--candidates` lists
-  untagged implementations without failing.
+  `--write` generates, default `docs/AFFORDANCES.md`; `--check` fails when that
+  file is missing or no longer matches the tags (register it under `gates.extra`
+  to gate drift), and `--write` refuses to blank a non-empty ledger from an
+  empty scan unless `--force`. `--candidates` lists untagged implementations
+  without failing.
 - **`uiGuidelines`** - `src` (default `src`), `ignorePaths` and `rules`:
   per-rule severity for the 14 source-decidable UI checks (`warn` default,
   `error` opts in, `off` disables). The starter config written by the installer
@@ -984,7 +992,10 @@ your tuning. Editor autocomplete:
   (24s first run, 2.4s cached). `eval-surfaces.mjs` reproduces the score against
   a committed label set; the experiments and rejected alternatives are in
   [docs/SURFACE_DISCOVERY.md](docs/SURFACE_DISCOVERY.md). `reportPath`: where `--write` puts the generated
-  catalog (default `docs/SURFACES.md`). Every surface declares `@surface
+  catalog (default `docs/SURFACES.md`). `--check` fails when that file is
+  missing or no longer matches the tags (register it under `gates.extra` to gate
+  drift); `--write` refuses to blank a non-empty catalog from an empty scan
+  unless `--force`. Every surface declares `@surface
   <capability> - <summary>`, or `@primitive <reason>` for a shared building
   block. A capability owns exactly one surface; renaming to dodge the collision
   is the lazy fix — fold one into the other. On an existing repo, adopt with
@@ -1147,7 +1158,7 @@ reported the file's first docblock. If you touch the scanners, `npm test` is
 not optional.
 
 ```sh
-npm test        # 512 tests: scanners, every gate, the installer, the presets
+npm test        # 517 tests: scanners, every gate, the installer, the presets
 npm run gates   # the kit runs its own gates on its own source
 npm run index   # regenerate the kit's own component index
 npm run context # measure what the kit costs in always-on context

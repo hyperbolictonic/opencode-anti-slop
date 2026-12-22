@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 52 files, 234 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 53 files, 238 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (234)
+## Modules (238)
 
 | File | Export | When to use |
 |---|---|---|
@@ -29,6 +29,10 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/baseline.mjs` | `guardBaselinePath` | Refuse a non-default baseline target unless `--force`: a standalone snapshot |
 | `anti-slop/baseline.mjs` | `baselineGate` | Shared ratchet flow for count-based gates (duplicates/docs/modularity). |
 | `anti-slop/baseline.mjs` | `BASELINE_FILE` | Default baseline path: gates auto-ratchet when this file exists at the repo root. |
+| `anti-slop/catalog-doc.mjs` | `sameCatalog` | Normalise line endings so a CRLF checkout is not "stale" (same rule as the index). |
+| `anti-slop/catalog-doc.mjs` | `catalogRowCount` | Data rows in a rendered table: lines whose first cell is a backticked id. |
+| `anti-slop/catalog-doc.mjs` | `checkCatalog` | Compare a committed catalog with freshly rendered text. Prints one verdict |
+| `anti-slop/catalog-doc.mjs` | `guardEmptyWrite` | Refuse to replace a non-empty catalog with an empty table. Returns the exit |
 | `anti-slop/check-affordances.mjs` | `extractAffordances` | Every `@affordance` declaration in one file, with its line. |
 | `anti-slop/check-affordances.mjs` | `signaturesIn` | Signature kinds a file implements directly. Comments are stripped first, so a |
 | `anti-slop/check-affordances.mjs` | `newSignatures` | Kinds implemented now but not at the base revision, for the reuse trigger. |
