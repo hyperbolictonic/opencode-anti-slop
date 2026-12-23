@@ -512,7 +512,10 @@ cannot claim.
                                 installed with the reviewer.
   code-reviewer.md              Optional read-only subagent: verdict + ranked
                                 findings on any diff, plus de-slop checks when
-                                the change is a refactor. Dormant — costs tokens
+                                the change is a refactor and CSS/Tailwind slop
+                                checks (composing `@utility` classes, layout
+                                skeletons, arbitrary values, overrides) when
+                                markup or styles change. Dormant — costs tokens
                                 only when invoked. The installer asks whether to
                                 install it, pins its model with --review-model,
                                 or skips it with --no-reviewer.
@@ -927,8 +930,15 @@ your tuning. Editor autocomplete:
   paste, missing img alt or dimensions, disabled zoom, `...` literals, pointer
   drags without select-none/touch-none, animation without
   prefers-reduced-motion, `toLocale*` without a locale, and flex-1 truncation
-  without min-w-0, and a literal class list past `bulkClassTokens` (default 14)
-  that should be extracted into small named utilities by concern.
+  without min-w-0, and a class list past `bulkClassTokens` (default 14 static
+  utility tokens) that should be extracted into small named utilities by
+  concern. The scan covers `.tsx`, `.jsx`, `.ts`, `.html` and `.css`: a long
+  chain on a tag (`className="..."`, a braced or template literal with `${...}`
+  interpolations stripped, or `className={CONST}` resolved to a same-file
+  constant) and any assigned or returned class-like string (so a `const
+  *_CLASS = '...'` in a `.ts` helper is still caught; prose strings are not).
+  The finding links the `layout-composition` skill, which has the Tailwind v4
+  `@utility` / `@apply` and per-concern composition guidance.
   `ignorePaths` is a glob list, printed like the other gates'
   exemptions; when it is omitted and a shadcn `components.json` exists, the
   directory named by its `aliases.ui` is exempted by default (vendored
@@ -1158,7 +1168,7 @@ reported the file's first docblock. If you touch the scanners, `npm test` is
 not optional.
 
 ```sh
-npm test        # 517 tests: scanners, every gate, the installer, the presets
+npm test        # 520 tests: scanners, every gate, the installer, the presets
 npm run gates   # the kit runs its own gates on its own source
 npm run index   # regenerate the kit's own component index
 npm run context # measure what the kit costs in always-on context

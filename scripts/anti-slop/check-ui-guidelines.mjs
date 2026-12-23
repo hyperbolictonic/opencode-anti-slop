@@ -33,7 +33,7 @@ import { loadConfig } from './config.mjs';
 import { baselineGate, validateBaselineArgs } from './baseline.mjs';
 import { reportArming } from './arming.mjs';
 
-const EXTENSIONS = ['.tsx', '.jsx', '.html', '.css'];
+const EXTENSIONS = ['.tsx', '.jsx', '.ts', '.html', '.css'];
 
 /** The rule table lives in ui-rules.mjs; re-exported so the gate stays the entry point. */
 export { RULES };
@@ -183,8 +183,8 @@ function styleAdvice(root) {
   }
   const major = Number(String(tailwind).replace(/^[^\d]*/, '').split('.')[0]);
   return major >= 4
-    ? 'Tailwind 4 detected: one `@utility` per concern (layout, surface, type), then compose them in markup.'
-    : 'Tailwind 3 detected: one `@layer components` class per concern (`@apply` inside), then compose them in markup.';
+    ? 'Tailwind 4 detected: one `@utility` per concern (layout, surface, type), then compose them in markup (layout-composition skill).'
+    : 'Tailwind 3 detected: one `@layer components` class per concern (`@apply` inside), then compose them in markup (layout-composition skill).';
 }
 
 /**

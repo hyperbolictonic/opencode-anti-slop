@@ -243,6 +243,55 @@ test('CLI: the extraction advice names the project stack', () => {
   }
 });
 
+test('CLI: a class constant used as className is flagged once at the tag', () => {
+  const long =
+    'flex flex-1 items-center justify-between gap-4 rounded-lg border border-neutral-200 bg-white p-4 text-sm text-neutral-700 shadow-sm truncate';
+  const root = fixture({
+    'src/a.tsx': `const CTA_CLASS = '${long}';\nexport function Cta() { return <button className={CTA_CLASS}>Go</button>; }`,
+  });
+  try {
+    const result = run(root);
+    const bullets = result.stdout.split('\n').filter((line) => line.includes('ui.class-list-bulk'));
+    assert.equal(bullets.length, 1, 'one finding, at the use site');
+    assert.match(bullets[0], /a\.tsx:2\s+className=\{CTA_CLASS\} with 14 utility classes/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('CLI: .ts helpers are scanned; an exported class string is flagged, prose is not', () => {
+  const long =
+    'flex flex-1 items-center justify-between gap-4 rounded-lg border border-neutral-200 bg-white p-4 text-sm text-neutral-700 shadow-sm truncate';
+  const root = fixture({
+    'src/styles.ts': `export const CTA_CLASS = '${long}';\nexport const EMPTY = 'all the king horses and all the kings men could not put humpty back together again';`,
+  });
+  try {
+    const result = run(root);
+    const bullets = result.stdout.split('\n').filter((line) => line.includes('ui.class-list-bulk'));
+    assert.equal(bullets.length, 1, 'only the utility chain is flagged');
+    assert.match(bullets[0], /styles\.ts:1\s+class string with 14 utility classes/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('CLI: template literals count static tokens and ignore interpolations', () => {
+  const tpl =
+    'flex flex-1 items-center justify-between gap-4 rounded-lg border border-neutral-200 bg-white p-4 text-sm text-neutral-700 shadow-sm truncate ${on ? "ring-2" : ""}';
+  const root = fixture({
+    'src/a.tsx': `export function Card({ on }) { return <div className={\`${tpl}\`} />; }`,
+    'src/b.tsx': 'export function Pair({ a, b }) { return <div className={`${a} ${b}`} />; }',
+  });
+  try {
+    const result = run(root);
+    const bullets = result.stdout.split('\n').filter((line) => line.includes('ui.class-list-bulk'));
+    assert.equal(bullets.length, 1, 'the interpolation-only template is not counted');
+    assert.match(bullets[0], /a\.tsx:1\s+className with 14 utility classes/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('CLI: --list prints every rule', () => {
   const root = fixture({ 'src/a.tsx': '<div />' });
   try {

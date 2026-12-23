@@ -9,8 +9,14 @@
  * the judgement/advisory split live in docs/UI-REVIEW.md.
  */
 
-/** Tags with attributes; braces may contain one level of `{}` (arrow bodies). */
-const TAG_RE = /<([A-Za-z][\w.]*)\b((?:"[^"]*"|'[^']*'|\{[^{}]*\}|[^>"'{])*)\s*(\/?)>/g;
+/**
+ * Tags with attributes. Attribute values may be quoted strings, braced
+ * expressions (including one level of quotes/templates inside) and template
+ * literals with `${...}` interpolations — `className={`flex ${active ? 'x' : ''}`}`
+ * broke the old `[^{}]*` branch and hid the whole tag from every rule.
+ */
+const TAG_RE =
+  /<([A-Za-z][\w.]*)\b((?:"[^"]*"|'[^']*'|`(?:[^`$]|\$(?!\{)|\$\{[^{}]*\})*`|\{(?:"[^"]*"|'[^']*'|`(?:[^`$]|\$(?!\{)|\$\{[^{}]*\})*`|[^{}])*\}|[^>"'{])*)\s*(\/?)>/g;
 const INTERACTIVE = new Set(['button', 'a', 'input', 'select', 'textarea', 'label', 'summary']);
 
 const lineAt = (source, index) => source.slice(0, index).split('\n').length;
@@ -61,20 +67,66 @@ export function context(source) {
 
 const has = (text, token) => new RegExp(`(^|[\\s"':])${token}($|[\\s"'.:])`).test(text);
 
-/** Literal className strings only: `className="..."` or a braced literal.
- * cn()/cva() compose alternatives, so their tokens are not one simultaneous list. */
-const LITERAL_CLASS_RE =
-  /className\s*=\s*(?:"([^"]*)"|'([^']*)'|\{\s*"([^"]*)"\s*\}|\{\s*'([^']*)'\s*\}|\{\s*`([^`]*)`\s*\})/g;
+/** Static tokens of one class value: template interpolations contribute none. */
+function staticTokens(value) {
+  return String(value)
+    .replace(/\$\{[^}]*\}/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+}
 
-/** The literal class lists in one tag's attributes, longest first. */
-function literalClassLists(attrs) {
+/** The same-file literal assigned to `name` (`const X = '...'`), when present. */
+function constLiteral(source, name) {
+  const safe = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(
+    `\\b${safe}\\s*(?::\\s*[^=]+)?=\\s*(?:"([^"]*)"|'([^']*)'|\`([^\`]*)\`)`,
+  );
+  const match = re.exec(source);
+  return match ? (match[1] ?? match[2] ?? match[3]) : null;
+}
+
+/**
+ * Class lists on one tag's className/class: quoted and braced literals, template
+ * literals (static tokens only) and `{IDENT}` resolved to a same-file constant.
+ * cn()/cva() compose alternatives, so they are not one simultaneous list.
+ */
+function tagClassLists(attrs, source) {
   const lists = [];
-  for (const match of attrs.matchAll(LITERAL_CLASS_RE)) {
-    const value = match[1] ?? match[2] ?? match[3] ?? match[4] ?? match[5] ?? '';
-    if (value.includes('${')) continue; // dynamic: the count is unknown
-    if (value.trim()) lists.push(value.trim());
+  const re =
+    /className\s*=\s*(?:"([^"]*)"|'([^']*)'|\{\s*(?:"([^"]*)"|'([^']*)'|`([^`]*)`|([A-Za-z_$][\w$]*))\s*\})/g;
+  for (const match of attrs.matchAll(re)) {
+    let value = match[1] ?? match[2] ?? match[3] ?? match[4] ?? match[5] ?? null;
+    let variable = null;
+    if (value === null) {
+      variable = match[6];
+      value = constLiteral(source, variable);
+      if (value === null) continue;
+    }
+    if (staticTokens(value).length === 0) continue;
+    lists.push({ value, variable });
   }
-  return lists.sort((a, b) => b.length - a.length);
+  return lists.sort((a, b) => staticTokens(b.value).length - staticTokens(a.value).length);
+}
+
+/** String/template literals assigned, returned or defaulted in source — where class constants live. */
+function literalAssignments(source) {
+  const out = [];
+  const re = /(?:=|=>|return|\?|:)\s*(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|`([^`]*)`)/g;
+  for (const match of source.matchAll(re)) {
+    const value = match[1] ?? match[2] ?? match[3];
+    if (value === undefined) continue;
+    const at = match.index + match[0].search(/["'`]/);
+    out.push({ value, line: lineAt(source, at) });
+  }
+  return out;
+}
+
+/** A string reads as a Tailwind chain when most of its tokens are utilities; prose fails this. */
+function looksLikeClassList(tokens, limit) {
+  if (tokens.length < limit) return false;
+  const bases = tokens.map((token) => token.slice(token.lastIndexOf(':') + 1));
+  const matched = bases.filter((base) => CLASS_FAMILIES.some(([, re]) => re.test(base))).length;
+  return matched / bases.length >= 0.6;
 }
 
 /**
@@ -281,23 +333,36 @@ export const RULES = [
   {
     id: 'ui.class-list-bulk',
     summary: 'a long literal className instead of a named utility or component',
-    check({ tags, options }) {
+    check({ source, tags, options }) {
       const limit = Number.isInteger(options?.bulkClassTokens) ? options.bulkClassTokens : 14;
       const found = [];
-      for (const tag of tags) {
-        const [longest] = literalClassLists(tag.attrs);
-        if (!longest) continue;
-        const count = longest.split(/\s+/).filter(Boolean).length;
-        if (count < limit) continue;
-        const groups = classFamilies(longest)
+      const reported = new Set();
+      const push = (line, tokens, label) => {
+        const groups = classFamilies(tokens.join(' '))
           .map(([family, n]) => `${family} ${n}`)
           .join(', ');
         found.push({
-          line: tag.line,
+          line,
           message:
-            `className with ${count} utility classes${groups ? ` (${groups})` : ''}; ` +
-            'extract by concern into small named utilities (@utility / @layer) so they compose',
+            `${label} with ${tokens.length} utility classes${groups ? ` (${groups})` : ''}; ` +
+            'extract by concern into small named utilities (@utility / @layer) so they compose ' +
+            '(layout-composition skill)',
         });
+      };
+      for (const tag of tags) {
+        for (const list of tagClassLists(tag.attrs, source)) {
+          const tokens = staticTokens(list.value);
+          if (tokens.length < limit) continue;
+          reported.add(list.value);
+          push(tag.line, tokens, list.variable ? `className={${list.variable}}` : 'className');
+        }
+      }
+      for (const literal of literalAssignments(source)) {
+        if (reported.has(literal.value)) continue;
+        const tokens = staticTokens(literal.value);
+        if (!looksLikeClassList(tokens, limit)) continue;
+        reported.add(literal.value);
+        push(literal.line, tokens, 'class string');
       }
       return found;
     },

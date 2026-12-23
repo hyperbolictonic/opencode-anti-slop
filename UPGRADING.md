@@ -1233,6 +1233,33 @@ scan that found nothing unless `--force` is given:
 So the workflow is: change tags → `--write` → commit; CI (with the check gate)
 tells you if you forgot.
 
+### 42. `ui.class-list-bulk` sees class constants, templates and `.ts` helpers; Tailwind v4 `@utility` guidance
+
+`ui.class-list-bulk` used to inspect only literal `className="..."` strings on
+tags, so a long Tailwind chain moved into a constant, a template literal, or a
+`.ts` helper disappeared from the gate. It now:
+
+- scans `.tsx`, `.jsx`, `.ts`, `.html` and `.css` (a `.ts` helper exporting
+  `CTA_CLASS = '...'` is caught as a `class string` finding on the line of the
+  constant);
+- resolves `className={IDENT}` to a same-file `const IDENT = '...'` and reports
+  once, at the tag (`className={CTA_CLASS} with 14 utility classes`);
+- counts only the **static** tokens of a template literal (`className={`flex
+  ... ${active ? 'ring-2' : ''}`}`), so interpolation-only templates and
+  `cn()`/`cva()` alternatives are not flagged;
+- filters literal strings by Tailwind family match (≥ 60% of tokens, ≥
+  `bulkClassTokens`, default 14), so prose and ordinary messages are not
+  flagged.
+
+The rule is still `warn` in the starter config; adopters can promote it to
+`error` per repo. The finding message and `styleAdvice` now name the
+`layout-composition` skill, which gained the Tailwind v4 section: one
+`@utility` per concern with `@apply` (`field`, `label`, `caption`, `heading`,
+`row`, `btn`), composing semantic utilities in markup instead of a monolith
+utility, and the anti-pattern `const CTA_CLASS = 'btn ... lg:...'` (Tailwind 3
+uses `@layer components` instead). No config change is needed; upgrade the
+copied skill and scripts with the installer as usual.
+
 ## If something goes wrong
 
 - **“Model is unavailable”** — expected for a free model; the chain should fall

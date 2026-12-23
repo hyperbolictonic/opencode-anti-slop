@@ -1,5 +1,5 @@
 ---
-description: Read-only diff review: correctness, security, performance, tests, API surface
+description: Read-only diff review: correctness, security, performance, tests, API surface, CSS/Tailwind slop
 mode: subagent
 permissions:
   - action: edit
@@ -63,6 +63,30 @@ other features? List the files outside the feature and why each was necessary.
 If existing behaviour changed, where is the characterisation test? If a flag or
 dual path was added, is its removal planned? What would the *next* feature touch:
 one registration and tests, or five files?
+
+**CSS / Tailwind slop (only when the diff touches markup, classes or stylesheets).**
+The `ui.class-list-bulk` gate already flags long static chains, so do not repeat
+its findings; judge what the gate cannot read, against the `layout-composition`
+skill:
+
+- a monolith `@utility` / `@layer` that bundles layout, surface, type and
+  spacing, moving the chain into CSS instead of composing per concern (`field`
+  + `label` + `row`), or a `@utility` used only once;
+- the same layout skeleton re-spelled in JSX instead of a slotted template —
+  same grid/flex structure, duplicate wrapper divs, page-specific chrome;
+- arbitrary values (`w-[317px]`, `text-[13px]`, `rounded-[10px]`) duplicated
+  across elements or files where a token/utility should own the value;
+- `!important`, selector escalation or `@apply` overriding a component's own
+  API instead of composing with its utility; global element overrides
+  (`button { … }`) that leak into shared primitives;
+- class chains hidden in `*_CLASS` constants, template-literal concatenation
+  or `cn()` branches that make two alternatives one bulk list;
+- inline `style={{}}` for static styling, or responsive/`dark:` variants
+  repeated per element instead of living in a utility or the skeleton.
+
+State the concrete outcome (uncomposable call site, drifted copies, override
+fight), not "could be cleaner"; if it is only taste or the gate already reports
+it, do not list it.
 
 **De-slop (only when the diff moves or rewrites code).** Banding: are new
 modules grouped by shared state, change reason and consumers — or by the old

@@ -27,8 +27,8 @@ number is for comparing versions of the kit, not for billing.
 | instructions | 5972 | 2 |
 | skills | 634 | 12 |
 | commands | 202 | 9 |
-| agents | 141 | 5 |
-| **total** | **6949** | |
+| agents | 146 | 5 |
+| **total** | **6954** | |
 context:end -->
 
 CI runs `measure-context --check docs/CONTEXT.md`, so this block cannot drift:
