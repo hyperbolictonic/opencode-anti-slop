@@ -2,17 +2,26 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 53 files, 238 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 54 files, 243 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (238)
+## Modules (243)
 
 | File | Export | When to use |
 |---|---|---|
 | `anti-slop/add-reuse-labels.mjs` | `parseLabelBlocks` | Parse JOB/PRIMARY/ALSO blocks into rows; other lines and blocks are ignored. |
 | `anti-slop/add-reuse-labels.mjs` | `resolveLabel` | Resolve one row's names to registry ids. `surface:x` stays; `path:Name` |
 | `anti-slop/add-reuse-labels.mjs` | `mergeLabels` | Merge rows into a fixture, refusing duplicates and unresolved ids. The batch |
+| `anti-slop/affordance-policy.mjs` | `vendoredUi` | True when a path lives in a vendored `ui/` directory (the primitive layer). |
+| `anti-slop/affordance-policy.mjs` | `configuredPrimitiveImports` | Configured primitive import stems (e.g. `ui/select`) that implement select. |
+| `anti-slop/affordance-policy.mjs` | `signaturesIn` | Signature kinds a file implements directly: source patterns plus imports of |
+| `anti-slop/affordance-policy.mjs` | `newSignatures` | Kinds implemented now but not at the base revision, for the reuse trigger. |
+| `anti-slop/affordance-policy.mjs` | `controlOwnerRules` | Configured `{ capability: ownerPath }` rules resolved to signature kinds. |
+| `anti-slop/affordance-policy.mjs` | `validateControlOwners` | Loud warnings for malformed or unknown `affordances.controlOwners` entries. |
+| `anti-slop/affordance-policy.mjs` | `untagged` | Untagged implementations minus allowlisted paths, vendored `ui/` primitives |
+| `anti-slop/affordance-policy.mjs` | `ownerViolations` | Files implementing a control kind that disagree with its configured canonical owner. |
+| `anti-slop/affordance-policy.mjs` | `SIGNATURES` | Interaction implementations worth owning once. Patterns match source, not |
 | `anti-slop/arming.mjs` | `reportArming` | Print the one line the batch reads. `reason` is a short slug for an inert or |
 | `anti-slop/arming.mjs` | `parseArming` | The last arming line in a gate's output, or null. Only the last one counts: |
 | `anti-slop/arming.mjs` | `classifyGate` | Classify one finished gate. The arming line is authoritative; a gate that |
@@ -34,12 +43,8 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/catalog-doc.mjs` | `checkCatalog` | Compare a committed catalog with freshly rendered text. Prints one verdict |
 | `anti-slop/catalog-doc.mjs` | `guardEmptyWrite` | Refuse to replace a non-empty catalog with an empty table. Returns the exit |
 | `anti-slop/check-affordances.mjs` | `extractAffordances` | Every `@affordance` declaration in one file, with its line. |
-| `anti-slop/check-affordances.mjs` | `signaturesIn` | Signature kinds a file implements directly. Comments are stripped first, so a |
-| `anti-slop/check-affordances.mjs` | `newSignatures` | Kinds implemented now but not at the base revision, for the reuse trigger. |
-| `anti-slop/check-affordances.mjs` | `collectAffordances` | Every declared owner and every untagged implementation under `srcAbs`. |
+| `anti-slop/check-affordances.mjs` | `collectAffordances` | Every declared owner and every untagged implementation under `srcAbs`, plus |
 | `anti-slop/check-affordances.mjs` | `findCollisions` | Capabilities declared by more than one file, with all the claimants. |
-| `anti-slop/check-affordances.mjs` | `untagged` | Untagged implementations minus the paths the repo has allowlisted. |
-| `anti-slop/check-affordances.mjs` | `SIGNATURES` | Interaction implementations worth owning once. Patterns match source, not JSX usage. |
 | `anti-slop/check-chrome.mjs` | `parseChromeTag` | Read `@chrome <role>` or `@chrome custom(<reason>)` from a file. Returns |
 | `anti-slop/check-chrome.mjs` | `chromeSeverity` | Severity for one rule; anything unrecognised keeps the rule's default. |
 | `anti-slop/check-chrome.mjs` | `analyseChromeFile` | Check one file against the contract. `required` is decided by the caller |

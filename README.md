@@ -651,8 +651,11 @@ scripts/anti-slop/
                                 and stamps `batch: N` so held-out sets stay
                                 separable. `--dry-run` reports without writing.
   reuse-scope.mjs               Free diff trigger: flags a new surface file, a
-                                newly declared @surface or a rename, and prints
-                                the closest existing entries. Advisory; no model.
+                                newly declared @surface, a rename, or a new
+                                component introducing an interaction signature
+                                (select/combobox included; vendored ui/ exempt),
+                                and prints the closest existing entries.
+                                Advisory; no model.
   upgrade-check.mjs             Read-only upgrade advisor: installed vs latest,
                                 hooks current, AGENTS.md protocol present. Points
                                 at UPGRADING.md; never installs anything. Remembers
@@ -676,9 +679,15 @@ scripts/anti-slop/
                                 baseline names the group that moved (AGENTS.md vs
                                 a skill description) instead of just "stale".
   check-affordances.mjs         Interaction gate: a component implementing a
-                                drag, split, tab strip, modal or menu owns it
-                                with @affordance; two owners of one capability
-                                fail. Writes docs/AFFORDANCES.md.
+                                drag, split, tab strip, modal, menu or
+                                select/combobox owns it with @affordance; two
+                                owners of one capability fail, as does a
+                                control outside its configured controlOwners
+                                path. Writes docs/AFFORDANCES.md.
+  affordance-policy.mjs         Interaction signatures (including select/
+                                combobox and configured primitive imports),
+                                the vendored ui/ exemption and controlOwners
+                                policy helpers used by the gate and reuse-scope.
   check-ui-guidelines.mjs       UI gate: 14 source-decidable rules (outline,
                                 transition-all, icon-button labels, clickable
                                 divs, paste blocking, img alt/dimensions, zoom,
@@ -910,15 +919,23 @@ your tuning. Editor autocomplete:
   opt-in. Exclusions are printed on every run.
 - **`affordances`** — `src`: directory scanned for interaction
   implementations and `@affordance` tags. A component that implements a
-  pointer drag, a resizable split, a tab strip, a modal or a menu declares the
-  capability it owns (`@affordance <capability> - <summary>`); two owners of one
-  capability fail, and an implementation with no owner fails unless its path is
-  in `allow` (globs, for vendored or generated code). `reportPath` is the ledger
-  `--write` generates, default `docs/AFFORDANCES.md`; `--check` fails when that
-  file is missing or no longer matches the tags (register it under `gates.extra`
-  to gate drift), and `--write` refuses to blank a non-empty ledger from an
-  empty scan unless `--force`. `--candidates` lists untagged implementations
-  without failing.
+  pointer drag, a resizable split, a tab strip, a modal, a menu or a
+  select/combobox declares the capability it owns (`@affordance <capability> -
+  <summary>`); two owners of one capability fail, and an implementation with no
+  owner fails unless its path is in `allow` (globs, for vendored or generated
+  code) or under a vendored `ui/` directory (the primitive layer, exempt like
+  `@primitive` blocks for surfaces). Select/combobox signatures cover a raw
+  `<select>`, `role="combobox"` / `role="listbox"`, `aria-haspopup="listbox"`
+  and imports of `primitiveImports` (for example `["ui/select",
+  "ui/combobox"]`; entries are path suffixes, so `@/components/ui/select`
+  matches `ui/select`). `controlOwners` pins a capability to one canonical owner
+  path (`{ "control.select": "src/components/Select.tsx" }`); any other file
+  implementing that kind - raw control, wrapper or direct primitive import -
+  fails and names the owner. `reportPath` is the ledger `--write` generates,
+  default `docs/AFFORDANCES.md`; `--check` fails when that file is missing or
+  no longer matches the tags (register it under `gates.extra` to gate drift),
+  and `--write` refuses to blank a non-empty ledger from an empty scan unless
+  `--force`. `--candidates` lists untagged implementations without failing.
 - **`uiGuidelines`** - `src` (default `src`), `ignorePaths` and `rules`:
   per-rule severity for the 14 source-decidable UI checks (`warn` default,
   `error` opts in, `off` disables). The starter config written by the installer
@@ -1023,7 +1040,7 @@ your tuning. Editor autocomplete:
   (`scanned no source files under '<src>' ... Set reuse.src or --src`) and
   `--json` carries `registry: { entries, sources, src }`.
   `candidates` (default 12: top exports/dependencies beside every surface),
-  `decisionModels` (tried in order, free first: `jev-1.13-free` → `jev-1.14`;
+  `decisionModels` (tried in order, free first: `jev-1.13-free` → `jev-1.16`;
   falls through on unavailable, rate limit or transport), `guruModels` (the
   experimental `@reuse-guru` chat chain, default DeepSeek 4.1 Flash free → GLM 5.3
   Flash free → Haiku 5.5 → session default; a free model can be unavailable, and
@@ -1168,7 +1185,7 @@ reported the file's first docblock. If you touch the scanners, `npm test` is
 not optional.
 
 ```sh
-npm test        # 520 tests: scanners, every gate, the installer, the presets
+npm test        # 528 tests: scanners, every gate, the installer, the presets
 npm run gates   # the kit runs its own gates on its own source
 npm run index   # regenerate the kit's own component index
 npm run context # measure what the kit costs in always-on context

@@ -110,7 +110,7 @@ Defaults work. Add a `reuse` section only when tuning:
   "src": "src",
   "enabled": true,
   "autonomy": "ask",
-  "decisionModels": ["jev-1.13-free", "jev-1.14"],
+  "decisionModels": ["jev-1.13-free", "jev-1.16"],
   "guruModels": ["opencode/deepseek-v4.1-flash-free", "opencode-go/claude-haiku-5-5"]
 }
 ```
@@ -1259,6 +1259,61 @@ The rule is still `warn` in the starter config; adopters can promote it to
 utility, and the anti-pattern `const CTA_CLASS = 'btn ... lg:...'` (Tailwind 3
 uses `@layer components` instead). No config change is needed; upgrade the
 copied skill and scripts with the installer as usual.
+
+### 43. Select/combobox is an owned affordance; vendored `ui/` is exempt; `controlOwners` pins the canonical wrapper
+
+`check-affordances` had no select/combobox signature, so two app-level select
+wrappers - one around a headless primitive, one around native `<select>` - both
+passed green. It now recognises:
+
+- raw `<select>` (not a `<Select>` wrapper), `role="combobox"`,
+  `role="listbox"`, `aria-haspopup="listbox"`, and their `setAttribute` forms;
+- imports of `affordances.primitiveImports`, e.g.
+  `["ui/select", "ui/combobox"]` (matched as path suffixes, so
+  `@/components/ui/select` counts) — the importer is a wrapper around the
+  primitive and must be owned once.
+
+A second owner of the same `@affordance` capability fails (existing collision),
+and an untagged implementation fails as before. **Vendored `ui/` directories
+are exempt** from the untagged check, like `@primitive` blocks for surfaces —
+`components/ui/select.tsx` is the primitive layer, not an app-level wrapper.
+`reuse-scope` now also triggers on a new component file that introduces any
+registered signature, including configured primitive imports; vendored `ui/`
+files are skipped.
+
+To pin one canonical wrapper per control (optional, rejects raw controls and
+direct primitive imports everywhere else even if they carry another tag):
+
+```jsonc
+"affordances": {
+  "src": "src",
+  "primitiveImports": ["ui/select", "ui/combobox"],
+  "controlOwners": { "control.select": "src/components/Select.tsx" }
+}
+```
+
+The owner path is matched repo-relative or scan-relative; the owner file is
+exempt from the untagged check for that kind (tag it with
+`@affordance control.select - ...` so it also appears in the ledger and
+collisions). Anything else implementing the kind fails:
+
+```
+Control owner violation in components/HeadlessWrapper.tsx: it implements select, but control.select is owned by src/components/Select.tsx.
+  Fix: implement the control only in src/components/Select.tsx, or import that owner here.
+```
+
+Signatures and policy live in `scripts/anti-slop/affordance-policy.mjs`
+(re-exported from `check-affordances.mjs`); no new dependencies.
+
+### 44. The default decision cascade is `jev-1.13-free -> jev-1.16`
+
+`reuse.decisionModels` defaults to `["jev-1.13-free", "jev-1.16"]` (was
+`jev-1.14`); `--semantic` usage, the schema default and the README/UPGRADING
+examples say the same. A newer OpenCode CLI is needed for the CLI-first adapter
+to resolve `jev-1.16` (`Model not found` on older builds); the cascade falls
+through to the direct endpoint when a key is configured, and to lexical when
+nothing answers. Existing configs that pin `jev-1.14` keep working; delete the
+override or set `["jev-1.13-free", "jev-1.16"]` to take the new default.
 
 ## If something goes wrong
 

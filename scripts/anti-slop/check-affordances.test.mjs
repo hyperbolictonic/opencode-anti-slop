@@ -17,6 +17,7 @@ import {
   extractAffordances,
   findCollisions,
   newSignatures,
+  ownerViolations,
   signaturesIn,
   untagged,
 } from './check-affordances.mjs';
@@ -59,6 +60,52 @@ test('signaturesIn: every declared signature has a kind and a summary', () => {
     assert.ok(signature.summary.length > 0);
     assert.ok(signature.pattern instanceof RegExp);
   }
+});
+
+test('signaturesIn: select/combobox patterns match implementations, not wrapper usage', () => {
+  assert.deepEqual(signaturesIn('return <select className="x" />;'), ['select']);
+  assert.deepEqual(signaturesIn('<Select options={x} />'), []);
+  assert.deepEqual(signaturesIn('<div role="combobox" aria-haspopup="listbox" />'), ['select']);
+  assert.deepEqual(signaturesIn('el.setAttribute("role", "listbox");'), ['select']);
+  assert.deepEqual(signaturesIn('return React.createElement("select");'), ['select']);
+});
+
+test('signaturesIn: configured primitive imports count as the select interaction', () => {
+  const cfg = { primitiveImports: ['ui/select', 'ui/combobox'] };
+  assert.deepEqual(signaturesIn("import { Select } from '@/components/ui/select';", cfg), ['select']);
+  assert.deepEqual(signaturesIn("import { Combobox } from '../ui/combobox';", cfg), ['select']);
+  assert.deepEqual(signaturesIn("import { Button } from '@/components/ui/button';", cfg), []);
+  assert.deepEqual(signaturesIn("// import { Select } from '@/components/ui/select';", cfg), []);
+  assert.deepEqual(signaturesIn("import { Select } from '@/components/ui/select';"), []);
+  assert.deepEqual(
+    signaturesIn("import { Select } from '@/components/ui/select';", { primitiveImports: ['**/ui/select'] }),
+    ['select'],
+  );
+});
+
+test('untagged and ownerViolations: vendored ui/ and configured canonical owner pass', () => {
+  const cfg = {
+    primitiveImports: ['ui/select'],
+    controlOwners: { 'control.select': 'src/components/Select.tsx' },
+  };
+  const implementations = [
+    { file: 'src/components/ui/select.tsx', kinds: ['select'] },
+    { file: 'src/components/Select.tsx', kinds: ['select'] },
+    { file: 'src/components/OtherSelect.tsx', kinds: ['select'] },
+  ];
+  assert.deepEqual(untagged(implementations, [], cfg), [
+    { file: 'src/components/OtherSelect.tsx', kinds: ['select'] },
+  ]);
+  assert.deepEqual(ownerViolations(implementations, cfg, []), [
+    {
+      capability: 'control.select',
+      kind: 'select',
+      owner: 'src/components/Select.tsx',
+      file: 'src/components/OtherSelect.tsx',
+    },
+  ]);
+  assert.deepEqual(ownerViolations(implementations, {}, []), []);
+  assert.deepEqual(untagged(implementations, ['src/components/OtherSelect.tsx'], cfg), []);
 });
 
 test('newSignatures: only the kinds the change introduced', () => {
@@ -223,6 +270,95 @@ test('CLI: --check verifies docs/AFFORDANCES.md and fails when missing or stale'
     assert.equal(stale.status, 1);
     assert.match(stale.stderr, /is stale: counts agree \(1 owner\)/);
     assert.match(stale.stderr, /--write/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('CLI: a raw select outside its declared owner fails; owner and vendored ui/ pass', () => {
+  const root = fixture({
+    'src/components/ui/select.tsx': 'export function Select() { return <select role="combobox" />; }\n',
+    'src/components/Select.tsx': [
+      '/**',
+      ' * @affordance control.select - The one select wrapper.',
+      ' */',
+      'export function Select() { return <select><option>x</option></select>; }',
+    ].join('\n'),
+  });
+  try {
+    const clean = run(root, '--src', 'src');
+    assert.equal(clean.status, 0, clean.stderr);
+    assert.match(clean.stdout, /\[ok\] Affordances owned once \(1 owner\(s\), 2 file\(s\) scanned\)/);
+
+    writeFileSync(
+      path.join(root, 'src', 'components', 'OtherSelect.tsx'),
+      'export function OtherSelect() { return <select />; }\n',
+    );
+    const raw = run(root, '--src', 'src');
+    assert.equal(raw.status, 1);
+    assert.match(
+      raw.stderr,
+      /Untagged interaction in components\/OtherSelect\.tsx: select \(a select or combobox control\)/,
+    );
+
+    writeFileSync(
+      path.join(root, 'src', 'components', 'OtherSelect.tsx'),
+      [
+        '/**',
+        ' * @affordance control.select - A second wrapper.',
+        ' */',
+        'export function OtherSelect() { return <div role="combobox" />; }',
+      ].join('\n'),
+    );
+    const dup = run(root, '--src', 'src');
+    assert.equal(dup.status, 1);
+    assert.match(dup.stderr, /Duplicate affordance "control\.select"/);
+    assert.match(dup.stderr, /components\/Select\.tsx:2 declares it/);
+    assert.match(dup.stderr, /components\/OtherSelect\.tsx:2 declares it/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('CLI: configured primitive imports and controlOwners reject other wrappers', () => {
+  const root = fixture({
+    'anti-slop.config.json': JSON.stringify({
+      affordances: {
+        primitiveImports: ['ui/select', 'ui/combobox'],
+        controlOwners: { 'control.select': 'src/components/Select.tsx' },
+      },
+    }),
+    'src/components/ui/select.tsx': 'export function Select() { return <div role="listbox" />; }\n',
+    'src/components/Select.tsx': [
+      '/**',
+      ' * @affordance control.select - The one select wrapper.',
+      ' */',
+      "import { Select } from '@/components/ui/select';",
+      'export function AppSelect() { return <Select />; }',
+    ].join('\n'),
+  });
+  try {
+    const clean = run(root, '--src', 'src');
+    assert.equal(clean.status, 0, clean.stderr);
+
+    writeFileSync(
+      path.join(root, 'src', 'components', 'HeadlessWrapper.tsx'),
+      "import { Select } from '@/components/ui/combobox';\n" +
+        'export function HeadlessWrapper() { return <Select />; }\n',
+    );
+    const imported = run(root, '--src', 'src');
+    assert.equal(imported.status, 1);
+    assert.match(imported.stderr, /Control owner violation in components\/HeadlessWrapper\.tsx/);
+    assert.match(imported.stderr, /owned by src\/components\/Select\.tsx/);
+
+    writeFileSync(
+      path.join(root, 'src', 'components', 'RawSelect.tsx'),
+      '/** @affordance legacy.select - Old tag, not the canonical owner. */\n' +
+        'export function RawSelect() { return <select />; }\n',
+    );
+    const raw = run(root, '--src', 'src');
+    assert.equal(raw.status, 1);
+    assert.match(raw.stderr, /Control owner violation in components\/RawSelect\.tsx/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

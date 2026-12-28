@@ -2,14 +2,17 @@
 /**
  * check-affordances.mjs
  *
- * One primitive per interaction. A hand-rolled drag, split, tab strip, modal or
- * menu is a shared affordance: implement it once, consume it everywhere. The
- * gate reads `@affordance <capability> - <summary>` on the component that owns
- * an interaction - the interaction-level twin of `@surface` - and fails when:
+ * One primitive per interaction. A hand-rolled drag, split, tab strip, modal,
+ * menu or select/combobox is a shared affordance: implement it once, consume
+ * it everywhere. The gate reads `@affordance <capability> - <summary>` on the
+ * component that owns an interaction - the interaction-level twin of `@surface`
+ * - and fails when:
  *   - two components declare the same capability;
- *   - a component implements an interaction signature but declares no owner.
+ *   - a component implements an interaction signature but declares no owner;
+ *   - a configured controlOwners rule is implemented outside its canonical owner.
  * `--write` generates docs/AFFORDANCES.md; `--candidates` lists the untagged
- * implementations without failing.
+ * implementations without failing. Vendored primitives under a `ui/` directory
+ * are exempt, like `@primitive` blocks for surfaces.
  *
  * Signatures are deliberately ARIA/gesture *implementations*, not component
  * usage: rendering `<Dialog>` consumes a primitive, `role="dialog"` is one.
@@ -24,48 +27,23 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { walk, stripComments } from './lib.mjs';
-import { gateArgs, resolveScanTarget, matchesAnyGlob, outputMode } from './cli.mjs';
+import { walk } from './lib.mjs';
+import { gateArgs, resolveScanTarget, outputMode } from './cli.mjs';
 import { loadConfig } from './config.mjs';
 import { reportArming } from './arming.mjs';
 import { capRows, printHidden } from './gate-report.mjs';
 import { checkCatalog, guardEmptyWrite } from './catalog-doc.mjs';
+import {
+  SIGNATURES,
+  newSignatures,
+  ownerViolations,
+  signaturesIn,
+  untagged,
+  validateControlOwners,
+} from './affordance-policy.mjs';
 
-/** A role implemented as JSX (`role="dialog"`) or imperatively (`setAttribute`). */
-function rolePattern(name) {
-  return new RegExp(
-    `role\\s*=\\s*["']${name}["']|setAttribute\\(\\s*["']role["']\\s*,\\s*["']${name}["']\\s*\\)`,
-  );
-}
-
-/** Interaction implementations worth owning once. Patterns match source, not JSX usage. */
-export const SIGNATURES = [
-  {
-    kind: 'pointer-drag',
-    summary: 'drag a handle with the pointer',
-    pattern: /setPointerCapture\s*\(/,
-  },
-  {
-    kind: 'separator',
-    summary: 'a resizable split',
-    pattern: rolePattern('separator'),
-  },
-  {
-    kind: 'tablist',
-    summary: 'a tab strip',
-    pattern: rolePattern('tablist'),
-  },
-  {
-    kind: 'modal',
-    summary: 'a modal surface',
-    pattern: rolePattern('dialog'),
-  },
-  {
-    kind: 'menu',
-    summary: 'a menu',
-    pattern: rolePattern('menu'),
-  },
-];
+/** Signatures and policy helpers live in affordance-policy.mjs; re-exported for the command API. */
+export { SIGNATURES, signaturesIn, newSignatures, untagged, ownerViolations };
 
 const EXT = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs'];
 const AFFORDANCE_RE = /@affordance\s+([a-z][a-z0-9-]*(?:\.[a-z0-9-]+)+)\s+-\s+(\S.*)/;
@@ -87,38 +65,26 @@ export function extractAffordances(source) {
 }
 
 /**
- * Signature kinds a file implements directly. Comments are stripped first, so a
- * `setPointerCapture` mentioned in prose does not count as an implementation.
+ * Every declared owner and every untagged implementation under `srcAbs`, plus
+ * every file implementing a signature (for configured owner rules). Exported
+ * so the ledger and the gate always describe the same scan.
  */
-export function signaturesIn(source) {
-  const text = stripComments(source);
-  return SIGNATURES.filter((signature) => signature.pattern.test(text)).map(
-    (signature) => signature.kind,
-  );
-}
-
-/** Kinds implemented now but not at the base revision, for the reuse trigger. */
-export function newSignatures(baseSource, currentSource) {
-  const before = new Set(signaturesIn(baseSource));
-  return signaturesIn(currentSource).filter((kind) => !before.has(kind));
-}
-
-/**
- * Every declared owner and every untagged implementation under `srcAbs`.
- * Exported so the ledger and the gate always describe the same scan.
- */
-export function collectAffordances(srcAbs) {
+export function collectAffordances(srcAbs, cfg = {}) {
   const files = walk(srcAbs, srcAbs, { extensions: EXT });
   const owners = [];
   const undeclared = [];
+  const implementations = [];
   for (const file of files) {
     const source = readFileSync(file.full, 'utf8');
     const declared = extractAffordances(source);
     for (const entry of declared) owners.push({ ...entry, file: file.rel });
-    const kinds = signaturesIn(source);
-    if (kinds.length > 0 && declared.length === 0) undeclared.push({ file: file.rel, kinds });
+    const kinds = signaturesIn(source, cfg);
+    if (kinds.length > 0) {
+      implementations.push({ file: file.rel, kinds });
+      if (declared.length === 0) undeclared.push({ file: file.rel, kinds });
+    }
   }
-  return { owners, undeclared, scanned: files.length };
+  return { owners, undeclared, implementations, scanned: files.length };
 }
 
 /** Capabilities declared by more than one file, with all the claimants. */
@@ -132,11 +98,6 @@ export function findCollisions(owners) {
   return [...byCapability.entries()]
     .filter(([, claimants]) => claimants.length > 1)
     .map(([capability, claimants]) => ({ capability, claimants }));
-}
-
-/** Untagged implementations minus the paths the repo has allowlisted. */
-export function untagged(undeclared, allow) {
-  return undeclared.filter((entry) => !matchesAnyGlob(entry.file, allow));
 }
 
 /** Markdown ledger for the owners the gate found. */
@@ -174,18 +135,35 @@ function describe(kinds) {
     .join(', ');
 }
 
-/** Report duplicates and untagged implementations. Returns the failure count. */
-function report({ owners, undeclared, scanned }, allow, mode = 'full') {
+/** Print configured-owner violations; shared by full and summary rendering. */
+function printViolations(violations, mode) {
+  if (mode === 'summary') {
+    for (const v of violations) {
+      console.error(`Control owner violation in ${v.file}: ${v.capability} is owned by ${v.owner}`);
+    }
+    return;
+  }
+  for (const v of violations) {
+    console.error(
+      `Control owner violation in ${v.file}: it implements ${v.kind}, but ${v.capability} is owned by ${v.owner}.`,
+    );
+    console.error(`  Fix: implement the control only in ${v.owner}, or import that owner here.`);
+  }
+}
+
+/** Report duplicates, untagged implementations and configured-owner violations. */
+function report({ owners, undeclared, implementations, scanned }, allow, mode = 'full', cfg = {}) {
   const collisions = findCollisions(owners);
-  const stray = untagged(undeclared, allow);
-  if (collisions.length === 0 && stray.length === 0) {
+  const stray = untagged(undeclared, allow, cfg);
+  const violations = ownerViolations(implementations ?? [], cfg, allow);
+  if (collisions.length === 0 && stray.length === 0 && violations.length === 0) {
     console.log(
       `[ok] Affordances owned once (${owners.length} owner(s), ${scanned} file(s) scanned).`,
     );
     if (owners.length === 0) {
       console.log(
         '    No interaction signatures found. If this repo implements drags, splits,\n' +
-          '    tabs, modals or menus by hand, tag the owner with\n' +
+          '    tabs, modals, menus or selects by hand, tag the owner with\n' +
           '    `@affordance <capability> - <summary>` so the gate can enforce it.',
       );
     }
@@ -200,6 +178,9 @@ function report({ owners, undeclared, scanned }, allow, mode = 'full') {
           `Duplicate affordance "${capability}": ${claimants.map((c) => `${c.file}:${c.line}`).join(', ')}`,
       ),
       ...stray.map((entry) => `Untagged interaction in ${entry.file}: ${describe(entry.kinds)}`),
+      ...violations.map(
+        (v) => `Control owner violation in ${v.file}: ${v.capability} is owned by ${v.owner}`,
+      ),
     ];
     const { shown, hidden } = capRows(rows, mode);
     for (const row of shown) console.error(row);
@@ -215,20 +196,21 @@ function report({ owners, undeclared, scanned }, allow, mode = 'full') {
     for (const entry of stray) {
       console.error(`Untagged interaction in ${entry.file}: ${describe(entry.kinds)}`);
     }
+    printViolations(violations, mode);
   }
   if (stray.length > 0) {
     console.error(
       '\n  Fix: reuse the existing owner for that interaction, or declare it here with\n' +
         '  `@affordance <capability> - <summary>`. Genuine exceptions go in\n' +
-        '  affordances.allow (anti-slop.config.json).',
+        '  affordances.allow or under vendored ui/ (anti-slop.config.json).',
     );
   }
-  return collisions.length + stray.length;
+  return collisions.length + stray.length + violations.length;
 }
 
 /** `--candidates`: untagged implementations, advisory only. */
-function reportCandidates({ undeclared, scanned }, allow) {
-  const stray = untagged(undeclared, allow);
+function reportCandidates({ undeclared, scanned }, allow, cfg = {}) {
+  const stray = untagged(undeclared, allow, cfg);
   console.log(
     `Affordance candidates: ${stray.length} untagged implementation(s) in ${scanned} file(s).\n` +
       'Advisory: the gate reads @affordance tags; this lists what has none.',
@@ -279,9 +261,11 @@ function main() {
     argv: process.argv.slice(2),
     usage:
       'Usage: node check-affordances.mjs [--src src] [--list] [--write [--force]] [--check] [--candidates] [--report-only] [--summary] [--no-summary]\n' +
-      'Config: anti-slop.config.json "affordances" section (src, reportPath, allow).\n' +
-      'A component that implements a drag, split, tab strip, modal or menu must own it\n' +
-      'with `@affordance <capability> - <summary>`; two owners of one capability fail.',
+      'Config: anti-slop.config.json "affordances" section (src, reportPath, allow,\n' +
+      '        primitiveImports, controlOwners).\n' +
+      'A component that implements a drag, split, tab strip, modal, menu or select/combobox\n' +
+      'must own it with `@affordance <capability> - <summary>`; two owners of one\n' +
+      'capability fail. Vendored primitives under a ui/ directory are exempt.',
     spec: {
       '--src': 'string',
       '--list': 'flag',
@@ -305,8 +289,9 @@ function main() {
     console.log('    Point affordances.src at your components directory to enable it.');
     process.exit(0);
   }
+  for (const warning of validateControlOwners(cfg)) console.error(`[warn] ${warning}`);
   const allow = Array.isArray(cfg.allow) ? cfg.allow : [];
-  const found = collectAffordances(srcAbs);
+  const found = collectAffordances(srcAbs, cfg);
 
   const docExit = catalogMode(args, cfg, found);
   if (docExit !== null) process.exit(docExit);
@@ -320,7 +305,7 @@ function main() {
   }
 
   if (args.candidates) {
-    reportCandidates(found, allow);
+    reportCandidates(found, allow, cfg);
     process.exit(0);
   }
 
@@ -331,7 +316,7 @@ function main() {
       ? { state: 'report-only', reason: 'flag', scanned: found.scanned }
       : { state: 'armed', scanned: found.scanned },
   );
-  const failures = report(found, allow, mode);
+  const failures = report(found, allow, mode, cfg);
   if (failures > 0) process.exit(args.reportOnly ? 0 : 1);
   process.exit(0);
 }

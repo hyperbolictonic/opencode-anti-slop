@@ -16,7 +16,7 @@ import path from 'node:path';
 
 import { loadConfig } from './config.mjs';
 
-const DEFAULT_DECISION_MODELS = ['jev-1.13-free', 'jev-1.14'];
+const DEFAULT_DECISION_MODELS = ['jev-1.13-free', 'jev-1.16'];
 /** System One endpoint used when the OpenCode CLI is not available. */
 export const DEFAULT_ENDPOINT = 'https://opencode.ai/inference/go/systemone/v1/systemone';
 const DEFAULT_KEY_ENV = 'OPENCODE_API_KEY';

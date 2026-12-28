@@ -95,6 +95,52 @@ test('trigger: a new component implementing a gesture needs a check', () => {
   }
 });
 
+test('trigger: a new component file with a select signature needs a check', () => {
+  const { root } = fixture();
+  try {
+    writeFileSync(
+      path.join(root, 'src', 'SelectField.tsx'),
+      'export function SelectField() { return <select />; }\n',
+    );
+    const r = run(root);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /\[reuse\] needed/);
+    assert.match(r.stdout, /new select interaction in src\/SelectField\.tsx/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('trigger: configured primitive imports trigger reuse; vendored ui/ is exempt', () => {
+  const { root } = fixture();
+  try {
+    writeFileSync(
+      path.join(root, 'anti-slop.config.json'),
+      JSON.stringify({ affordances: { primitiveImports: ['ui/select'] } }),
+    );
+    mkdirSync(path.join(root, 'src', 'components', 'ui'), { recursive: true });
+    writeFileSync(
+      path.join(root, 'src', 'components', 'ui', 'select.tsx'),
+      'export function Select() { return <select />; }\n',
+    );
+    const vendored = run(root);
+    assert.equal(vendored.status, 0, vendored.stderr);
+    assert.match(vendored.stdout, /\[reuse\] skip/);
+
+    writeFileSync(
+      path.join(root, 'src', 'components', 'SelectField.tsx'),
+      "import { Select } from '@/components/ui/select';\n" +
+        'export function SelectField() { return <Select />; }\n',
+    );
+    const wrapper = run(root);
+    assert.equal(wrapper.status, 0, wrapper.stderr);
+    assert.match(wrapper.stdout, /\[reuse\] needed/);
+    assert.match(wrapper.stdout, /new select interaction in src\/components\/SelectField\.tsx/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('trigger: a new non-surface helper is a skip', () => {
   const { root } = fixture();
   try {

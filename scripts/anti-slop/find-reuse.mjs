@@ -387,7 +387,7 @@ Ranks surfaces, shared exports and installed dependencies against a plain-langua
 Usage tiers: shared (2+ importing modules), local (1), unused (0). --unused lists
 documented exports nothing imports.
 --semantic is EXPERIMENTAL: it tries decisionModels in order (free first, e.g.
-jev-1.13-free -> jev-1.14), via the local opencode CLI, then the direct endpoint
+jev-1.13-free -> jev-1.16), via the local opencode CLI, then the direct endpoint
 when a key is configured. Any failure falls back to the lexical answer. Advisory only: exit 0.
 --deep is the measured design: lexical top-10 union embedding(prose+code) top-10,
 judged by the decision model. The corpus is cached under .anti-slop/embeddings

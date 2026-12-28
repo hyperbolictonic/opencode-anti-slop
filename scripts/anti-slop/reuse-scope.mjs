@@ -4,8 +4,10 @@
  *
  * Deterministic trigger for the reuse check. Free and offline: it looks at the
  * diff for the moments where "does this already exist?" matters - a new
- * surface file, a newly declared @surface capability, or a renamed surface -
- * and proposes the closest existing entries from the registry.
+ * surface file, a newly declared @surface capability, a renamed surface, or a
+ * new component file that introduces any registered interaction signature
+ * (including configured select primitive imports) - and proposes the closest
+ * existing entries from the registry. Vendored ui/ primitives are exempt.
  *
  * It never blocks and never calls a model. `--semantic` belongs to find-reuse,
  * and the spend is a separate, consented step (/reuse).
@@ -21,7 +23,7 @@ import { pathToFileURL } from 'node:url';
 
 import { loadConfig } from './config.mjs';
 import { extractSurfaces } from './surface-extract.mjs';
-import { SIGNATURES, newSignatures } from './check-affordances.mjs';
+import { SIGNATURES, newSignatures, vendoredUi } from './affordance-policy.mjs';
 import { resolveBase } from './review-scope.mjs';
 import { buildRegistry, rankReuse } from './reuse-registry.mjs';
 
@@ -136,8 +138,8 @@ function proposals(registry, reason, changedPaths) {
   return { job, candidates };
 }
 
-/** Changed files plus the capabilities they newly declare. */
-function collectChanges(base) {
+/** Changed files plus the capabilities and interaction signatures they add. */
+function collectChanges(base, affordanceCfg = {}) {
   const statuses = nameStatus(base).filter((c) => c.status === 'A' || c.status === 'R' || c.status === 'M');
   // `git diff` ignores untracked files; a new dialog is usually untracked when
   // the agent asks, so include them explicitly.
@@ -160,10 +162,11 @@ function collectChanges(base) {
     for (const cap of added) {
       if (!oldCaps.has(cap.capability)) newCaps.push(cap);
     }
-    // A new or extended component that starts implementing a gesture is the
-    // moment to ask whether an affordance already owns it.
-    if (change.status !== 'R') {
-      const kinds = newSignatures(baseSource, source);
+    // A new or extended component that starts implementing an interaction is
+    // the moment to ask whether an affordance already owns it. Vendored ui/
+    // primitives are the primitive layer, not an app-level implementation.
+    if (change.status !== 'R' && !vendoredUi(change.path)) {
+      const kinds = newSignatures(baseSource, source, affordanceCfg);
       if (kinds.length > 0) newSigs.push({ path: change.path, kinds });
     }
   }
@@ -202,7 +205,7 @@ function main() {
     process.exit(0);
   }
 
-  const { statuses, newCaps, newSigs, changedPaths } = collectChanges(base);
+  const { statuses, newCaps, newSigs, changedPaths } = collectChanges(base, config.affordances ?? {});
 
   const decision = scopeDecision({ statuses, newCaps, newSigs }, cfg);
   const registry = buildRegistry(process.cwd(), {

@@ -43,7 +43,7 @@ const KNOWN_SECTION_KEYS = {
   encoding: new Set(['ignorePaths']),
   scan: new Set(['extensions']),
   surfaces: new Set(['src', 'reportPath']),
-  affordances: new Set(['src', 'reportPath', 'allow']),
+  affordances: new Set(['src', 'reportPath', 'allow', 'primitiveImports', 'controlOwners']),
   uiGuidelines: new Set(['src', 'rules', 'ignorePaths', 'bulkClassTokens']),
   chrome: new Set(['src', 'primitive', 'roles', 'require', 'ignore', 'rules', 'shellStructure']),
   reuse: new Set(['src', 'candidates', 'decisionModels', 'guruModels', 'endpoint', 'apiKeyEnv', 'apiKey', 'enabled', 'autonomy', 'embedding']),
@@ -161,6 +161,17 @@ function validateKeyTypes(parsed, warns) {
   arr('docs', 'ignorePaths');
   arr('uiGuidelines', 'ignorePaths');
   num('uiGuidelines', 'bulkClassTokens');
+  arr('affordances', 'primitiveImports');
+  const controlOwners = parsed.affordances?.controlOwners;
+  if (
+    controlOwners !== undefined &&
+    (!controlOwners ||
+      typeof controlOwners !== 'object' ||
+      Array.isArray(controlOwners) ||
+      !Object.values(controlOwners).every((value) => typeof value === 'string' && value))
+  ) {
+    warns.push('affordances.controlOwners must be an object mapping a capability to an owner path');
+  }
   arr('docs', 'ignoreExports');
   arr('encoding', 'ignorePaths');
   num('classLiterals', 'minOccurrences');

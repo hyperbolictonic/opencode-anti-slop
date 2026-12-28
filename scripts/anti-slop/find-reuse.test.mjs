@@ -206,9 +206,9 @@ test('shortlist: every surface survives a zero-overlap paraphrase', () => {
 test('buildDecisionBody: candidates plus an explicit none, on the opencode provider', () => {
   const body = buildDecisionBody('do a thing', [
     { id: 'surface:a', kind: 'surface', name: 'ADialog', summary: 'A thing.' },
-  ], 'jev-1.14');
+  ], 'jev-1.16');
   assert.equal(body.model.providerID, 'opencode');
-  assert.equal(body.model.id, 'jev-1.14');
+  assert.equal(body.model.id, 'jev-1.16');
   const values = body.questions[0].choices.map((c) => c.value);
   assert.deepEqual(values, ['surface:a', 'none_of_these']);
 });
@@ -236,7 +236,7 @@ test('parseDecision: choice, probabilities and cost', () => {
 
 test('parseDecision: the direct endpoint shape (answers object, probability map)', () => {
   const parsed = parseDecision({
-    model: 'jev-1.14',
+    model: 'jev-1.16',
     answers: {
       match: {
         type: 'choice',
@@ -246,7 +246,7 @@ test('parseDecision: the direct endpoint shape (answers object, probability map)
       },
     },
   });
-  assert.equal(parsed.model, 'jev-1.14');
+  assert.equal(parsed.model, 'jev-1.16');
   assert.equal(parsed.chosen, 'surface:a');
   assert.equal(parsed.probability, 0.7);
 });
@@ -254,8 +254,8 @@ test('parseDecision: the direct endpoint shape (answers object, probability map)
 test('buildHttpBody: direct endpoint uses the TypeSafe criteria map', () => {
   const body = buildHttpBody('do a thing', [
     { id: 'surface:a', kind: 'surface', name: 'ADialog', summary: 'A thing.' },
-  ], 'jev-1.14');
-  assert.equal(body.model, 'jev-1.14');
+  ], 'jev-1.16');
+  assert.equal(body.model, 'jev-1.16');
   assert.ok(body.questions.match.criteria['surface:a']);
   assert.ok(body.questions.match.criteria.none_of_these);
 });
@@ -266,30 +266,48 @@ test('askDecision: falls through free -> paid when the first model fails', async
     seen.push(body.model.id);
     if (body.model.id === 'jev-1.13-free') throw new Error('rate limited');
     return {
-      model: 'jev-1.14',
+      model: 'jev-1.16',
       answers: [{ type: 'choice', name: 'match', choice: 'surface:a', confidence: 0.9, probabilities: [{ value: 'surface:a', probability: 0.9 }] }],
     };
   };
   const decision = await askDecision(
     'job',
     [{ id: 'surface:a', kind: 'surface', name: 'A', summary: 'a' }],
-    { decisionModels: ['jev-1.13-free', 'jev-1.14'] },
+    { decisionModels: ['jev-1.13-free', 'jev-1.16'] },
     { runner: { cmd: 'x', prefix: [] }, key: '', cli },
   );
-  assert.deepEqual(seen, ['jev-1.13-free', 'jev-1.14']);
-  assert.equal(decision.model, 'jev-1.14');
+  assert.deepEqual(seen, ['jev-1.13-free', 'jev-1.16']);
+  assert.equal(decision.model, 'jev-1.16');
+});
+
+test('askDecision: the default cascade tries the free tier then jev-1.16', async () => {
+  const seen = [];
+  const cli = (body) => {
+    seen.push(body.model.id);
+    throw new Error('unavailable');
+  };
+  await assert.rejects(
+    askDecision(
+      'job',
+      [{ id: 'surface:a', kind: 'surface', name: 'A', summary: 'a' }],
+      {},
+      { runner: { cmd: 'x', prefix: [] }, key: '', cli },
+    ),
+    /unavailable/,
+  );
+  assert.deepEqual(seen, ['jev-1.13-free', 'jev-1.16']);
 });
 
 test('askDecision: direct endpoint is the fallback when no CLI exists', async () => {
   let bodySeen = null;
   const http = async (body) => {
     bodySeen = body;
-    return { model: 'jev-1.14', answers: { match: { type: 'choice', choice: 'surface:a', confidence: 0.8, probabilities: { 'surface:a': 0.8 } } } };
+    return { model: 'jev-1.16', answers: { match: { type: 'choice', choice: 'surface:a', confidence: 0.8, probabilities: { 'surface:a': 0.8 } } } };
   };
   const decision = await askDecision(
     'job',
     [{ id: 'surface:a', kind: 'surface', name: 'A', summary: 'a' }],
-    { decisionModels: ['jev-1.14'], endpoint: 'https://example.test', apiKeyEnv: 'NOPE' },
+    { decisionModels: ['jev-1.16'], endpoint: 'https://example.test', apiKeyEnv: 'NOPE' },
     { runner: null, key: 'k', http },
   );
   assert.equal(decision.chosen, 'surface:a');
@@ -346,7 +364,7 @@ test('advise: an empty registry is not evidence that the job is new', () => {
 
 test('askOpencode: a missing runner is a clear error, not a crash', () => {
   assert.throws(
-    () => askOpencode(buildDecisionBody('x', [], 'jev-1.14'), { runner: null }),
+    () => askOpencode(buildDecisionBody('x', [], 'jev-1.16'), { runner: null }),
     /opencode CLI not found/,
   );
 });

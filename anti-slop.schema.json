@@ -200,7 +200,7 @@
           },
           "default": [
             "jev-1.13-free",
-            "jev-1.14"
+            "jev-1.16"
           ],
           "description": "tried in order; free models first, paid fallback on any failure (unavailable, rate limit, transport)"
         },
@@ -397,7 +397,7 @@
     "affordances": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Interaction gate: a component that implements a drag, split, tab strip, modal or menu owns it with @affordance <capability> - <summary>, and one capability has exactly one owner.",
+      "description": "Interaction gate: a component that implements a drag, split, tab strip, modal, menu or select/combobox owns it with @affordance <capability> - <summary>, and one capability has exactly one owner. Vendored primitives under a ui/ directory are exempt.",
       "properties": {
         "src": {
           "type": "string",
@@ -414,6 +414,20 @@
             "type": "string"
           },
           "description": "globs of files allowed to implement an interaction without declaring an owner (vendored or generated code)."
+        },
+        "primitiveImports": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "module specifiers or path suffixes of vendored select/combobox primitives (for example ui/select and ui/combobox); importing one counts as implementing the select interaction."
+        },
+        "controlOwners": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "capability to canonical owner path, for example { \"control.select\": \"src/components/Select.tsx\" }; raw controls or configured primitive imports elsewhere fail."
         }
       }
     },
