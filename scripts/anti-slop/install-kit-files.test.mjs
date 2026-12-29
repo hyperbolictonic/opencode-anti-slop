@@ -327,6 +327,40 @@ kitTest('install: says when AGENTS.md lacks the read-only role statement', () =>
     rmSync(dir, { recursive: true, force: true });
   }
 });
+kitTest('install: says when AGENTS.md has no review trigger, unless review is off', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'antislop-review-'));
+  const runInstall = (...args) =>
+    spawnSync(
+      process.execPath,
+      [path.join(KIT, 'install.mjs'), '.', '--for', 'default', ...args],
+      { cwd: dir, encoding: 'utf8' },
+    );
+  try {
+    writeFileSync(path.join(dir, 'AGENTS.md'), '# Project\n\nNo review trigger here.\n');
+    const run = runInstall();
+    assert.equal(run.status, 0, run.stderr);
+    assert.match(run.stdout, /has no review trigger/);
+    assert.match(run.stdout, /review-scope\.mjs/);
+
+    writeFileSync(
+      path.join(dir, 'AGENTS.md'),
+      '# Project\n\nBefore finishing: run review-scope and launch the code-reviewer.\n',
+    );
+    assert.doesNotMatch(runInstall().stdout, /has no review trigger/);
+
+    writeFileSync(path.join(dir, 'AGENTS.md'), '# Project\n\nNo review trigger here.\n');
+    writeFileSync(
+      path.join(dir, 'anti-slop.config.json'),
+      JSON.stringify({ review: { enabled: false } }),
+    );
+    const off = runInstall('--no-reviewer');
+    assert.equal(off.status, 0, off.stderr);
+    assert.doesNotMatch(off.stdout, /has no review trigger/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 kitTest('upgrade: changed kit files left uncommitted are named, not silent', () => {
   // An uncommitted upgrade is indistinguishable from adopter edits to the next
   // manifest, so the installer has to say what still needs one commit.

@@ -1315,6 +1315,29 @@ through to the direct endpoint when a key is configured, and to lexical when
 nothing answers. Existing configs that pin `jev-1.14` keep working; delete the
 override or set `["jev-1.13-free", "jev-1.16"]` to take the new default.
 
+### 45. The installed `AGENTS.md` block triggers the code reviewer
+
+The setup block (and this kit's own `AGENTS.md`) now includes the review
+trigger, so a session does not have to remember `/review`:
+
+```markdown
+- Before marking a change complete: run
+  `node scripts/anti-slop/review-scope.mjs --base <base>`. When it says
+  `[review] needed` (or `review.autonomy` is `auto`), launch the `code-reviewer`
+  subagent via `/review` and report its verdict unchanged. Skip when the repo has its
+  own review protocol (`review.enabled: false`). Review is advisory and never blocks;
+  the gates are the only failing check.
+```
+
+- New installs get it in the printed manual block.
+- Existing installs: paste the bullet into your `AGENTS.md` kit section. On
+  upgrade the installer prints a note when `AGENTS.md` has no review trigger;
+  it stays silent when `review.enabled` is `false` (your repo's own review
+  protocol) or the trigger is already present.
+- `/review` and `review-scope.mjs` still behave the same: advisory, exit 0,
+  never a model call from a hook or gate; `review.enabled: false` prints
+  `[review] disabled` and proposes nothing.
+
 ## If something goes wrong
 
 - **“Model is unavailable”** — expected for a free model; the chain should fall

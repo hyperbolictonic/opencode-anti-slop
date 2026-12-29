@@ -39,6 +39,12 @@ const AGENTS_SECTION = `1. AGENTS.md — add:
    - Verification is once per change set: \`node scripts/anti-slop/run-gates.mjs\` before
      committing (or \`npm run gates\` where defined), not after every edit. It is a no-op
      on an unchanged tree, and one batched command rather than ten.
+   - Before marking a change complete: run
+     \`node scripts/anti-slop/review-scope.mjs --base <base>\`. When it says
+     \`[review] needed\` (or \`review.autonomy\` is \`auto\`), launch the \`code-reviewer\`
+     subagent via \`/review\` and report its verdict unchanged. Skip when the repo has its
+     own review protocol (\`review.enabled: false\`). Review is advisory and never blocks;
+     the gates are the only failing check.
    - After installing or upgrading the kit: load \`anti-slop-setup\` and canary the
      gates before trusting a green run; finish with
      \`node scripts/anti-slop/upgrade-check.mjs --doctor\`.
@@ -160,6 +166,9 @@ https://github.com/hyperbolictonic/opencode-anti-slop/issues
 /** The marker the paste block carries for the read-only role statement. */
 const ROLES_MARKER = /<!--\s*anti-slop:roles\b/i;
 
+/** A pasted protocol that wires the review trigger. */
+const REVIEW_MARKER = /review-scope|launch the \`?code-reviewer/i;
+
 /**
  * Say once when AGENTS.md exists but carries no reviewer/coordinator statement.
  *
@@ -184,6 +193,33 @@ function reportMissingRoles(target) {
 }
 
 /**
+ * Say once when AGENTS.md exists but has no review trigger and the repo has not
+ * turned the reviewer off (review.enabled: false = its own review protocol).
+ */
+function reportMissingReview(target) {
+  const file = path.join(target, 'AGENTS.md');
+  if (!existsSync(file)) return;
+  const text = readFileSync(file, 'utf8');
+  if (REVIEW_MARKER.test(text)) return;
+  try {
+    const config = JSON.parse(
+      readFileSync(path.join(target, 'anti-slop.config.json'), 'utf8').replace(/^\uFEFF/, ''),
+    );
+    if (config?.review?.enabled === false) return;
+  } catch {
+    /* no or unreadable config: still report the missing trigger */
+  }
+  console.log(
+    '[note] AGENTS.md has no review trigger, so sessions will not launch code-reviewer\n' +
+      '       when review-scope says [review] needed. Add this line to your kit section:\n' +
+      '       - Before marking a change complete: run `node scripts/anti-slop/review-scope.mjs --base <base>`.\n' +
+      '         When it says `[review] needed` (or `review.autonomy` is `auto`), launch the\n' +
+      '         `code-reviewer` subagent via `/review` and report its verdict unchanged.\n' +
+      '         Skip when the repo has its own review protocol (`review.enabled: false`).',
+  );
+}
+
+/**
  * Print the manual setup steps for `target`. `mode` only adds a note: lean
  * installs read the digest on demand instead of loading it every session.
  */
@@ -198,4 +234,5 @@ Manual setup in ${target} (one-time):
 
 ${AGENTS_SECTION}${SCRIPTS_SECTION}${WORKFLOW_SECTION}${leanNote}`);
   reportMissingRoles(target);
+  reportMissingReview(target);
 }

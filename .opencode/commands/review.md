@@ -5,7 +5,8 @@ description: Read-only code review of the current diff: correctness, security, t
 Use the `code-reviewer` subagent to review the current changes. It is read-only
 and runs in its own session, so this costs tokens — use it when
 `node scripts/anti-slop/review-scope.mjs` says `[review] needed`, or when the
-user asks.
+user asks. Skip when `review.enabled` is `false` or the repo documents its own
+review protocol; `review-scope` then prints `[review] disabled`.
 
 Base: $ARGUMENTS. If empty, use the merge-base with origin/main, then
 origin/master, then the parent commit. Review the working tree too
