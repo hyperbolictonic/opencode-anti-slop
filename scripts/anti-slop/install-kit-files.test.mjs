@@ -341,6 +341,13 @@ kitTest('install: says when AGENTS.md has no review trigger, unless review is of
     assert.equal(run.status, 0, run.stderr);
     assert.match(run.stdout, /has no review trigger/);
     assert.match(run.stdout, /review-scope\.mjs/);
+    assert.match(run.stdout, /\/review <base>/);
+    assert.match(run.stdout, /review\.autonomy` is `auto`/);
+    assert.match(run.stdout, /`ask` \(the default\)/);
+    assert.doesNotMatch(run.stdout, /`\[review\] needed` \(or/);
+    const kitAgents = readFileSync(path.join(KIT, 'AGENTS.md'), 'utf8');
+    assert.match(kitAgents, /\[review\] needed`,\s+launch/);
+    assert.doesNotMatch(kitAgents, /`\[review\] needed` \(or/);
 
     writeFileSync(
       path.join(dir, 'AGENTS.md'),
