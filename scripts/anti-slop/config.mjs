@@ -45,7 +45,7 @@ const KNOWN_SECTION_KEYS = {
   surfaces: new Set(['src', 'reportPath']),
   affordances: new Set(['src', 'reportPath', 'allow', 'primitiveImports', 'controlOwners']),
   uiGuidelines: new Set(['src', 'rules', 'ignorePaths', 'bulkClassTokens']),
-  reactChurn: new Set(['src', 'rules', 'ignorePaths']),
+  reactChurn: new Set(['src', 'rules', 'ignorePaths', 'heavyComponents']),
   chrome: new Set(['src', 'primitive', 'roles', 'require', 'ignore', 'rules', 'shellStructure']),
   reuse: new Set(['src', 'candidates', 'decisionModels', 'guruModels', 'endpoint', 'apiKeyEnv', 'apiKey', 'enabled', 'autonomy', 'embedding']),
   gates: new Set(['extra', 'allowSkips']),
@@ -172,6 +172,7 @@ function validateKeyTypes(parsed, warns) {
   arr('uiGuidelines', 'ignorePaths');
   num('uiGuidelines', 'bulkClassTokens');
   arr('reactChurn', 'ignorePaths');
+  arr('reactChurn', 'heavyComponents');
   validateChurnRules(parsed.reactChurn, warns);
   arr('affordances', 'primitiveImports');
   const controlOwners = parsed.affordances?.controlOwners;

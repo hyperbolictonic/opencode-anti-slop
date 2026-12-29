@@ -5,21 +5,23 @@
  * Advisory React reference-churn gate. Flags fresh identities crossing a
  * boundary that compares by reference: store selectors, Context Provider
  * values, same-file memo() props, effect dependency arrays and derived
- * collection chains. It is not a render profiler and not a replacement for
- * ESLint's hook rules.
+ * collection chains; plus list-shaped churn: heavy non-memo rows in `.map()`
+ * and derived allocations inside `.map()` callbacks. It is not a render
+ * profiler and not a replacement for ESLint's hook rules.
  *
  * Every rule defaults to `warn`; set a rule to `error` (fail) or `off` in
  * anti-slop.config.json `reactChurn.rules`. Only error findings are baselined,
  * so an all-warn preset records an empty ratchet: promote the rules first,
  * then --update-baseline.
  *
- * Zero dependencies. Uses lexical scanning (react-churn-scan.mjs), so inline
- * selectors and same-file memo declarations are the reliable scope.
+ * Zero dependencies. Uses lexical scanning (react-churn-scan.mjs and
+ * react-churn-list.mjs), so inline selectors, inline `.map()` callbacks and
+ * same-file memo declarations are the reliable scope.
  *
  * Usage:
  *   node check-react-churn.mjs [--src src] [--list] [--report-only] [--summary]
  *   node check-react-churn.mjs [--baseline file] [--update-baseline [--dry-run] [--force]]
- * Config: anti-slop.config.json "reactChurn" (src, rules, ignorePaths).
+ * Config: anti-slop.config.json "reactChurn" (src, rules, ignorePaths, heavyComponents).
  */
 
 import { RULES, detect } from './react-churn.mjs';
@@ -36,10 +38,11 @@ if (isMainModule(import.meta.url)) {
     extensions: ['.ts', '.tsx', '.js', '.jsx'],
     ruleWidth: RULE_WIDTH,
     exampleRule: 'react.fresh-store-selector',
+    scanOptions: (cfg) => ({ heavyComponents: cfg.heavyComponents }),
     usage:
       'Usage: node check-react-churn.mjs [--src src] [--list] [--report-only] [--summary]\n' +
       '       node check-react-churn.mjs [--baseline file] [--update-baseline] [--force]\n' +
-      'Config: anti-slop.config.json "reactChurn" (src, rules: { "react.fresh-store-selector": "error" | "warn" | "off" }).\n' +
+      'Config: anti-slop.config.json "reactChurn" (src, rules: { "react.fresh-store-selector": "error" | "warn" | "off" }, heavyComponents).\n' +
       'Rules default to warn; only `error` rules fail. Baseline records error findings only.',
     fixLine:
       'Fix: correct the finding, or set the rule to warn/off in reactChurn.rules if it is not a defect here.',

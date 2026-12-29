@@ -2,7 +2,7 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-59 modules, 262 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
+60 modules, 274 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
 
 | Module | Exports |
 |---|---|
@@ -31,8 +31,9 @@
 | `anti-slop/gate-report.mjs` | 4: capRows, printHidden, firstPerKey, HIDDEN_HINT |
 | `anti-slop/lib.mjs` | 17: isGenerated, walk, stripNoise, stripComments, tokenize, lineOf, parseLimitExceptions, isControlFlow, … (17) |
 | `anti-slop/measure-context.mjs` | 6: estimateTokens, parseFrontmatter, collectContext, renderBlock, writeContextBlock, blockMatches |
-| `anti-slop/react-churn-scan.mjs` | 7: stripForScan, freshKind, scanTags, findMemoNames, storeSelectorExpressions, effectDependencyExpressions, collectionChains |
-| `anti-slop/react-churn.mjs` | 2: detect, RULES |
+| `anti-slop/react-churn-list.mjs` | 5: isComponentTagName, mapCallbacks, componentBodies, tagsInRange, derivedDeclarations |
+| `anti-slop/react-churn-scan.mjs` | 13: matching, bracketDelta, stripForScan, trimRange, splitTopLevel, freshKind, derivedKind, scanTags, … (13) |
+| `anti-slop/react-churn.mjs` | 3: detect, DEFAULT_HEAVY_COMPONENTS, RULES |
 | `anti-slop/reuse-arms.mjs` | 5: hybridOrdering, unionPool, sourceExcerptReader, measureArms, EMBEDDING_TEXT_MODES |
 | `anti-slop/reuse-decision.mjs` | 12: decisionKey, cachedDecision, loadReuseConfig, resolveOpencode, buildDecisionBody, buildHttpBody, askOpencode, parseDecision, … (12) |
 | `anti-slop/reuse-registry.mjs` | 4: buildRegistry, noSourceWarning, rankReuse, shortlist |

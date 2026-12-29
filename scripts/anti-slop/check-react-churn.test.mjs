@@ -1,7 +1,7 @@
 /**
- * Tests for the React churn gate: the five rules (positive and allowed forms),
- * JSX-text safety, warn/error/off severities, baseline semantics, summary
- * alignment, arming states and the inert-scan contract.
+ * Tests for the React churn gate: the seven rules (positive and allowed
+ * forms), JSX-text safety, warn/error/off severities, baseline semantics,
+ * summary alignment, arming states and the inert-scan contract.
  */
 
 import test from 'node:test';
@@ -16,11 +16,12 @@ import { detect, RULES } from './react-churn.mjs';
 import { classifyGate, parseArming } from './arming.mjs';
 
 const GATE = fileURLToPath(new URL('./check-react-churn.mjs', import.meta.url));
-const ids = (source, fileName = 'file.tsx') => detect(source, fileName).map((finding) => finding.rule);
+const ids = (source, fileName = 'file.tsx', options = {}) =>
+  detect(source, fileName, options).map((finding) => finding.rule);
 
-test('rule table: five rules with unique ids and summaries', () => {
-  assert.equal(RULES.length, 5);
-  assert.equal(new Set(RULES.map((rule) => rule.id)).size, 5);
+test('rule table: seven rules with unique ids and summaries', () => {
+  assert.equal(RULES.length, 7);
+  assert.equal(new Set(RULES.map((rule) => rule.id)).size, 7);
   for (const rule of RULES) assert.ok(rule.summary.length > 10, `${rule.id} needs a summary`);
   assert.ok(
     RULES.some((rule) => rule.id.length > 22),
@@ -87,6 +88,180 @@ test('react.memo-inline-prop: imported memo components are outside the same-file
     'export const X = () => <MemoRow onClick={() => go()} style={{}} />;',
   ].join('\n');
   assert.deepEqual(ids(source), []);
+});
+
+test('react.memo-inline-prop: a custom second-argument comparator is skipped', () => {
+  const source = [
+    'const Feed = memo(',
+    '  function Feed({ surfaces }) {',
+    '    return <ul>{surfaces.map((surface) => <li key={surface.id}>{surface.id}</li>)}</ul>;',
+    '  },',
+    '  (previous, next) => shallow(previous.surfaces, next.surfaces),',
+    ');',
+    'export function Screen({ surfaces }) {',
+    '  return <Feed surfaces={surfaces.filter((surface) => !surface.hidden)} />;',
+    '}',
+  ].join('\n');
+  assert.deepEqual(ids(source), []);
+  const defaultCompare = source.replace(
+    ',\n  (previous, next) => shallow(previous.surfaces, next.surfaces)',
+    '',
+  );
+  assert.deepEqual(ids(defaultCompare), ['react.memo-inline-prop']);
+});
+
+test('react.unmemoized-heavy-list: heavy non-memo rows fail; memo, light and configured cases work', () => {
+  const heavyRow = [
+    'function HeavyRow({ item }) {',
+    '  return (',
+    '    <Fragment>',
+    '      <RowHeader item={item} />',
+    '      <RowBody item={item}>',
+    '        <RowActions item={item} />',
+    '        <RowFooter item={item} />',
+    '      </RowBody>',
+    '    </Fragment>',
+    '  );',
+    '}',
+    'export function List({ items }) {',
+    '  return <>{items.map((item) => <HeavyRow key={item.id} item={item} />)}</>;',
+    '}',
+  ].join('\n');
+  assert.deepEqual(ids(heavyRow), ['react.unmemoized-heavy-list']);
+  const heavy = detect(heavyRow, 'List.tsx')[0];
+  assert.match(heavy.message, /`items\.map` renders non-memo component `HeavyRow` \(5 JSX tags\)/);
+  assert.equal(heavy.line, 13);
+
+  const memoRow = heavyRow
+    .replace('function HeavyRow(', 'const HeavyRow = memo(function HeavyRow(')
+    .replace('\n}\nexport function List', '\n});\nexport function List');
+  assert.deepEqual(ids(memoRow), []);
+
+  const lightRow = [
+    'function LightRow({ item }) { return <li>{item.name}</li>; }',
+    'export function List({ items }) { return <>{items.map((item) => <LightRow key={item.id} item={item} />)}</>; }',
+  ].join('\n');
+  assert.deepEqual(ids(lightRow), []);
+
+  const known = 'export const L = ({ rows }) => <>{rows.map((row) => <Markdown key={row.id} row={row} />)}</>;';
+  assert.deepEqual(ids(known), ['react.unmemoized-heavy-list']);
+  assert.deepEqual(ids(known, 'file.tsx', { heavyComponents: ['Markdown'] }), ['react.unmemoized-heavy-list']);
+  const configured = known.replace('Markdown', 'ExpensiveChart');
+  assert.deepEqual(ids(configured), []);
+  assert.deepEqual(ids(configured, 'file.tsx', { heavyComponents: ['ExpensiveChart'] }), [
+    'react.unmemoized-heavy-list',
+  ]);
+});
+
+test('react.derived-list-props: per-row derived allocations fail unless hoisted or comparator-absorbed', () => {
+  const source = [
+    'function Row({ item, related }) { return <li>{item.name}{related.length}</li>; }',
+    'export function List({ items, all }) {',
+    '  return (',
+    '    <>',
+    '      {items.map((item) => {',
+    '        const related = all.filter((x) => x.itemId === item.id);',
+    '        return <Row key={item.id} item={item} related={related} />;',
+    '      })}',
+    '      {items.map((item) => <Row key={`inline-${item.id}`} item={item} related={all.filter((x) => x.itemId === item.id)} />)}',
+    '    </>',
+    '  );',
+    '}',
+  ].join('\n');
+  const found = detect(source, 'List.tsx').filter((f) => f.rule === 'react.derived-list-props');
+  assert.equal(found.length, 2);
+  assert.equal(found[0].line, 6);
+  assert.match(found[0].message, /`related` derives a fresh `filter\(\)` inside `items\.map`/);
+  assert.equal(found[1].line, 9);
+  assert.match(found[1].message, /inline `filter\(\)` prop `related` on `Row`/);
+
+  const absorbed = [
+    'const Group = memo(',
+    '  function Group({ leading }) { return <div>{leading.length}</div>; },',
+    '  (previous, next) => shallow(previous.leading, next.leading),',
+    ');',
+    'export function List({ groups, surfaces }) {',
+    '  const placed = new Set();',
+    '  return <>{groups.map((group) => {',
+    '    const leading = surfaces.filter((surface) => !placed.has(surface.id));',
+    '    return <Group key={group.id} leading={leading} />;',
+    '  })}</>;',
+    '}',
+  ].join('\n');
+  assert.deepEqual(ids(absorbed), []);
+
+  const hoisted = [
+    'function Row({ item, related }) { return <li>{related.length}</li>; }',
+    'export function List({ items, related }) {',
+    '  return <>{items.map((item) => <Row key={item.id} item={item} related={related} />)}</>;',
+    '}',
+  ].join('\n');
+  assert.deepEqual(ids(hoisted), []);
+});
+
+test('Agent_ transcript regression fixture: pre-fix list is reported; memo boundaries clear it', () => {
+  const preFix = [
+    'function TranscriptGroup({ group, leading }) {',
+    '  return (',
+    '    <Fragment>',
+    '      <FeedSurfaceItems surfaces={leading} />',
+    '      <MessageScrollerItem messageId={group.id}>',
+    '        <CompactionEntry entry={group.entry} />',
+    '        <TurnView turns={group.turns} />',
+    '      </MessageScrollerItem>',
+    '    </Fragment>',
+    '  );',
+    '}',
+    'function TranscriptItems({ groups, surfaces }) {',
+    '  const placed = new Set();',
+    '  return (',
+    '    <>',
+    '      {groups.map((group) => {',
+    '        const leading = surfaces.filter((surface) => !placed.has(surface.id));',
+    '        return <TranscriptGroup key={group.id} group={group} leading={leading} />;',
+    '      })}',
+    '      <FeedSurfaceItems surfaces={surfaces.filter((surface) => !placed.has(surface.id))} />',
+    '    </>',
+    '  );',
+    '}',
+  ].join('\n');
+  const preRules = ids(preFix, 'transcript.tsx');
+  assert.ok(preRules.includes('react.unmemoized-heavy-list'));
+  assert.ok(preRules.includes('react.derived-list-props'));
+
+  const fixed = [
+    'const TranscriptGroup = memo(',
+    '  function TranscriptGroup({ group, leading }) {',
+    '    return (',
+    '      <Fragment>',
+    '        <FeedSurfaceItems surfaces={leading} />',
+    '        <MessageScrollerItem messageId={group.id}>',
+    '          <CompactionEntry entry={group.entry} />',
+    '          <TurnView turns={group.turns} />',
+    '        </MessageScrollerItem>',
+    '      </Fragment>',
+    '    );',
+    '  },',
+    '  (previous, next) => shallow(previous.leading, next.leading),',
+    ');',
+    'const FeedSurfaceItems = memo(',
+    '  function FeedSurfaceItems({ surfaces }) { return <ul>{surfaces.map((surface) => <li key={surface.id}>{surface.id}</li>)}</ul>; },',
+    '  (previous, next) => shallow(previous.surfaces, next.surfaces),',
+    ');',
+    'function TranscriptItems({ groups, surfaces }) {',
+    '  const placed = new Set();',
+    '  return (',
+    '    <>',
+    '      {groups.map((group) => {',
+    '        const leading = surfaces.filter((surface) => !placed.has(surface.id));',
+    '        return <TranscriptGroup key={group.id} group={group} leading={leading} />;',
+    '      })}',
+    '      <FeedSurfaceItems surfaces={surfaces.filter((surface) => !placed.has(surface.id))} />',
+    '    </>',
+    '  );',
+    '}',
+  ].join('\n');
+  assert.deepEqual(ids(fixed, 'transcript.tsx'), []);
 });
 
 test('react.unstable-effect-dep: inline fresh dependencies fail; primitives and empty arrays pass', () => {
@@ -206,6 +381,23 @@ test('CLI: config typos warn on stderr and a config without reactChurn is quiet'
     const bad = run(root);
     assert.equal(bad.status, 0, bad.stderr);
     assert.match(bad.stderr, /severity must be "warn", "error" or "off"/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('CLI: reactChurn.heavyComponents adds configured heavy component names', () => {
+  const root = fixture({
+    'src/a.tsx':
+      'export const L = ({ rows }) => <>{rows.map((row) => <ExpensiveChart key={row.id} row={row} />)}</>;\n',
+  });
+  try {
+    assert.doesNotMatch(run(root).stdout, /react\.unmemoized-heavy-list/);
+    writeConfig(root, { reactChurn: { heavyComponents: ['ExpensiveChart'] } });
+    const configured = run(root);
+    assert.equal(configured.status, 0, configured.stderr);
+    assert.match(configured.stdout, /react\.unmemoized-heavy-list/);
+    assert.doesNotMatch(configured.stderr, /unknown key/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

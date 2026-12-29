@@ -478,7 +478,7 @@
     "reactChurn": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Advisory React reference-churn checks: fresh identities crossing a boundary that compares by reference (store selector, Context value, same-file memo child prop, effect dependency) plus derived collection chains outside useMemo. Every rule defaults to warn in the gate and in the default preset; promote a rule to error once the repo is clean and baselined. Only error findings are recorded by --update-baseline. Static lexical heuristics, not a render profiler.",
+      "description": "Advisory React reference-churn checks: fresh identities crossing a boundary that compares by reference (store selector, Context value, same-file memo child prop without a custom comparator, effect dependency), derived collection chains outside useMemo, heavy non-memo rows in .map(), and derived allocations inside .map() callbacks. Every rule defaults to warn in the gate and in the default preset; promote a rule to error once the repo is clean and baselined. Only error findings are recorded by --update-baseline. Static lexical heuristics, not a render profiler.",
       "properties": {
         "src": {
           "type": "string",
@@ -490,6 +490,13 @@
             "type": "string"
           },
           "description": "globs excluded from the scan, printed like the other gates."
+        },
+        "heavyComponents": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "extra JSX component names treated as heavy by react.unmemoized-heavy-list, in addition to the built-in names (Markdown, MarkdownRenderer, Mermaid, Chart, A2uiSurface, VirtualList, CodeEditor)."
         },
         "rules": {
           "type": "object",

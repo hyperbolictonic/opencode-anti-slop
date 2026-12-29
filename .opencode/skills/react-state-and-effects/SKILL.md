@@ -38,10 +38,11 @@ Banned unless one of the "allowed" cases below applies:
   redundant — do not add it "just in case".
 - If the project has `scripts/anti-slop/check-react-churn.mjs`, run it as a
   candidate report: it names fresh identities crossing store selectors, Context
-  values, `memo` props, effect deps and derived collection chains. Treat a
-  finding as a place to inspect, not a command to wrap everything in `useMemo`;
-  fix it when it crosses one of the allowed boundaries above or the path is
-  measured hot.
+  values, `memo` props without a custom comparator, effect deps and derived
+  collection chains, plus heavy non-memo `.map()` rows and per-row derived
+  allocations inside `.map()` callbacks. Treat a finding as a place to inspect,
+  not a command to wrap everything in `useMemo`; fix it when it crosses one of
+  the allowed boundaries above or the path is measured hot.
 
 ## 3. Context — composition first
 

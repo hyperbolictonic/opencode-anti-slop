@@ -81,17 +81,20 @@ this utility", not "write the list again".
 ## React churn gate (`check-react-churn.mjs`)
 
 Reference churn is the narrow overlap ESLint does not decide: a fresh identity
-crossing a boundary that compares by reference. The gate is a **warn-first
-candidate report**, not a render profiler and not proof that a component is
-slow:
+crossing a boundary that compares by reference, plus list-shaped churn where a
+`.map()` callback renders a heavy row without a memo boundary or recomputes a
+derived prop for every row. The gate is a **warn-first candidate report**, not a
+render profiler and not proof that a component is slow:
 
 | Rule | What it flags | Scope / limit |
 |---|---|---|
 | `react.fresh-store-selector` | Inline selector passed to `use*Store`, `useStore` or `useSelector` returns an object/array literal, `?? []`/`?? {}` fallback or an allocating call (`.filter`, `.map`, `.slice`, etc.) | Inline selectors only; `useShallow` wrappers are skipped; `.find`, booleans and terminal chains like `.length`/`.join` pass |
 | `react.context-inline-value` | `<X.Provider value={...}>` or `<XContext value={...}>` with an inline object, array or callback | A named memoized value passes |
-| `react.memo-inline-prop` | Inline object/array/callback/allocating prop on a `memo()` child | **Same-file** `memo()` declarations only; imported memo components are invisible |
+| `react.memo-inline-prop` | Inline object/array/callback/allocating prop on a `memo()` child | **Same-file** `memo()` declarations only; a **custom second-argument comparator** is skipped (it owns comparison); imported memo components are invisible |
 | `react.unstable-effect-dep` | `useEffect`/`useLayoutEffect`/`useInsertionEffect` dependency array contains an inline object, array, callback or allocating call | Identifier/local aliases are not followed |
 | `react.derived-collection-chain` | Two or more allocating collection calls chained outside `useMemo`/`useCallback` | `.tsx`/`.jsx` files only; advisory candidate |
+| `react.unmemoized-heavy-list` | An inline `.map()` callback renders a non-memo component whose same-file body has 4+ JSX tags, or a built-in/`reactChurn.heavyComponents` heavy name | Inline `.map()` callbacks in `.tsx`/`.jsx`; memoized rows (including custom comparators) and light same-file rows pass; imported components only match configured/known names |
+| `react.derived-list-props` | A derived allocation (`.filter`, `.map`, `.slice`, `Object.values`, `new Set`, etc.) declared in or passed inline from an inline `.map()` callback to a row prop | Inline `.map()` callbacks in `.tsx`/`.jsx`; a same-file memo row with a custom comparator absorbs it; local aliases outside the callback are not followed |
 
 Every rule defaults to `warn` in the gate and in the default preset. Only
 `error` findings fail, and `--update-baseline` records error findings only:

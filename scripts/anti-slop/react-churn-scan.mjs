@@ -22,7 +22,7 @@ const TERMINAL_METHODS = new Set([
 const FRESH_CALL_RE = /^(?:Object\.(?:values|keys|entries|assign|fromEntries)|Array\.from)\s*\(/;
 
 /** Index of the matching closing bracket for `openIdx`, or -1. */
-function matching(code, openIdx, open = '(', close = ')') {
+export function matching(code, openIdx, open = '(', close = ')') {
   let depth = 0;
   for (let i = openIdx; i < code.length; i++) {
     if (code[i] === open) depth++;
@@ -38,7 +38,7 @@ function matching(code, openIdx, open = '(', close = ')') {
 const isWordChar = (ch) => /[A-Za-z0-9_$]/.test(ch ?? '');
 
 /** Bracket nesting delta for one character. */
-function bracketDelta(c) {
+export function bracketDelta(c) {
   if (c === '(' || c === '[' || c === '{') return 1;
   if (c === ')' || c === ']' || c === '}') return -1;
   return 0;
@@ -113,7 +113,7 @@ export function stripForScan(src) {
 }
 
 /** Trimmed range `{ start, end, text }` inside `code`. */
-function trimRange(code, start, end) {
+export function trimRange(code, start, end) {
   let s = start;
   let e = end;
   while (s < e && /\s/.test(code[s])) s++;
@@ -122,7 +122,7 @@ function trimRange(code, start, end) {
 }
 
 /** Split `code[start, end)` on top-level commas, returning trimmed ranges. */
-function splitTopLevel(code, start, end) {
+export function splitTopLevel(code, start, end) {
   const parts = [];
   let depth = 0;
   let partStart = start;
@@ -230,6 +230,21 @@ export function freshKind(raw) {
   return null;
 }
 
+/**
+ * Name of a derived collection allocation (`filter()`, `values()`, `Set()`),
+ * or null when `raw` is not a top-level allocating call.
+ */
+export function derivedKind(raw) {
+  const expr = stripParens(raw);
+  if (!expr) return null;
+  const ctor = /^new\s+(Set|Map)\s*\(/.exec(expr);
+  if (ctor) return `new ${ctor[1]}()`;
+  const hit = allocationHit(expr);
+  if (!hit) return null;
+  const result = chainResult(expr, hit);
+  return result ? `${result}()` : null;
+}
+
 /** Parse one JSX opening tag at `start`; null when it is not a valid tag. */
 function parseTag(code, start, name) {
   let i = start + 1 + name.length;
@@ -299,24 +314,41 @@ export function scanTags(code) {
 }
 
 /**
- * Names of components declared as `memo(...)`/`React.memo(...)` in this file.
- * Imported memo components are intentionally invisible to this lexical scan.
+ * Same-file `memo(...)`/`React.memo(...)` declarations mapped to whether they
+ * pass a custom second-argument comparator. Imported memo components are
+ * intentionally invisible to this lexical scan.
  */
-export function findMemoNames(code) {
-  const names = new Set();
-  const patterns = [
-    /\b(?:const|let|var)\s+([A-Z][\w$]*)\s*(?::[^=]+)?=\s*(?:React\.)?memo\s*\(/g,
-    /\b(?:React\.)?memo\s*\(\s*function\s+([A-Z][\w$]*)\s*\(/g,
-    /\bexport\s+default\s+(?:React\.)?memo\s*\(\s*([A-Z][\w$]*)\s*\)/g,
-  ];
-  for (const pattern of patterns) {
-    for (const match of code.matchAll(pattern)) names.add(match[1]);
+export function findMemoDeclarations(code) {
+  const decls = new Map();
+  for (const match of code.matchAll(/\b(?:React\.)?memo\s*\(/g)) {
+    const before = code.slice(Math.max(0, match.index - 12), match.index);
+    if (/\bfunction\s+$/.test(before)) continue;
+    const open = match.index + match[0].length - 1;
+    const close = matching(code, open, '(', ')');
+    if (close === -1) continue;
+    const args = splitTopLevel(code, open + 1, close);
+    const second = args[1]?.text ?? '';
+    const customComparator = Boolean(second && !/^(?:undefined|null)$/.test(second));
+    const head = code.slice(Math.max(0, match.index - 200), match.index);
+    const lhs = /(?:const|let|var)\s+([A-Z][\w$]*)\s*(?::[^=]+)?=\s*$/.exec(head);
+    const inner = /^\s*(?:async\s+)?function\s+([A-Z][\w$]*)\s*\(/.exec(args[0]?.text ?? '');
+    const bare = /^\s*([A-Z][\w$]*)\s*$/.exec(args[0]?.text ?? '');
+    const names = new Set();
+    if (lhs) names.add(lhs[1]);
+    if (inner) names.add(inner[1]);
+    if (names.size === 0 && bare) names.add(bare[1]);
+    for (const name of names) {
+      const previous = decls.get(name);
+      decls.set(name, {
+        customComparator: Boolean(customComparator || previous?.customComparator),
+      });
+    }
   }
-  return names;
+  return decls;
 }
 
 /** Index of the first top-level `=>` in `text`, or -1. */
-function topLevelArrow(text) {
+export function topLevelArrow(text) {
   const hit = topLevelScan(text.slice(0, -1), (i, c) => (c === '=' && text[i + 1] === '>' ? i : null));
   return hit ?? -1;
 }

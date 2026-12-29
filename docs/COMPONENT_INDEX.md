@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 59 files, 262 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 60 files, 274 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (262)
+## Modules (274)
 
 | File | Export | When to use |
 |---|---|---|
@@ -152,14 +152,26 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/measure-context.mjs` | `renderBlock` | The generated markdown block, markers included. |
 | `anti-slop/measure-context.mjs` | `writeContextBlock` | Rewrite the generated block in `file`, leaving the prose around it alone. |
 | `anti-slop/measure-context.mjs` | `blockMatches` | True when the block in `file` already matches `report` (the CI check). |
+| `anti-slop/react-churn-list.mjs` | `isComponentTagName` | True for JSX component convention names (uppercase or dotted member). |
+| `anti-slop/react-churn-list.mjs` | `mapCallbacks` | Inline `.map()` callbacks with their receiver and body interior range. |
+| `anti-slop/react-churn-list.mjs` | `componentBodies` | Same-file component declarations mapped to their body interior range. |
+| `anti-slop/react-churn-list.mjs` | `tagsInRange` | JSX-looking opening tags inside `range`. A tag immediately after an |
+| `anti-slop/react-churn-list.mjs` | `derivedDeclarations` | Top-level `const`/`let`/`var` declarations inside a callback body whose |
+| `anti-slop/react-churn-scan.mjs` | `matching` | Index of the matching closing bracket for `openIdx`, or -1. |
+| `anti-slop/react-churn-scan.mjs` | `bracketDelta` | Bracket nesting delta for one character. |
 | `anti-slop/react-churn-scan.mjs` | `stripForScan` | Remove comments and blank code-string contents while keeping newlines. |
+| `anti-slop/react-churn-scan.mjs` | `trimRange` | Trimmed range `{ start, end, text }` inside `code`. |
+| `anti-slop/react-churn-scan.mjs` | `splitTopLevel` | Split `code[start, end)` on top-level commas, returning trimmed ranges. |
 | `anti-slop/react-churn-scan.mjs` | `freshKind` | Classify an expression that creates a fresh reference: `object literal`, |
+| `anti-slop/react-churn-scan.mjs` | `derivedKind` | Name of a derived collection allocation (`filter()`, `values()`, `Set()`), |
 | `anti-slop/react-churn-scan.mjs` | `scanTags` | JSX opening tags with their attributes. Handles quoted, braced and spread |
-| `anti-slop/react-churn-scan.mjs` | `findMemoNames` | Names of components declared as `memo(...)`/`React.memo(...)` in this file. |
+| `anti-slop/react-churn-scan.mjs` | `findMemoDeclarations` | Same-file `memo(...)`/`React.memo(...)` declarations mapped to whether they |
+| `anti-slop/react-churn-scan.mjs` | `topLevelArrow` | Index of the first top-level `=>` in `text`, or -1. |
 | `anti-slop/react-churn-scan.mjs` | `storeSelectorExpressions` | Inline selector expressions passed to `use*Store`, `useStore` or |
 | `anti-slop/react-churn-scan.mjs` | `effectDependencyExpressions` | Dependency expressions in `useEffect`/`useLayoutEffect`/`useInsertionEffect` |
 | `anti-slop/react-churn-scan.mjs` | `collectionChains` | Chains of two or more allocating collection calls outside `useMemo` or |
 | `anti-slop/react-churn.mjs` | `detect` | Every finding in one source, with the rule id attached and deterministic |
+| `anti-slop/react-churn.mjs` | `DEFAULT_HEAVY_COMPONENTS` | Built-in heavy components; `reactChurn.heavyComponents` adds repo names. |
 | `anti-slop/react-churn.mjs` | `RULES` | Rule table. Each check returns [{ line, message }] for one scanned source. |
 | `anti-slop/reuse-arms.mjs` | `hybridOrdering` | The hybrid ordering: embeddings choose the pool (recall), the lexical + usage |
 | `anti-slop/reuse-arms.mjs` | `unionPool` | Merge two candidate lists, first occurrence first (lexical before embeddings). |
