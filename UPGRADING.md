@@ -1323,12 +1323,16 @@ trigger, so a session does not have to remember `/review`:
 ```markdown
 - Before marking a change complete: run
   `node scripts/anti-slop/review-scope.mjs --base <base>`. When it says
-  `[review] needed` (or `review.autonomy` is `auto`), launch the `code-reviewer`
-  subagent via `/review` and report its verdict unchanged. Skip when the repo has its
-  own review protocol (`review.enabled: false`). Review is advisory and never blocks;
-  the gates are the only failing check.
+  `[review] needed`, launch the `code-reviewer` subagent via `/review <base>`
+  when `review.autonomy` is `auto`, or propose `/review <base>` once and wait
+  when it is `ask` (the default). Report its verdict unchanged. Skip when the
+  repo has its own review protocol (`review.enabled: false`). Review is
+  advisory and never blocks; the gates are the only failing check.
 ```
 
+- The trigger only fires on `[review] needed`: `ask` (default) proposes
+  `/review <base>` once, `auto` launches it. Passing `<base>` keeps `/review`
+  on the same diff `review-scope` measured.
 - New installs get it in the printed manual block.
 - Existing installs: paste the bullet into your `AGENTS.md` kit section. On
   upgrade the installer prints a note when `AGENTS.md` has no review trigger;

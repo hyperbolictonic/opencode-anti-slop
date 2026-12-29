@@ -291,10 +291,11 @@ container. If the page re-implemented a layout that exists, the
 **4. End-of-task gate.** The agent runs typecheck, lint, targeted tests, then
 the deterministic gates, then regenerates the index if it added shared
 exports. The installed `AGENTS.md` protocol also tells sessions to run
-`review-scope.mjs --base <base>` before marking a change complete and launch
-the `code-reviewer` subagent via `/review` when it says `[review] needed` (or
-`review.autonomy` is `auto`). That trigger is skipped when `review.enabled` is
-`false` (the repo has its own review protocol).
+`review-scope.mjs --base <base>` before marking a change complete. When it says
+`[review] needed`, they launch the `code-reviewer` subagent via `/review <base>`
+under `review.autonomy: "auto"`, or propose `/review <base>` once and wait under
+the default `ask`. That trigger is skipped when `review.enabled` is `false`
+(the repo has its own review protocol).
 
 **5. Commit and push.** The pre-commit hook checks the staged files; the
 pre-push hook runs the batched gate subset plus the project's

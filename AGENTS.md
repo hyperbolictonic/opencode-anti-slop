@@ -217,11 +217,12 @@ work inside a long chat re-sends everything for a small result.
   family (`find-reuse`, `eval-reuse`, `reuse-scope`, `upgrade-check`,
   `measure-context`) was ~430 more, which batching gates does not touch.
 - **Review trigger**: before marking a change set complete, run
-  `node scripts/anti-slop/review-scope.mjs --base <base>`; when it says
-  `[review] needed` (or `review.autonomy` is `auto`), launch the `code-reviewer`
-  subagent via `/review` and report its verdict unchanged. Skip when the repo has
-  its own review protocol (`review.enabled: false`). Review is advisory and never
-  blocks; the gates are the only failing check.
+  `node scripts/anti-slop/review-scope.mjs --base <base>`. When it says
+  `[review] needed`, launch the `code-reviewer` subagent via `/review <base>`
+  when `review.autonomy` is `auto`, or propose `/review <base>` once and wait
+  when it is `ask` (the default). Report its verdict unchanged. Skip when the
+  repo has its own review protocol (`review.enabled: false`). Review is advisory
+  and never blocks; the gates are the only failing check.
 - **A gate run needs a settled tree, and an upgrade needs one commit.** If the
   tree changes mid-run, `run-gates` records no verdict and says so: a red on a
   moving tree is a lie that costs a turn to disprove. Commit the kit files an

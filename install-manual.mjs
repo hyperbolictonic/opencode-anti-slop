@@ -41,10 +41,11 @@ const AGENTS_SECTION = `1. AGENTS.md — add:
      on an unchanged tree, and one batched command rather than ten.
    - Before marking a change complete: run
      \`node scripts/anti-slop/review-scope.mjs --base <base>\`. When it says
-     \`[review] needed\` (or \`review.autonomy\` is \`auto\`), launch the \`code-reviewer\`
-     subagent via \`/review\` and report its verdict unchanged. Skip when the repo has its
-     own review protocol (\`review.enabled: false\`). Review is advisory and never blocks;
-     the gates are the only failing check.
+     \`[review] needed\`, launch the \`code-reviewer\` subagent via \`/review <base>\` when
+     \`review.autonomy\` is \`auto\`, or propose \`/review <base>\` once and wait when it is
+     \`ask\` (the default). Report its verdict unchanged. Skip when the repo has its own
+     review protocol (\`review.enabled: false\`). Review is advisory and never blocks; the
+     gates are the only failing check.
    - After installing or upgrading the kit: load \`anti-slop-setup\` and canary the
      gates before trusting a green run; finish with
      \`node scripts/anti-slop/upgrade-check.mjs --doctor\`.
@@ -213,9 +214,10 @@ function reportMissingReview(target) {
     '[note] AGENTS.md has no review trigger, so sessions will not launch code-reviewer\n' +
       '       when review-scope says [review] needed. Add this line to your kit section:\n' +
       '       - Before marking a change complete: run `node scripts/anti-slop/review-scope.mjs --base <base>`.\n' +
-      '         When it says `[review] needed` (or `review.autonomy` is `auto`), launch the\n' +
-      '         `code-reviewer` subagent via `/review` and report its verdict unchanged.\n' +
-      '         Skip when the repo has its own review protocol (`review.enabled: false`).',
+      '         When it says `[review] needed`, launch the `code-reviewer` subagent via `/review <base>`\n' +
+      '         when `review.autonomy` is `auto`, or propose `/review <base>` once and wait when it is\n' +
+      '         `ask` (the default). Report its verdict unchanged. Skip when the repo has its own\n' +
+      '         review protocol (`review.enabled: false`).',
   );
 }
 
