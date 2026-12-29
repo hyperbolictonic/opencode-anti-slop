@@ -12,6 +12,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { RULES } from '../scripts/anti-slop/ui-rules.mjs';
+import { RULES as CHURN_RULES } from '../scripts/anti-slop/react-churn.mjs';
+import { starterConfig } from '../install-config.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const presetsDir = path.join(root, 'presets');
@@ -109,6 +111,25 @@ test('presets: the default preset arms the decidable UI rules at install', () =>
       `${rule.id} must ship as ${rule.id === 'ui.class-list-bulk' ? 'warn (advice)' : 'error (defect)'}`,
     );
   }
+});
+
+test('presets: default ships every React churn rule at warn and the starter config carries reactChurn', () => {
+  const manifest = JSON.parse(readFileSync(path.join(presetsDir, 'default', 'manifest.json'), 'utf8'));
+  const rules = manifest.config?.reactChurn?.rules ?? {};
+  const known = new Set(CHURN_RULES.map((rule) => rule.id));
+  for (const id of Object.keys(rules)) {
+    assert.ok(known.has(id), `default preset names unknown React churn rule "${id}"`);
+  }
+  for (const rule of CHURN_RULES) {
+    assert.equal(
+      rules[rule.id],
+      'warn',
+      `default preset must ship ${rule.id} as warn (candidate, not a day-one failure)`,
+    );
+  }
+  const starter = starterConfig(false);
+  assert.equal(starter.reactChurn?.src, 'src');
+  assert.deepEqual(starter.reactChurn?.rules, {});
 });
 
 test('presets: the default preset is stable and installs every kit skill', () => {

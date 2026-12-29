@@ -128,6 +128,22 @@ test('extractExports: attached docs flow through', () => {
   assert.equal(e.desc, 'Doubles a value.');
 });
 
+test('extractExports: re-exports are counted with aliases, from-clauses and docs', () => {
+  const src = [
+    '/** Rule table. */',
+    'export { RULES };',
+    '/** Severity. */',
+    'export { ruleSeverity as severity };',
+    '/** Rank. */',
+    "export { rank } from './rank.mjs';",
+  ].join('\n');
+  const found = extractExports(src, { includeReExports: true });
+  assert.deepEqual(found.map((e) => e.name).sort(), ['RULES', 'rank', 'severity']);
+  assert.equal(found.find((e) => e.name === 'RULES').desc, 'Rule table.');
+  assert.equal(found.find((e) => e.name === 'severity').desc, 'Severity.');
+  assert.deepEqual(extractExports(src), [], 'modularity export budget ignores re-exports');
+});
+
 // --- stripNoise / tokenize / lineOf -------------------------------------------
 
 test('stripNoise: removes comments, blanks strings, preserves newlines', () => {

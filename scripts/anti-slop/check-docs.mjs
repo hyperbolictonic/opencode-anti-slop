@@ -76,7 +76,7 @@ let filesWithExports = 0;
 for (const file of files) {
   let exports;
   try {
-    exports = extractExports(readFileSync(file.full, 'utf8'));
+    exports = extractExports(readFileSync(file.full, 'utf8'), { includeReExports: true });
   } catch {
     continue;
   }

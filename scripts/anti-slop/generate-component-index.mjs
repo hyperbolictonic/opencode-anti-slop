@@ -101,7 +101,7 @@ let missingDocs = 0;
 
 for (const file of filtered) {
   const source = readFileSync(file.full, 'utf8');
-  const exports = extractExports(source);
+  const exports = extractExports(source, { includeReExports: true });
   if (exports.length === 0) continue;
   const kind = classify(file.rel, exports);
   const lines = source.split('\n').length;

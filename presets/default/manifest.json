@@ -63,6 +63,18 @@
         "ui.min-w-0": "error",
         "ui.class-list-bulk": "warn"
       }
+    },
+    "reactChurn": {
+      "src": "src",
+      "rules": {
+        "react.fresh-store-selector": "warn",
+        "react.context-inline-value": "warn",
+        "react.memo-inline-prop": "warn",
+        "react.unstable-effect-dep": "warn",
+        "react.derived-collection-chain": "warn",
+        "react.unmemoized-heavy-list": "warn",
+        "react.derived-list-props": "warn"
+      }
     }
   }
 }

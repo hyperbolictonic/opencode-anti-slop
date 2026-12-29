@@ -164,6 +164,7 @@ non-zero — so this kit pairs model-level skills with deterministic gates:
 | Duplicated components, hooks, utils, server actions | duplicate gate (token-based clone detection) |
 | Re-spelled layout skeletons / design-system chrome in `className` | class-literal gate (normalised literal counting) |
 | Misused `useEffect`, premature `useMemo`/`useCallback`, Context abuse | `react-state-and-effects` skill |
+| Fresh identities at React boundaries and list churn: fresh store selectors, inline Provider values, inline props on `memo` children, unstable effect deps, derived collection chains, heavy non-memo `.map()` rows, derived allocations inside `.map()` callbacks | React churn gate (warn-first candidates; promote a rule and baseline to enforce) |
 | Monolithic files, god classes, oversized functions | modularity gate (size budgets) |
 | Splits that redistribute slop under new file names | `deslopping` skill: band map + redistribution test |
 | Undocumented shared exports, stale component inventory | docs gate + index generator |
@@ -553,6 +554,12 @@ scripts/anti-slop/
                                 firstPerKey) for the list-printing gates.
                                 Rendering only: never the scan, the severity,
                                 the arming line or the exit code.
+  rule-config.mjs               Shared rule-table plumbing: warn/error/off
+                                severity, rule-id validation and findings
+                                reporting, used by the UI and React churn gates.
+  rule-gate.mjs                 Shared runner for the rule-table gates: config
+                                and flag bootstrap, scan loop, arming state,
+                                baseline ratchet, reporting and exit contract.
   catalog-doc.mjs               Shared `--check` and write-guard for the two
                                 generated catalogs (docs/SURFACES.md,
                                 docs/AFFORDANCES.md): stale/missing fails with
@@ -701,6 +708,24 @@ scripts/anti-slop/
                                 rule is a small predicate over tags, class tokens
                                 and source text, plus the Tailwind family
                                 classifier used by the bulk-list advice.
+  check-react-churn.mjs         React churn gate: 7 warn-first rules for fresh
+                                references crossing store selectors, Context
+                                values, same-file memo children, effect deps and
+                                derived collection chains, plus heavy non-memo
+                                `.map()` rows and derived allocations inside
+                                `.map()` callbacks. Warn-first; baseline records
+                                error findings only. Missing/empty src reports
+                                [inert], not a green zero.
+  react-churn.mjs               Rule table behind check-react-churn: rule ids,
+                                summaries and candidate messages.
+  react-churn-scan.mjs          Zero-dependency lexical scanner for the churn
+                                rules: JSX-text-safe noise stripping, tag/
+                                attribute scan, balanced calls, fresh-kind
+                                classification, memo declarations (comparator-
+                                aware) and collection chains.
+  react-churn-list.mjs          List/JSX structure scan for the churn rules:
+                                inline `.map()` callbacks, same-file component
+                                bodies, JSX tag counts and derived declarations.
   check-chrome.mjs             Presentation contract: a dialog declares
                                 @chrome <role> (or custom(<reason>)) and the repo
                                 maps each role to the shell that must build it.
@@ -819,6 +844,7 @@ install-manual.mjs              Prints the steps that cannot be automated
 | Import gate (script) | Cycle detection + configurable `imports.deny` layer rules | Circular dependencies, domain logic importing transport |
 | Affordance gate (script) | Components implementing a drag, split, tab strip, modal or menu must own it via `@affordance`; one owner per capability | Two hand-rolled versions of the same gesture |
 | UI gate (script) | 14 source-decidable accessibility/interaction rules; the starter config ships them at `error` | Focus rings removed, `transition-all`, unlabeled icon buttons, blocked paste, disabled zoom, hardcoded locales |
+| React churn gate (script) | 7 warn-first reference/list-churn checks across selectors, Context, `memo` props, effect deps, derived collection chains, heavy non-memo `.map()` rows and per-row derived props; candidate report, not a profiler | Store selectors returning fresh arrays, inline Context values, inline props defeating `memo` (unless it has a custom comparator), unstable effect deps, render-time filter/map chains, heavy unmemoized list rows, per-row derived props |
 | Chrome gate (script) | A dialog declares `@chrome <role>`; `chrome.roles` maps each role to the shell that must build it | A second confirm dialog, a modal that bypasses the shared shell |
 | Git hooks (target repo) | pre-commit checks staged files only (modularity + docs); pre-push runs full gates | New violations and undocumented exports at commit time without blocking on legacy code |
 | ESLint (config, target repo) | `eslint-plugin-react-hooks`, React Compiler rules | Hook dependency errors, redundant memoization |
@@ -828,9 +854,9 @@ install-manual.mjs              Prints the steps that cannot be automated
 them, so "all gates passed" cannot hide a gate that judged nothing:
 
 ```text
-[gates] 12 gates: 7 armed (modularity, imports, docs, duplicates, encoding, docs-links, affordances),
-        5 inert (class-literals, surfaces, ui-guidelines, chrome, baseline-growth),
-        0 report-only, 0 skipped, 0 unknown in 2.7s (tree 3a3b7d1d).
+[gates] 13 gates: 7 armed (modularity, imports, docs, duplicates, encoding, docs-links, affordances),
+        6 inert (class-literals, surfaces, ui-guidelines, react-churn, chrome, baseline-growth),
+        0 report-only, 0 skipped, 0 unknown in 2.5s (tree 8722c254).
 ```
 
 `inert` means the gate had nothing it could judge: no JSX sources, no chrome
@@ -963,6 +989,37 @@ your tuning. Editor autocomplete:
   `--update-baseline` records current error counts so adoption needs no cleanup
   PR. Judgement rules and the MIT attribution (Vercel Web Interface Guidelines,
   pinned commit `434b7f9`) live in [docs/UI-REVIEW.md](docs/UI-REVIEW.md).
+- **`reactChurn`** - `src` (default `src`), `ignorePaths`, `heavyComponents`
+  (extra component names treated as heavy by `react.unmemoized-heavy-list`,
+  added to the built-in `Markdown`/`MarkdownRenderer`/`Mermaid`/`Chart`/
+  `A2uiSurface`/`VirtualList`/`CodeEditor` names) and `rules`: per-rule
+  severity for seven advisory React reference/list-churn checks (`warn`
+  default, `error` opts in, `off` disables): `react.fresh-store-selector`
+  (inline selector passed to `use*Store`/`useStore`/`useSelector` returns an
+  object/array literal, `?? []`/`?? {}` fallback or allocating call; `useShallow`
+  wrappers are skipped), `react.context-inline-value` (inline object/array/
+  callback as Provider/`*Context` value), `react.memo-inline-prop` (inline
+  object/array/callback/allocating prop on a `memo()` child declared in the
+  **same file**; a custom second-argument comparator is skipped because it
+  owns comparison, imported memo components are invisible), `react.unstable-
+  effect-dep` (inline object/array/callback/allocating call in `useEffect`/
+  `useLayoutEffect`/`useInsertionEffect` deps), `react.derived-collection-chain`
+  (two or more allocating collection calls chained outside `useMemo`/
+  `useCallback` in `.tsx`/`.jsx` files), `react.unmemoized-heavy-list` (an
+  inline `.map()` callback renders a same-file non-memo component with 4+ JSX
+  tags or a built-in/configured heavy component), and `react.derived-list-props`
+  (a derived allocation such as `.filter`/`.map`/`Object.values`/`new Set`
+  declared in or passed inline from an inline `.map()` callback to a row prop;
+  a same-file memo row with a custom comparator absorbs it). The starter config
+  and default preset ship all seven at `warn`, so a fresh install is
+  report-only for this gate; promote only the rules the repo has cleaned up.
+  Only `error` findings are baselined - running `--update-baseline` while every
+  rule is `warn` writes an empty `reactChurn` section, so promote first, then
+  snapshot. The scan is lexical (zero dependencies) and covers `.ts`, `.tsx`,
+  `.js`, `.jsx`; `ignorePaths` is a glob list, printed like the other gates.
+  This is a candidate report for lag/churn review, not proof of a slow render
+  and not a replacement for ESLint's hook rules or React Profiler measurements.
+  See [docs/UI-REVIEW.md](docs/UI-REVIEW.md).
 - **`chrome`** — the presentation contract for dialogs. `roles` maps a
   `@chrome <role>` declaration to the shell that must build it
   (`{ "confirm": { "shell": "components/ui/ConfirmDialog" } }`); `custom` can set
@@ -1185,15 +1242,15 @@ reported the file's first docblock. If you touch the scanners, `npm test` is
 not optional.
 
 ```sh
-npm test        # 528 tests: scanners, every gate, the installer, the presets
+npm test        # 552 tests: scanners, every gate, the installer, the presets
 npm run gates   # the kit runs its own gates on its own source
 npm run index   # regenerate the kit's own component index
 npm run context # measure what the kit costs in always-on context
 ```
 
 CI runs the tests and the self-gates on Node 20/22/24. The kit's own gate run
-reports 12 gates, 5 of them inert here (no JSX sources, no declared surfaces, no
-chrome contract, no baseline, no UI files under `scripts/anti-slop`) — printed
+reports 13 gates, 6 of them inert here (no JSX sources, no declared surfaces, no
+chrome contract, no baseline, and no UI or React source under `src`) — printed
 rather than counted as coverage.
 
 ## Security

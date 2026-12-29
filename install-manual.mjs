@@ -114,6 +114,10 @@ const WORKFLOW_SECTION = `3. ESLint: enable eslint-plugin-react-hooks (and the R
    The starter config sets 13 defect rules to "error"; ui.class-list-bulk stays "warn".
    Not applicable here?            set that rule to "off" in anti-slop.config.json
    Adopt an existing repo:         node scripts/anti-slop/check-ui-guidelines.mjs --update-baseline --dry-run
+   React churn (advisory):         node scripts/anti-slop/check-react-churn.mjs
+   The starter config ships seven reactChurn rules at "warn" (candidates, not a
+   mandate to memoize); point reactChurn.src at the UI directory. Promote the rules
+   that apply to "error" before --update-baseline (warn-only snapshots nothing).
    Vendored UI kit:  "uiGuidelines": { "ignorePaths": ["**/components/ui/**"] } (shadcn's own dir is auto-detected)
    Existing repo with untagged dialogs? Grandfather them once:
    node scripts/anti-slop/check-surfaces.mjs --update-baseline

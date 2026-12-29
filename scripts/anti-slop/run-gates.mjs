@@ -43,6 +43,7 @@ export const GATES = [
   { name: 'surfaces', script: 'check-surfaces.mjs' },
   { name: 'affordances', script: 'check-affordances.mjs' },
   { name: 'ui-guidelines', script: 'check-ui-guidelines.mjs' },
+  { name: 'react-churn', script: 'check-react-churn.mjs' },
   { name: 'chrome', script: 'check-chrome.mjs' },
   { name: 'baseline-growth', script: 'check-baseline-growth.mjs' },
 ];

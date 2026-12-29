@@ -11,12 +11,19 @@ the end state is evidence, not a checklist.
 
 ## 1. Detect the stack, and name the inert gates
 
-The component gates are JSX-only (`class-literals`, `surfaces`, `affordances`);
-`chrome` needs a contract and `baseline-growth` needs a baseline. On a backend
-or vanilla-HTML repo they cannot fail. Say so before enabling them - a gate
-that scans nothing is not coverage, and removing it hides that later.
+The component gates are JSX-only (`class-literals`, `surfaces`, `affordances`,
+`react-churn`); `chrome` needs a contract and `baseline-growth` needs a baseline.
+On a backend or vanilla-HTML repo they cannot fail. Say so before enabling
+them - a gate that scans nothing is not coverage, and removing it hides that
+later.
 
-- Point `uiGuidelines.src` at the real UI directory, not the default `src`.
+- Point `uiGuidelines.src` and `reactChurn.src` at the real UI directory, not
+  the default `src`.
+- `react-churn` ships all seven rules at `warn` (advisory candidates, not a
+  mandate to `useMemo` everything). Leave them at `warn` to read candidates,
+  promote the ones that apply to `error`, then baseline those; baseline only
+  records `error` findings, so running `--update-baseline` while every rule is
+  `warn` snapshots nothing.
 - Leave inert gates enabled: they cost milliseconds and arm themselves the day
   a `.tsx` appears.
 - The starter config ships the thirteen defect-shaped UI rules at `error` and

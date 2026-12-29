@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 54 files, 243 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 60 files, 285 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (243)
+## Modules (285)
 
 | File | Export | When to use |
 |---|---|---|
@@ -45,6 +45,11 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/check-affordances.mjs` | `extractAffordances` | Every `@affordance` declaration in one file, with its line. |
 | `anti-slop/check-affordances.mjs` | `collectAffordances` | Every declared owner and every untagged implementation under `srcAbs`, plus |
 | `anti-slop/check-affordances.mjs` | `findCollisions` | Capabilities declared by more than one file, with all the claimants. |
+| `anti-slop/check-affordances.mjs` | `SIGNATURES` | Signatures and policy helpers live in affordance-policy.mjs; re-exported for the command API. |
+| `anti-slop/check-affordances.mjs` | `signaturesIn` | Signatures and policy helpers live in affordance-policy.mjs; re-exported for the command API. |
+| `anti-slop/check-affordances.mjs` | `newSignatures` | Signatures and policy helpers live in affordance-policy.mjs; re-exported for the command API. |
+| `anti-slop/check-affordances.mjs` | `untagged` | Signatures and policy helpers live in affordance-policy.mjs; re-exported for the command API. |
+| `anti-slop/check-affordances.mjs` | `ownerViolations` | Signatures and policy helpers live in affordance-policy.mjs; re-exported for the command API. |
 | `anti-slop/check-chrome.mjs` | `parseChromeTag` | Read `@chrome <role>` or `@chrome custom(<reason>)` from a file. Returns |
 | `anti-slop/check-chrome.mjs` | `chromeSeverity` | Severity for one rule; anything unrecognised keeps the rule's default. |
 | `anti-slop/check-chrome.mjs` | `analyseChromeFile` | Check one file against the contract. `required` is decided by the caller |
@@ -65,12 +70,17 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/check-imports.mjs` | `resolveSpecifier` | Resolve an import specifier to a file inside `root`; null for packages/misses. |
 | `anti-slop/check-imports.mjs` | `buildImportGraph` | Build the internal import graph: relFile -> Set<relFile> (relative and aliased imports). |
 | `anti-slop/check-imports.mjs` | `findCycles` | Find circular dependencies. Returns each cycle once, as a chain |
+| `anti-slop/check-surfaces.mjs` | `collectSurfaces` | Surface records and catalog collection, re-exported so the gate stays the entry point. |
+| `anti-slop/check-surfaces.mjs` | `extractSurfaces` | Surface records and catalog collection, re-exported so the gate stays the entry point. |
+| `anti-slop/check-surfaces.mjs` | `jobTokens` | Surface ranking helpers, re-exported so the gate stays the entry point. |
+| `anti-slop/check-surfaces.mjs` | `rankSurfaces` | Surface ranking helpers, re-exported so the gate stays the entry point. |
 | `anti-slop/check-ui-guidelines.mjs` | `detect` | Every finding in one source, with the rule id attached. |
-| `anti-slop/check-ui-guidelines.mjs` | `ruleSeverity` | Severity for one rule; anything unrecognised falls back to warn. |
 | `anti-slop/check-ui-guidelines.mjs` | `validateRules` | Config problems a typo would otherwise hide: an unknown rule id (disabled |
 | `anti-slop/check-ui-guidelines.mjs` | `applySeverity` | Apply config severities; `off` rules are skipped, default is warn. |
 | `anti-slop/check-ui-guidelines.mjs` | `collectFindings` | All findings under a scan root, with severities applied. |
 | `anti-slop/check-ui-guidelines.mjs` | `vendorIgnorePaths` | Vendor roots detected from a marker, never guessed from a folder name. |
+| `anti-slop/check-ui-guidelines.mjs` | `RULES` | The rule table lives in ui-rules.mjs; re-exported so the gate stays the entry point. |
+| `anti-slop/check-ui-guidelines.mjs` | `ruleSeverity` | Severity for one rule; anything unrecognised falls back to warn. |
 | `anti-slop/claims.mjs` | `normaliseClaimPath` | Slash-normalised, `./`-stripped, trailing-slash-free path. |
 | `anti-slop/claims.mjs` | `claimMatchesPath` | True when a claimed path covers a file: an exact file, a directory, or a glob. |
 | `anti-slop/claims.mjs` | `loadClaims` | Live claims under `root`. Expired entries are skipped silently (a crashed |
@@ -153,6 +163,27 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/measure-context.mjs` | `renderBlock` | The generated markdown block, markers included. |
 | `anti-slop/measure-context.mjs` | `writeContextBlock` | Rewrite the generated block in `file`, leaving the prose around it alone. |
 | `anti-slop/measure-context.mjs` | `blockMatches` | True when the block in `file` already matches `report` (the CI check). |
+| `anti-slop/react-churn-list.mjs` | `isComponentTagName` | True for JSX component convention names (uppercase or dotted member). |
+| `anti-slop/react-churn-list.mjs` | `mapCallbacks` | Inline `.map()` callbacks with their receiver and body interior range. |
+| `anti-slop/react-churn-list.mjs` | `componentBodies` | Same-file component declarations mapped to their body interior range. |
+| `anti-slop/react-churn-list.mjs` | `tagsInRange` | JSX-looking opening tags inside `range`. A tag immediately after an |
+| `anti-slop/react-churn-list.mjs` | `derivedDeclarations` | Top-level `const`/`let`/`var` declarations inside a callback body whose |
+| `anti-slop/react-churn-scan.mjs` | `matching` | Index of the matching closing bracket for `openIdx`, or -1. |
+| `anti-slop/react-churn-scan.mjs` | `bracketDelta` | Bracket nesting delta for one character. |
+| `anti-slop/react-churn-scan.mjs` | `stripForScan` | Remove comments and blank code-string contents while keeping newlines. |
+| `anti-slop/react-churn-scan.mjs` | `trimRange` | Trimmed range `{ start, end, text }` inside `code`. |
+| `anti-slop/react-churn-scan.mjs` | `splitTopLevel` | Split `code[start, end)` on top-level commas, returning trimmed ranges. |
+| `anti-slop/react-churn-scan.mjs` | `freshKind` | Classify an expression that creates a fresh reference: `object literal`, |
+| `anti-slop/react-churn-scan.mjs` | `derivedKind` | Name of a derived collection allocation (`filter()`, `values()`, `Set()`), |
+| `anti-slop/react-churn-scan.mjs` | `scanTags` | JSX opening tags with their attributes. Handles quoted, braced and spread |
+| `anti-slop/react-churn-scan.mjs` | `findMemoDeclarations` | Same-file `memo(...)`/`React.memo(...)` declarations mapped to whether they |
+| `anti-slop/react-churn-scan.mjs` | `topLevelArrow` | Index of the first top-level `=>` in `text`, or -1. |
+| `anti-slop/react-churn-scan.mjs` | `storeSelectorExpressions` | Inline selector expressions passed to `use*Store`, `useStore` or |
+| `anti-slop/react-churn-scan.mjs` | `effectDependencyExpressions` | Dependency expressions in `useEffect`/`useLayoutEffect`/`useInsertionEffect` |
+| `anti-slop/react-churn-scan.mjs` | `collectionChains` | Chains of two or more allocating collection calls outside `useMemo` or |
+| `anti-slop/react-churn.mjs` | `detect` | Every finding in one source, with the rule id attached and deterministic |
+| `anti-slop/react-churn.mjs` | `DEFAULT_HEAVY_COMPONENTS` | Built-in heavy components; `reactChurn.heavyComponents` adds repo names. |
+| `anti-slop/react-churn.mjs` | `RULES` | Rule table. Each check returns [{ line, message }] for one scanned source. |
 | `anti-slop/reuse-arms.mjs` | `hybridOrdering` | The hybrid ordering: embeddings choose the pool (recall), the lexical + usage |
 | `anti-slop/reuse-arms.mjs` | `unionPool` | Merge two candidate lists, first occurrence first (lexical before embeddings). |
 | `anti-slop/reuse-arms.mjs` | `sourceExcerptReader` | A cached reader for source excerpts, used by the `code` and `both` embedding |
@@ -191,6 +222,17 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/review-scope.mjs` | `resolveBase` | The merge-base with the mainline, falling back to the parent commit. |
 | `anti-slop/review-scope.mjs` | `changedFiles` | Changed files and line counts between base and the working tree (so |
 | `anti-slop/review-scope.mjs` | `reviewDecision` | Decide whether a review is warranted. Pure: no printing, no exit. |
+| `anti-slop/rule-config.mjs` | `ruleGateArgs` | Shared CLI bootstrap for the rule-table gates: flags + baseline validation. |
+| `anti-slop/rule-config.mjs` | `printRuleList` | Print one `id<TAB>summary` row per rule for `--list`. |
+| `anti-slop/rule-config.mjs` | `isMainModule` | True when this module is the process entry point, not an imported library. |
+| `anti-slop/rule-config.mjs` | `ruleSeverity` | Severity for one rule; anything unrecognised falls back to warn. |
+| `anti-slop/rule-config.mjs` | `validateRuleConfig` | Find unknown rule ids and bad severities before a gate runs. |
+| `anti-slop/rule-config.mjs` | `applyRuleSeverity` | Apply config severities; `off` rules are skipped, default is warn. |
+| `anti-slop/rule-config.mjs` | `reportRuleConfigWarnings` | Print unknown-rule and bad-severity warnings for one config section. |
+| `anti-slop/rule-config.mjs` | `reportRuleFindings` | One line per finding, or one summary row per rule with its count and first |
+| `anti-slop/rule-config.mjs` | `SEVERITIES` | Valid per-rule severities. |
+| `anti-slop/rule-gate.mjs` | `collectRuleFindings` | Collect findings from every scanned file under `srcAbs`, applying ignore |
+| `anti-slop/rule-gate.mjs` | `runRuleGate` | Run one rule-table gate end to end. The gate supplies its rule table, |
 | `anti-slop/run-gates.mjs` | `stagedFiles` | Files the pre-commit hook checks: staged code, excluding the vendored kit. |
 | `anti-slop/run-gates.mjs` | `extraGates` | Repo-owned gates from `anti-slop.config.json` `gates.extra`: |
 | `anti-slop/run-gates.mjs` | `treeHash` | A fingerprint of what the gates would read: HEAD, the status/diff of tracked |

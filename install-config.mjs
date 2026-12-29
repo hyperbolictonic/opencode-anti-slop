@@ -19,6 +19,7 @@ export function starterConfig(wantReviewer) {
     imports: { deny: [] },
     affordances: { src: 'src', reportPath: 'docs/AFFORDANCES.md', allow: [] },
     uiGuidelines: { src: 'src', rules: {} },
+    reactChurn: { src: 'src', rules: {} },
     review: { enabled: wantReviewer },
   };
 }

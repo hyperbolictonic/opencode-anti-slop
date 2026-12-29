@@ -2,7 +2,7 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-54 modules, 243 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
+60 modules, 285 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
 
 | Module | Exports |
 |---|---|
@@ -11,13 +11,14 @@
 | `anti-slop/arming.mjs` | 5: reportArming, parseArming, classifyGate, armingSummary, ARMING_STATES |
 | `anti-slop/baseline.mjs` | 11: loadBaseline, saveBaseline, compareCounts, compareKindCounts, compareSets, baselineTotals, baselineDelta, validateBaselineArgs, … (11) |
 | `anti-slop/catalog-doc.mjs` | 4: sameCatalog, catalogRowCount, checkCatalog, guardEmptyWrite |
-| `anti-slop/check-affordances.mjs` | 3: extractAffordances, collectAffordances, findCollisions |
+| `anti-slop/check-affordances.mjs` | 8: extractAffordances, collectAffordances, findCollisions, SIGNATURES, signaturesIn, newSignatures, untagged, ownerViolations |
 | `anti-slop/check-chrome.mjs` | 4: parseChromeTag, chromeSeverity, analyseChromeFile, CHROME_RULES |
 | `anti-slop/check-class-literals.mjs` | 2: normaliseClassList, extractClassLiterals |
 | `anti-slop/check-docs-links.mjs` | 5: repoMarkdownFiles, githubSlug, headingSlugs, extractLinks, checkMarkdown |
 | `anti-slop/check-encoding.mjs` | 5: isSuspectMojibake, hasCorruptionMarkers, utf8ToCp1252String, repairDoubleEncodedUtf8, hasUtf8Bom |
 | `anti-slop/check-imports.mjs` | 4: loadAliases, resolveSpecifier, buildImportGraph, findCycles |
-| `anti-slop/check-ui-guidelines.mjs` | 6: detect, ruleSeverity, validateRules, applySeverity, collectFindings, vendorIgnorePaths |
+| `anti-slop/check-surfaces.mjs` | 4: collectSurfaces, extractSurfaces, jobTokens, rankSurfaces |
+| `anti-slop/check-ui-guidelines.mjs` | 7: detect, validateRules, applySeverity, collectFindings, vendorIgnorePaths, RULES, ruleSeverity |
 | `anti-slop/claims.mjs` | 7: normaliseClaimPath, claimMatchesPath, loadClaims, claimsTouching, formatClaim, CLAIMS_DIR, CLAIMS_VERSION |
 | `anti-slop/cli.mjs` | 10: parseFlags, bootstrapGate, collectPathFiles, toScanRelative, resolveScanTarget, gateArgs, outputMode, applyIgnorePaths, … (10) |
 | `anti-slop/config.mjs` | 4: scanExtensions, embeddingOptions, loadConfig, EMBEDDING_CONFIG_DEFAULTS |
@@ -31,6 +32,9 @@
 | `anti-slop/gate-report.mjs` | 4: capRows, printHidden, firstPerKey, HIDDEN_HINT |
 | `anti-slop/lib.mjs` | 17: isGenerated, walk, stripNoise, stripComments, tokenize, lineOf, parseLimitExceptions, isControlFlow, … (17) |
 | `anti-slop/measure-context.mjs` | 6: estimateTokens, parseFrontmatter, collectContext, renderBlock, writeContextBlock, blockMatches |
+| `anti-slop/react-churn-list.mjs` | 5: isComponentTagName, mapCallbacks, componentBodies, tagsInRange, derivedDeclarations |
+| `anti-slop/react-churn-scan.mjs` | 13: matching, bracketDelta, stripForScan, trimRange, splitTopLevel, freshKind, derivedKind, scanTags, … (13) |
+| `anti-slop/react-churn.mjs` | 3: detect, DEFAULT_HEAVY_COMPONENTS, RULES |
 | `anti-slop/reuse-arms.mjs` | 5: hybridOrdering, unionPool, sourceExcerptReader, measureArms, EMBEDDING_TEXT_MODES |
 | `anti-slop/reuse-decision.mjs` | 12: decisionKey, cachedDecision, loadReuseConfig, resolveOpencode, buildDecisionBody, buildHttpBody, askOpencode, parseDecision, … (12) |
 | `anti-slop/reuse-registry.mjs` | 4: buildRegistry, noSourceWarning, rankReuse, shortlist |
@@ -38,6 +42,8 @@
 | `anti-slop/reuse-scoring.mjs` | 4: acceptedIds, unresolvedLabels, scoreRanking, combineScores |
 | `anti-slop/reuse-usage.mjs` | 5: parseImports, parseReExports, isWired, buildUsage, usageFor |
 | `anti-slop/review-scope.mjs` | 3: resolveBase, changedFiles, reviewDecision |
+| `anti-slop/rule-config.mjs` | 9: ruleGateArgs, printRuleList, isMainModule, ruleSeverity, validateRuleConfig, applyRuleSeverity, reportRuleConfigWarnings, reportRuleFindings, … (9) |
+| `anti-slop/rule-gate.mjs` | 2: collectRuleFindings, runRuleGate |
 | `anti-slop/run-gates.mjs` | 5: stagedFiles, extraGates, treeHash, gatesDecision, GATES |
 | `anti-slop/run-project-checks.mjs` | 3: detectPackageManager, typecheckCommand, cleanGitEnv |
 | `anti-slop/scan-untrusted.mjs` | 4: scanText, summarise, SEVERITY_ORDER, RULES |
