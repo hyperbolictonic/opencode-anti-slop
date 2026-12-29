@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 60 files, 274 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 60 files, 285 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (274)
+## Modules (285)
 
 | File | Export | When to use |
 |---|---|---|
@@ -45,6 +45,11 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/check-affordances.mjs` | `extractAffordances` | Every `@affordance` declaration in one file, with its line. |
 | `anti-slop/check-affordances.mjs` | `collectAffordances` | Every declared owner and every untagged implementation under `srcAbs`, plus |
 | `anti-slop/check-affordances.mjs` | `findCollisions` | Capabilities declared by more than one file, with all the claimants. |
+| `anti-slop/check-affordances.mjs` | `SIGNATURES` | Signatures and policy helpers live in affordance-policy.mjs; re-exported for the command API. |
+| `anti-slop/check-affordances.mjs` | `signaturesIn` | Signatures and policy helpers live in affordance-policy.mjs; re-exported for the command API. |
+| `anti-slop/check-affordances.mjs` | `newSignatures` | Signatures and policy helpers live in affordance-policy.mjs; re-exported for the command API. |
+| `anti-slop/check-affordances.mjs` | `untagged` | Signatures and policy helpers live in affordance-policy.mjs; re-exported for the command API. |
+| `anti-slop/check-affordances.mjs` | `ownerViolations` | Signatures and policy helpers live in affordance-policy.mjs; re-exported for the command API. |
 | `anti-slop/check-chrome.mjs` | `parseChromeTag` | Read `@chrome <role>` or `@chrome custom(<reason>)` from a file. Returns |
 | `anti-slop/check-chrome.mjs` | `chromeSeverity` | Severity for one rule; anything unrecognised keeps the rule's default. |
 | `anti-slop/check-chrome.mjs` | `analyseChromeFile` | Check one file against the contract. `required` is decided by the caller |
@@ -65,11 +70,17 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/check-imports.mjs` | `resolveSpecifier` | Resolve an import specifier to a file inside `root`; null for packages/misses. |
 | `anti-slop/check-imports.mjs` | `buildImportGraph` | Build the internal import graph: relFile -> Set<relFile> (relative and aliased imports). |
 | `anti-slop/check-imports.mjs` | `findCycles` | Find circular dependencies. Returns each cycle once, as a chain |
+| `anti-slop/check-surfaces.mjs` | `collectSurfaces` | Surface records and catalog collection, re-exported so the gate stays the entry point. |
+| `anti-slop/check-surfaces.mjs` | `extractSurfaces` | Surface records and catalog collection, re-exported so the gate stays the entry point. |
+| `anti-slop/check-surfaces.mjs` | `jobTokens` | Surface ranking helpers, re-exported so the gate stays the entry point. |
+| `anti-slop/check-surfaces.mjs` | `rankSurfaces` | Surface ranking helpers, re-exported so the gate stays the entry point. |
 | `anti-slop/check-ui-guidelines.mjs` | `detect` | Every finding in one source, with the rule id attached. |
 | `anti-slop/check-ui-guidelines.mjs` | `validateRules` | Config problems a typo would otherwise hide: an unknown rule id (disabled |
 | `anti-slop/check-ui-guidelines.mjs` | `applySeverity` | Apply config severities; `off` rules are skipped, default is warn. |
 | `anti-slop/check-ui-guidelines.mjs` | `collectFindings` | All findings under a scan root, with severities applied. |
 | `anti-slop/check-ui-guidelines.mjs` | `vendorIgnorePaths` | Vendor roots detected from a marker, never guessed from a folder name. |
+| `anti-slop/check-ui-guidelines.mjs` | `RULES` | The rule table lives in ui-rules.mjs; re-exported so the gate stays the entry point. |
+| `anti-slop/check-ui-guidelines.mjs` | `ruleSeverity` | Severity for one rule; anything unrecognised falls back to warn. |
 | `anti-slop/claims.mjs` | `normaliseClaimPath` | Slash-normalised, `./`-stripped, trailing-slash-free path. |
 | `anti-slop/claims.mjs` | `claimMatchesPath` | True when a claimed path covers a file: an exact file, a directory, or a glob. |
 | `anti-slop/claims.mjs` | `loadClaims` | Live claims under `root`. Expired entries are skipped silently (a crashed |

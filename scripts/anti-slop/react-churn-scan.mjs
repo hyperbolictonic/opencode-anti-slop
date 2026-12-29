@@ -44,14 +44,14 @@ export function bracketDelta(c) {
   return 0;
 }
 
-/** Visit each index while at bracket depth 0; stop when `visit` returns truthy. */
+/** Visit each index while at bracket depth 0; stop when `visit` returns a hit (index 0 included). */
 function topLevelScan(text, visit) {
   let depth = 0;
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
     if (depth === 0) {
       const hit = visit(i, c);
-      if (hit) return hit;
+      if (hit || hit === 0) return hit;
     }
     depth += bracketDelta(c);
   }
@@ -175,6 +175,7 @@ function chainResult(expr, hit) {
     let j = close + 1;
     while (j < expr.length && /\s/.test(expr[j])) j++;
     if (expr[j] === '?') j++;
+    if (expr[j] === '[') return null; // element access collapses the fresh collection
     if (expr[j] !== '.') break;
     j++;
     while (j < expr.length && /\s/.test(expr[j])) j++;

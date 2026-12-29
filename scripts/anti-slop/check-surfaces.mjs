@@ -46,10 +46,10 @@ import { loadReuseConfig } from './reuse-decision.mjs';
 import { reportArming } from './arming.mjs';
 import { checkCatalog, guardEmptyWrite } from './catalog-doc.mjs';
 
-// The parsing and ranking live in their own modules, but downstream scripts
-// (and this kit's reuse registry) import them from the gate entry point, so the
-// names stay reachable here.
+/** Surface records and catalog collection, re-exported so the gate stays the entry point. */
 export { collectSurfaces, extractSurfaces } from './surface-extract.mjs';
+
+/** Surface ranking helpers, re-exported so the gate stays the entry point. */
 export { jobTokens, rankSurfaces } from './surface-rank.mjs';
 
 /** The catalog markdown next to the component index, as a string. */

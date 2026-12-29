@@ -300,9 +300,12 @@ export function jsdocBefore(source, idx) {
 
 /**
  * Extract exported declarations from source: [{ name, kind, index, desc }].
- * `desc` is the JSDoc first line (null when undocumented).
+ * `desc` is the JSDoc first line (null when undocumented). Re-exports (`export
+ * { a }`) are included only with `includeReExports` — the docs/index inventory
+ * wants them, the modularity export budget deliberately counts declared exports
+ * only so a barrel is not a violation.
  */
-export function extractExports(source) {
+export function extractExports(source, { includeReExports = false } = {}) {
   const found = [];
   const add = (name, kind, index, isDefault) => {
     if (name && !found.some((e) => e.name === name)) {
@@ -321,6 +324,17 @@ export function extractExports(source) {
   }
   for (const m of source.matchAll(/export\s+(?:type|interface)\s+([A-Za-z0-9_$]+)/g)) {
     add(m[1], 'type', m.index, false);
+  }
+  if (includeReExports) {
+    for (const m of source.matchAll(/^[ \t]*export\s*\{([^}]*)\}/gm)) {
+      for (const part of m[1].split(',')) {
+        const piece = part.trim().replace(/^type\s+/, '');
+        if (!piece) continue;
+        const alias = /\bas\s+([A-Za-z0-9_$]+)$/.exec(piece);
+        const name = alias ? alias[1] : piece;
+        if (/^[A-Za-z0-9_$]+$/.test(name)) add(name, 'value', m.index, false);
+      }
+    }
   }
   if (/export\s+default\s+(?!function|class|const)/.test(source)) {
     add('default', 'default', source.length, true);

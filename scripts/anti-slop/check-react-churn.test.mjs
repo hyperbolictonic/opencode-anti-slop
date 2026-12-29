@@ -42,6 +42,7 @@ test('react.fresh-store-selector: fresh arrays, objects and fallbacks fail; safe
     'const items = useStore((s) => s.items);',
     'const one = useStore((s) => s.items.find((x) => x.id === id));',
     'const count = useStore((s) => s.items.filter((x) => x.ok).length);',
+    'const first = useStore((s) => s.items.filter((x) => x.ok)[0]);',
     'const joined = useStore((s) => s.items.filter((x) => x.ok).join(","));',
     'const ok = useSelector((state) => state.items.some((x) => x.ok));',
     'const items = useStore(useShallow((s) => s.items.filter((x) => x.ok)));',
@@ -131,6 +132,11 @@ test('react.unmemoized-heavy-list: heavy non-memo rows fail; memo, light and con
   const heavy = detect(heavyRow, 'List.tsx')[0];
   assert.match(heavy.message, /`items\.map` renders non-memo component `HeavyRow` \(5 JSX tags\)/);
   assert.equal(heavy.line, 13);
+
+  const noSpaceArrow = heavyRow
+    .replace('function HeavyRow({ item }) {', 'const HeavyRow = (props)=>{')
+    .replace('\n}\nexport function List', '\n};\nexport function List');
+  assert.deepEqual(ids(noSpaceArrow), ['react.unmemoized-heavy-list'], 'arrow at index 0 of the window');
 
   const memoRow = heavyRow
     .replace('function HeavyRow(', 'const HeavyRow = memo(function HeavyRow(')
