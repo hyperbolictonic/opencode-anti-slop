@@ -29,7 +29,7 @@ export function scanExtensions(config) {
   return null;
 }
 
-const KNOWN_SECTIONS = new Set(['duplicates', 'modularity', 'docs', 'imports', 'classLiterals', 'encoding', 'review', 'scan', 'surfaces', 'affordances', 'uiGuidelines', 'chrome', 'reuse', 'gates', 'output', '$schema', '_comment']);
+const KNOWN_SECTIONS = new Set(['duplicates', 'modularity', 'docs', 'imports', 'classLiterals', 'encoding', 'review', 'scan', 'surfaces', 'affordances', 'uiGuidelines', 'reactChurn', 'chrome', 'reuse', 'gates', 'output', '$schema', '_comment']);
 
 /** Keys each section accepts. Anything else is a typo or an attempt to tune
  * the gate away; either way it must not be ignored silently. */
@@ -45,6 +45,7 @@ const KNOWN_SECTION_KEYS = {
   surfaces: new Set(['src', 'reportPath']),
   affordances: new Set(['src', 'reportPath', 'allow', 'primitiveImports', 'controlOwners']),
   uiGuidelines: new Set(['src', 'rules', 'ignorePaths', 'bulkClassTokens']),
+  reactChurn: new Set(['src', 'rules', 'ignorePaths']),
   chrome: new Set(['src', 'primitive', 'roles', 'require', 'ignore', 'rules', 'shellStructure']),
   reuse: new Set(['src', 'candidates', 'decisionModels', 'guruModels', 'endpoint', 'apiKeyEnv', 'apiKey', 'enabled', 'autonomy', 'embedding']),
   gates: new Set(['extra', 'allowSkips']),
@@ -123,6 +124,15 @@ function validateEmbedding(embedding, warns) {
   }
 }
 
+/** `reactChurn.rules` is a rule-id -> severity map; anything else is a typo. */
+function validateChurnRules(churn, warns) {
+  const rules = churn?.rules;
+  if (rules === undefined) return;
+  if (!rules || typeof rules !== 'object' || Array.isArray(rules)) {
+    warns.push('reactChurn.rules must be an object mapping rule ids to warn|error|off');
+  }
+}
+
 /** Type and enum checks per key: a wrong type warns instead of silently
  * falling back - the section-level counterpart to the unknown-key pass. */
 function validateKeyTypes(parsed, warns) {
@@ -161,6 +171,8 @@ function validateKeyTypes(parsed, warns) {
   arr('docs', 'ignorePaths');
   arr('uiGuidelines', 'ignorePaths');
   num('uiGuidelines', 'bulkClassTokens');
+  arr('reactChurn', 'ignorePaths');
+  validateChurnRules(parsed.reactChurn, warns);
   arr('affordances', 'primitiveImports');
   const controlOwners = parsed.affordances?.controlOwners;
   if (

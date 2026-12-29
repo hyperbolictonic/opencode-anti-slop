@@ -78,6 +78,31 @@ Project-defined `@utility`, `@layer` and CSS-module classes are indexed by the
 reuse registry, so `find-reuse "<job>"` returns them and the answer is "extend
 this utility", not "write the list again".
 
+## React churn gate (`check-react-churn.mjs`)
+
+Reference churn is the narrow overlap ESLint does not decide: a fresh identity
+crossing a boundary that compares by reference. The gate is a **warn-first
+candidate report**, not a render profiler and not proof that a component is
+slow:
+
+| Rule | What it flags | Scope / limit |
+|---|---|---|
+| `react.fresh-store-selector` | Inline selector passed to `use*Store`, `useStore` or `useSelector` returns an object/array literal, `?? []`/`?? {}` fallback or an allocating call (`.filter`, `.map`, `.slice`, etc.) | Inline selectors only; `useShallow` wrappers are skipped; `.find`, booleans and terminal chains like `.length`/`.join` pass |
+| `react.context-inline-value` | `<X.Provider value={...}>` or `<XContext value={...}>` with an inline object, array or callback | A named memoized value passes |
+| `react.memo-inline-prop` | Inline object/array/callback/allocating prop on a `memo()` child | **Same-file** `memo()` declarations only; imported memo components are invisible |
+| `react.unstable-effect-dep` | `useEffect`/`useLayoutEffect`/`useInsertionEffect` dependency array contains an inline object, array, callback or allocating call | Identifier/local aliases are not followed |
+| `react.derived-collection-chain` | Two or more allocating collection calls chained outside `useMemo`/`useCallback` | `.tsx`/`.jsx` files only; advisory candidate |
+
+Every rule defaults to `warn` in the gate and in the default preset. Only
+`error` findings fail, and `--update-baseline` records error findings only:
+with all rules at `warn` it writes an empty `reactChurn` section, so a repo
+should promote the rules it wants to enforce first, then snapshot. The lexical
+scan is deliberately limited (see the scope column), reports missing/empty
+sources as `[inert]`, and never auto-fixes. It tells a reviewer where reference
+churn is plausible; use the React Profiler, render counts or long-task sampling
+to decide whether a candidate is actually hot, and keep the `useMemo is
+allowed only at a real boundary` guidance in `react-state-and-effects`.
+
 ## Advisory checklist (not the gate)
 
 Typography and layout — `text-wrap: balance`, heading hierarchy, safe areas,
@@ -92,9 +117,10 @@ versus `…`). With a label catalogue configured, copy checks become high-precis
 without one they are judgement.
 
 Data flow and rendering — derived state, effects that should be events,
-waterfall fetches. **Delegate to ESLint** (`eslint-plugin-react-hooks`, the React
-Compiler lint) rather than duplicating them here. The kit ships no second linter
-on purpose.
+waterfall fetches. **Delegate hook correctness to ESLint**
+(`eslint-plugin-react-hooks`, the React Compiler lint) rather than duplicating
+it here; the kit ships no second general-purpose linter on purpose. Use the
+React churn gate above as a candidate list, not as a mandate to memoize.
 
 Framework-specific performance — Next.js/RSC, bundle splitting, barrel-file
 avoidance. Out of scope: the kit is framework-agnostic, and it generates

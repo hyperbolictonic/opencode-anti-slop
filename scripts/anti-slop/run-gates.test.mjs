@@ -31,6 +31,25 @@ test('GATES: full-tree docs and modularity are excluded from the hook subset', (
   assert.ok(hookGates.includes('encoding'));
 });
 
+test('GATES: react-churn reports inert when its own src root is missing', () => {
+  const { dir } = tempRepo({
+    'src/a.ts': 'const a = 1;\nvoid a;\n',
+    'anti-slop.config.json': JSON.stringify({ reactChurn: { src: 'missing-ui' } }),
+  });
+  try {
+    const run = spawnSync(
+      process.execPath,
+      [path.join(HERE, 'run-gates.mjs'), '--force', '--json'],
+      { cwd: dir, encoding: 'utf8' },
+    );
+    assert.equal(run.status, 0, `${run.stdout}\n${run.stderr}`);
+    const payload = JSON.parse(run.stdout.trim().split('\n').pop());
+    assert.equal(payload.arming['react-churn']?.state, 'inert');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('extra gates: an allowlisted skip keeps the batch green and is counted', () => {
   // The setup skill tells repo-owned gates to print [skip] and exit 3 when they
   // decline to run. That skip is accepted only when the repo says so.

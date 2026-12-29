@@ -475,6 +475,35 @@
         }
       }
     },
+    "reactChurn": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Advisory React reference-churn checks: fresh identities crossing a boundary that compares by reference (store selector, Context value, same-file memo child prop, effect dependency) plus derived collection chains outside useMemo. Every rule defaults to warn in the gate and in the default preset; promote a rule to error once the repo is clean and baselined. Only error findings are recorded by --update-baseline. Static lexical heuristics, not a render profiler.",
+      "properties": {
+        "src": {
+          "type": "string",
+          "default": "src"
+        },
+        "ignorePaths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "globs excluded from the scan, printed like the other gates."
+        },
+        "rules": {
+          "type": "object",
+          "description": "per-rule severity: warn (default), error, or off. Unknown rule ids are ignored with a warning.",
+          "additionalProperties": {
+            "enum": [
+              "warn",
+              "error",
+              "off"
+            ]
+          }
+        }
+      }
+    },
     "gates": {
       "type": "object",
       "additionalProperties": false,
