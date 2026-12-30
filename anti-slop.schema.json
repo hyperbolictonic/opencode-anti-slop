@@ -176,6 +176,38 @@
         }
       }
     },
+    "release": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Opt-in release guard (release-review.mjs): a tag whose review-scope change set needs review must have a recorded verdict for the exact tagged tree. A fix after review changes the tree hash and invalidates the record.",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enable the release-review gate on tag pushes (pre-push) and any release workflow that calls release-review.mjs --tag."
+        },
+        "tagPattern": {
+          "type": "string",
+          "default": "v*",
+          "description": "Glob for tag names (without refs/tags/) that the release gate guards."
+        },
+        "requireVerdict": {
+          "type": "string",
+          "default": "accept",
+          "description": "The only verdict accepted by the gate; mustFix and unresolved must both be 0. Default accept (after fixes, record accept for the new tree)."
+        },
+        "recordDir": {
+          "type": "string",
+          "default": ".anti-slop/reviews",
+          "description": "Untracked directory of review records written by record-review.mjs (one JSON per base + tree)."
+        },
+        "baseRef": {
+          "type": "string",
+          "default": "origin/master",
+          "description": "Base ref for the release diff; the gate uses its merge-base with the tagged commit."
+        }
+      }
+    },
     "reuse": {
       "type": "object",
       "additionalProperties": false,

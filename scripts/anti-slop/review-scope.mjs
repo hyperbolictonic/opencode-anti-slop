@@ -61,12 +61,15 @@ export function resolveBase(explicit) {
 
 /**
  * Changed files and line counts between base and the working tree (so
- * uncommitted work is reviewed, not just pushed commits).
+ * uncommitted work is reviewed, not just pushed commits). When `target` is
+ * given, diff base..target instead and skip untracked files: that is the tree
+ * a release tag points at.
  * Returns { files: [{ path, added, deleted, binary }], lines, renames }.
  */
-export function changedFiles(base) {
-  const numstat = git(['diff', '--numstat', '--find-renames', base]);
-  const names = git(['diff', '--name-status', '--find-renames', base]);
+export function changedFiles(base, target = null) {
+  const range = target ? [base, target] : [base];
+  const numstat = git(['diff', '--numstat', '--find-renames', ...range]);
+  const names = git(['diff', '--name-status', '--find-renames', ...range]);
   const renamed = new Set(
     names
       .split('\n')
@@ -84,6 +87,8 @@ export function changedFiles(base) {
     lines += n;
     files.push({ path: rel, added: Number(added) || 0, deleted: Number(deleted) || 0, binary });
   }
+
+  if (target) return { files, lines, renames: renamed };
 
   // `git diff` ignores untracked files, and a new module is exactly what a
   // refactor produces. Count them as fully added so a split cannot look small.

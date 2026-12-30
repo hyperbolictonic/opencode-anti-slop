@@ -7,7 +7,7 @@
  *                never blocked by legacy code.
  *   pre-push   : full duplicates + imports + encoding + docs-link gates
  *                (blocking) + lint/typecheck/test via `npm run <script>
- *                --if-present`.
+ *                --if-present`; for tag pushes, the opt-in release-review gate.
  *
  * Run from the target repo root:  node scripts/anti-slop/install-hooks.mjs [--force]
  * Existing hooks are never overwritten without --force.
@@ -48,14 +48,42 @@ exit 0
 
 const PRE_PUSH = `#!/bin/sh
 # anti-slop pre-push gate (installed by scripts/anti-slop/install-hooks.mjs)
-# anti-slop:hooks v1 - bump this when the hook shape changes; upgrade-check reads it
+# anti-slop:hooks v2 - bump this when the hook shape changes; upgrade-check reads it
 # One command, one turn: same gates the agent runs, and an unchanged tree
 # since the last pass is a no-op.
+
+# Tag pushes are release events: collect remote refs/tags/* from git's
+# pre-push stdin before any child might read it. Match the remote ref (not the
+# local one) so HEAD:refs/tags/v1 and <sha>:refs/tags/v1 are guarded too; skip
+# deletions. Store <tag>:<oid pushed>; git ref names cannot contain ':'.
+tag_refs=""
+if [ ! -t 0 ]; then
+  while IFS=' ' read -r local_ref local_oid remote_ref remote_oid; do
+    case "$remote_ref" in
+      refs/tags/*)
+        if [ "$local_ref" != "(delete)" ]; then
+          case "$local_oid" in
+            *[!0]*) tag_refs="$tag_refs \${remote_ref#refs/tags/}:$local_oid" ;;
+          esac
+        fi
+        ;;
+    esac
+  done
+fi
+
 echo "[anti-slop] gates (batched)..."
 node scripts/anti-slop/run-gates.mjs --hook || exit 1
 
 echo "[anti-slop] project checks (lint/typecheck/test; skips are printed, not hidden)..."
 node scripts/anti-slop/run-project-checks.mjs || exit 1
+
+# Opt-in release guard: only tag pushes are checked; release.enabled false is a pass.
+for entry in $tag_refs; do
+  tag="\${entry%%:*}"
+  oid="\${entry#*:}"
+  echo "[anti-slop] release-review gate for tag $tag..."
+  node scripts/anti-slop/release-review.mjs --tag "$tag" --commit "$oid" || exit 1
+done
 
 # Advisory only: print a review nudge when review-scope says this change is big
 # or touches a risk path, and stay silent otherwise. Never blocks the push.

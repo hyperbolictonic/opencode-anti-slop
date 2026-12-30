@@ -1342,6 +1342,80 @@ trigger, so a session does not have to remember `/review`:
   never a model call from a hook or gate; `review.enabled: false` prints
   `[review] disabled` and proposes nothing.
 
+### 46. Opt-in release gate blocks tags until the reviewed tree has an accepted record
+
+Pushing a `v*` tag used to start a release even when a required `code-reviewer`
+run still had open must-fix findings. `review-scope` stays advisory (it never
+blocks), but you can opt into a deterministic tag guard in
+`anti-slop.config.json`:
+
+```jsonc
+"release": {
+  "enabled": true,
+  "tagPattern": "v*",
+  "requireVerdict": "accept",
+  "recordDir": ".anti-slop/reviews",
+  "baseRef": "origin/master"
+}
+```
+
+For a tag push the pre-push hook (hook shape `anti-slop:hooks v2`; refresh with
+`node scripts/anti-slop/install-hooks.mjs`) reads remote `refs/tags/*` from
+git's pre-push stdin (skipping deletions) and runs
+`release-review.mjs --tag <tag> --commit <pushed oid>`, so `HEAD:refs/tags/v1`
+and alias refspecs are guarded against the commit actually pushed; ordinary
+branch pushes are unaffected. The gate:
+
+1. Computes the change set from the merge-base of `baseRef` and the tagged
+   commit to the tagged commit using `review-scope`'s decision logic. If the
+   base contains the tag (merge-base equals the tag, e.g. `origin/master` is at
+   the tagged commit), it falls back to the tag's parent so a tag on master is
+   still scoped rather than empty; set `baseRef` to the previous release tag
+   for a full multi-commit release range.
+2. Passes when the scope does not need review (e.g. docs-only or a tag with no
+   changes since the base).
+3. Requires a review record in `recordDir` whose `base` matches and whose
+   `tree` equals the **exact tagged tree hash**, with `verdict ===
+   requireVerdict` (default `accept`), `mustFix === 0` and `unresolved === 0`.
+4. Otherwise fails before git pushes anything, printing the base to review and
+   the exact record command.
+
+After `code-reviewer` returns, record the verdict:
+
+```sh
+node scripts/anti-slop/record-review.mjs --verdict accept --must-fix 0 --unresolved 0
+```
+
+- **Tree identity is exact.** The record names the git tree hash of the
+  reviewed working tree (a clean tree equals `HEAD^{tree}`; dirty tracked and
+  untracked changes are hashed via a temporary index without touching your
+  real index). Applying a fix after review changes the tree hash, so the old
+  record stops matching; review the fixed tree and record `accept` again.
+  Git's own line-ending normalisation applies, so CRLF/LF differences git
+  ignores do not change the tree hash.
+- **Only `requireVerdict` with no open items passes.** `accept-with-fixes` with
+  open `mustFix` items is rejected; after fixes, record `accept` for the new
+  tree. Set `requireVerdict` to another exact string only if your reviewer uses
+  a different final verdict word (and still pass `--must-fix 0 --unresolved 0`).
+- **Records are untracked** under `.anti-slop/reviews/` (already in the
+  installer's `.gitignore`), so they never pollute diffs. A custom `recordDir`
+  must also be gitignored: the working-tree hash excludes `recordDir` so old
+  records never change it, and `record-review` prints a warning when the
+  directory is not ignored. For a CI release workflow, make the record
+  available to the job — upload/download the `.anti-slop/reviews` directory as
+  a workflow artifact from the reviewed run, or point `recordDir` at the
+  artifact path — then add a blocking step before verify/build:
+
+  ```yaml
+  - name: release review guard
+    if: startsWith(github.ref, 'refs/tags/')
+    run: node scripts/anti-slop/release-review.mjs --tag "${GITHUB_REF_NAME}"
+  ```
+
+- `release.enabled` defaults to `false` (opt-in). `review.enabled: false` skips
+  the release guard too (the repo has its own review protocol), and
+  `release-review.mjs --json` prints the decision for tooling.
+
 ## If something goes wrong
 
 - **“Model is unavailable”** — expected for a free model; the chain should fall

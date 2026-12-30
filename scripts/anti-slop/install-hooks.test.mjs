@@ -37,6 +37,8 @@ test('hooks: a fresh install writes both, carrying the kit signature', () => {
       assert.match(body, new RegExp(SIGNATURE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
     }
     assert.match(readFileSync(hook(dir, 'pre-commit'), 'utf8'), /run-gates\.mjs --staged/);
+    assert.match(readFileSync(hook(dir, 'pre-push'), 'utf8'), /release-review\.mjs --tag/);
+    assert.match(readFileSync(hook(dir, 'pre-push'), 'utf8'), /anti-slop:hooks v2/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -89,6 +91,89 @@ test('hooks: --pre-commit-only still leaves pre-push uninstalled', () => {
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /\[skip\] pre-push/);
     assert.equal(existsSync(hook(dir, 'pre-push')), false, 'pre-push must not be written');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('hooks: pre-push runs the release guard for tag pushes only', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'antislop-tag-hook-'));
+  const scripts = fileURLToPath(new URL('.', import.meta.url));
+  const git = (...args) =>
+    spawnSync('git', ['-c', 'user.email=t@example.com', '-c', 'user.name=T', ...args], {
+      cwd: dir,
+      encoding: 'utf8',
+    });
+  try {
+    cpSync(scripts, path.join(dir, 'scripts', 'anti-slop'), { recursive: true });
+    writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'hook', version: '1.0.0' }));
+    writeFileSync(path.join(dir, '.gitignore'), '.anti-slop/\n');
+    writeFileSync(
+      path.join(dir, 'anti-slop.config.json'),
+      JSON.stringify({
+        release: { enabled: true, tagPattern: 'v*', baseRef: 'HEAD~1', recordDir: '.anti-slop/reviews' },
+        review: { maxFiles: 1 },
+      }),
+    );
+    mkdirSync(path.join(dir, 'src'), { recursive: true });
+    writeFileSync(path.join(dir, 'src', 'base.ts'), 'export const a = 1;\n');
+    assert.equal(git('init', '-q').status, 0);
+    git('add', '.');
+    git('commit', '-q', '-m', 'base');
+    for (const name of ['a', 'b', 'c']) writeFileSync(path.join(dir, 'src', `${name}.ts`), `export const ${name} = 1;\n`);
+    git('add', '.');
+    git('commit', '-q', '-m', 'change');
+    git('tag', 'v1.0.0');
+    assert.equal(run(dir).status, 0);
+    const oid = git('rev-parse', 'v1.0.0').stdout.trim();
+    const stdinFile = path.join(dir, '.git', 'tag-push.txt');
+    // local_ref is HEAD (git push origin HEAD:refs/tags/v1.0.0): the remote ref is what names the tag.
+    writeFileSync(stdinFile, `HEAD ${oid} refs/tags/v1.0.0 ${'0'.repeat(40)}\n`);
+    const blocked = spawnSync('git', ['hook', 'run', '--to-stdin=.git/tag-push.txt', 'pre-push'], {
+      cwd: dir,
+      encoding: 'utf8',
+    });
+    const blockedOut = `${blocked.stdout}\n${blocked.stderr}`;
+    assert.equal(blocked.status, 1, blockedOut);
+    assert.match(blockedOut, /release-review: blocked - tag v1\.0\.0/);
+
+    const recorded = spawnSync(
+      process.execPath,
+      [path.join(dir, 'scripts', 'anti-slop', 'record-review.mjs'), '--verdict', 'accept'],
+      { cwd: dir, encoding: 'utf8' },
+    );
+    assert.equal(recorded.status, 0, recorded.stderr);
+    const passed = spawnSync('git', ['hook', 'run', '--to-stdin=.git/tag-push.txt', 'pre-push'], {
+      cwd: dir,
+      encoding: 'utf8',
+    });
+    const passedOut = `${passed.stdout}\n${passed.stderr}`;
+    assert.equal(passed.status, 0, passedOut);
+    assert.match(passedOut, /review record accepted/);
+
+    // An alias refspec (v1.1:refs/tags/v1.0.0) must check the pushed commit, not the old local v1.0.0 tag.
+    writeFileSync(path.join(dir, 'src', 'a.ts'), '/** When to use: test. */\nexport const a = 2;\n');
+    git('add', 'src/a.ts');
+    git('commit', '--no-verify', '-q', '-m', 'post-review fix');
+    const next = git('rev-parse', 'HEAD').stdout.trim();
+    writeFileSync(stdinFile, `HEAD ${next} refs/tags/v1.0.0 ${'0'.repeat(40)}\n`);
+    const alias = spawnSync('git', ['hook', 'run', '--to-stdin=.git/tag-push.txt', 'pre-push'], {
+      cwd: dir,
+      encoding: 'utf8',
+    });
+    const aliasOut = `${alias.stdout}\n${alias.stderr}`;
+    assert.equal(alias.status, 1, aliasOut);
+    assert.match(aliasOut, /release-review: blocked - tag v1\.0\.0/);
+
+    // Deleting a remote tag is not a release.
+    writeFileSync(stdinFile, `(delete) ${'0'.repeat(40)} refs/tags/v1.0.0 ${oid}\n`);
+    const deleted = spawnSync('git', ['hook', 'run', '--to-stdin=.git/tag-push.txt', 'pre-push'], {
+      cwd: dir,
+      encoding: 'utf8',
+    });
+    const deletedOut = `${deleted.stdout}\n${deleted.stderr}`;
+    assert.equal(deleted.status, 0, deletedOut);
+    assert.doesNotMatch(deletedOut, /release-review/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

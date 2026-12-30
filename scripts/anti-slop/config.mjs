@@ -29,7 +29,7 @@ export function scanExtensions(config) {
   return null;
 }
 
-const KNOWN_SECTIONS = new Set(['duplicates', 'modularity', 'docs', 'imports', 'classLiterals', 'encoding', 'review', 'scan', 'surfaces', 'affordances', 'uiGuidelines', 'reactChurn', 'chrome', 'reuse', 'gates', 'output', '$schema', '_comment']);
+const KNOWN_SECTIONS = new Set(['duplicates', 'modularity', 'docs', 'imports', 'classLiterals', 'encoding', 'review', 'release', 'scan', 'surfaces', 'affordances', 'uiGuidelines', 'reactChurn', 'chrome', 'reuse', 'gates', 'output', '$schema', '_comment']);
 
 /** Keys each section accepts. Anything else is a typo or an attempt to tune
  * the gate away; either way it must not be ignored silently. */
@@ -40,6 +40,7 @@ const KNOWN_SECTION_KEYS = {
   imports: new Set(['src', 'deny', 'aliases']),
   classLiterals: new Set(['src', 'minOccurrences', 'allow']),
   review: new Set(['enabled', 'maxFiles', 'maxLines', 'riskPaths', 'autonomy']),
+  release: new Set(['enabled', 'tagPattern', 'requireVerdict', 'recordDir', 'baseRef']),
   encoding: new Set(['ignorePaths']),
   scan: new Set(['extensions']),
   surfaces: new Set(['src', 'reportPath']),
@@ -133,6 +134,24 @@ function validateChurnRules(churn, warns) {
   }
 }
 
+/** Type checks for the opt-in `release` guard. */
+function validateRelease(release, warns) {
+  if (release === undefined) return;
+  if (!release || typeof release !== 'object' || Array.isArray(release)) {
+    warns.push('release must be an object');
+    return;
+  }
+  if (release.enabled !== undefined && typeof release.enabled !== 'boolean') {
+    warns.push('release.enabled must be a boolean');
+  }
+  for (const key of ['tagPattern', 'requireVerdict', 'recordDir', 'baseRef']) {
+    const value = release[key];
+    if (value !== undefined && (typeof value !== 'string' || !value.trim())) {
+      warns.push(`release.${key} must be a non-empty string`);
+    }
+  }
+}
+
 /** Type and enum checks per key: a wrong type warns instead of silently
  * falling back - the section-level counterpart to the unknown-key pass. */
 function validateKeyTypes(parsed, warns) {
@@ -190,6 +209,7 @@ function validateKeyTypes(parsed, warns) {
   num('classLiterals', 'minOccurrences');
   arr('classLiterals', 'allow');
   bool('review', 'enabled');
+  validateRelease(parsed.release, warns);
   num('review', 'maxFiles');
   num('review', 'maxLines');
   arr('review', 'riskPaths');

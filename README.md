@@ -301,7 +301,9 @@ the default `ask`. That trigger is skipped when `review.enabled` is `false`
 pre-push hook runs the batched gate subset plus the project's
 lint/typecheck/test, then prints an advisory `/review` nudge when
 `review-scope` says the change is large or touches a risk path. The nudge never
-blocks, and it stays silent otherwise.
+blocks, and it stays silent otherwise. When `release.enabled` is true, the same
+hook runs `release-review.mjs --tag <tag>` for tag pushes only, blocking a tag
+whose reviewed tree has no acceptable record; ordinary branch pushes skip it.
 
 The agent uses the same entry point, once per change set:
 `node scripts/anti-slop/run-gates.mjs` (or `npm run gates` where the repo defines
@@ -668,6 +670,16 @@ scripts/anti-slop/
                                 (select/combobox included; vendored ui/ exempt),
                                 and prints the closest existing entries.
                                 Advisory; no model.
+  release-review.mjs            Opt-in release guard: a tag whose review-scope
+                                change set needs review must have a recorded
+                                verdict for the exact tagged tree (base + tree
+                                hash); missing or rejected records block the tag.
+                                Pre-push runs it for tag refs; release workflows
+                                pass --tag. Deterministic; no model call.
+  record-review.mjs             Writes the review record release-review checks
+                                after code-reviewer returns (verdict, mustFix,
+                                unresolved) keyed to base + tree; dirty working
+                                trees are hashed without touching the index.
   upgrade-check.mjs             Read-only upgrade advisor: installed vs latest,
                                 hooks current, AGENTS.md protocol present. Points
                                 at UPGRADING.md; never installs anything. Remembers
@@ -1180,6 +1192,26 @@ your tuning. Editor autocomplete:
   propose once, then wait) or `auto` (follow the cadence agreed for the batch —
   see `/deslop` autopilot). Review never blocks; the gates are the only things
   that fail a build.
+- **`release`** — opt-in release guard, **disabled by default**:
+  `enabled: true` makes tag pushes matching `tagPattern` (default `v*`) run
+  `release-review.mjs` in the pre-push hook (matching the remote `refs/tags/*`
+  and checking the pushed oid, so `HEAD:refs/tags/v1` and alias refspecs are
+  caught; deletions skipped), and any release workflow that calls it with
+  `--tag`. It computes the change set with `review-scope` logic
+  from `baseRef` (default `origin/master`, via its merge-base with the tagged
+  commit; if that merge-base equals the tag, it falls back to the tag's parent
+  so a tag on master is still scoped — point `baseRef` at the previous release
+  tag for a full release range); if review is not needed the tag passes. If it
+  is needed, the gate
+  requires a JSON record under `recordDir` (default `.anti-slop/reviews`,
+  untracked and gitignored; a custom `recordDir` must be gitignored too) whose
+  `base` and `tree` match the exact tagged tree, with
+  `verdict === requireVerdict` (default `accept`) and `mustFix === 0` and
+  `unresolved === 0`. Write it after `code-reviewer` returns with
+  `node scripts/anti-slop/record-review.mjs --verdict accept --must-fix 0
+  --unresolved 0`; a fix after review changes the tree hash and invalidates the
+  record, so the new tree needs a fresh accept. `review.enabled: false` skips
+  the release guard too (the repo has its own review protocol).
 - CLI flags override the config; the config overrides defaults. Hooks call the
   scripts bare, so the config governs them automatically.
 
@@ -1247,7 +1279,7 @@ reported the file's first docblock. If you touch the scanners, `npm test` is
 not optional.
 
 ```sh
-npm test        # 553 tests: scanners, every gate, the installer, the presets
+npm test        # 569 tests: scanners, every gate, the installer, the presets
 npm run gates   # the kit runs its own gates on its own source
 npm run index   # regenerate the kit's own component index
 npm run context # measure what the kit costs in always-on context

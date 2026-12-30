@@ -43,9 +43,12 @@ const AGENTS_SECTION = `1. AGENTS.md — add:
      \`node scripts/anti-slop/review-scope.mjs --base <base>\`. When it says
      \`[review] needed\`, launch the \`code-reviewer\` subagent via \`/review <base>\` when
      \`review.autonomy\` is \`auto\`, or propose \`/review <base>\` once and wait when it is
-     \`ask\` (the default). Report its verdict unchanged. Skip when the repo has its own
-     review protocol (\`review.enabled: false\`). Review is advisory and never blocks; the
-     gates are the only failing check.
+     \`ask\` (the default). Report its verdict unchanged. When \`release.enabled\` is true,
+     record an accepted verdict on the current tree with
+     \`node scripts/anti-slop/record-review.mjs --verdict accept --must-fix 0 --unresolved 0\`
+     before tagging so the tag push passes \`release-review\`. Skip when the repo has its
+     own review protocol (\`review.enabled: false\`). Review is advisory and never blocks;
+     the gates are the only failing check.
    - After installing or upgrading the kit: load \`anti-slop-setup\` and canary the
      gates before trusting a green run; finish with
      \`node scripts/anti-slop/upgrade-check.mjs --doctor\`.
@@ -125,6 +128,10 @@ const WORKFLOW_SECTION = `3. ESLint: enable eslint-plugin-react-hooks (and the R
    The starter config ships seven reactChurn rules at "warn" (candidates, not a
    mandate to memoize); point reactChurn.src at the UI directory. Promote the rules
    that apply to "error" before --update-baseline (warn-only snapshots nothing).
+   Release guard (opt-in):         "release": { "enabled": true } in anti-slop.config.json;
+   the pre-push hook runs release-review.mjs for tag pushes and blocks a tag whose
+   review-scope change set has no matching record. After code-reviewer returns accept:
+   node scripts/anti-slop/record-review.mjs --verdict accept --must-fix 0 --unresolved 0
    Vendored UI kit:  "uiGuidelines": { "ignorePaths": ["**/components/ui/**"] } (shadcn's own dir is auto-detected)
    Existing repo with untagged dialogs? Grandfather them once:
    node scripts/anti-slop/check-surfaces.mjs --update-baseline

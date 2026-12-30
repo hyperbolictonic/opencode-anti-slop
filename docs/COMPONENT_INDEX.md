@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 60 files, 285 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 62 files, 295 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (285)
+## Modules (295)
 
 | File | Export | When to use |
 |---|---|---|
@@ -184,6 +184,16 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/react-churn.mjs` | `detect` | Every finding in one source, with the rule id attached and deterministic |
 | `anti-slop/react-churn.mjs` | `DEFAULT_HEAVY_COMPONENTS` | Built-in heavy components; `reactChurn.heavyComponents` adds repo names. |
 | `anti-slop/react-churn.mjs` | `RULES` | Rule table. Each check returns [{ line, message }] for one scanned source. |
+| `anti-slop/release-review.mjs` | `tagMatches` | True when a tag name (with or without refs/tags/) matches the configured glob. |
+| `anti-slop/release-review.mjs` | `resolveTargetTree` | Resolve a release target rev to its commit and exact git tree hash. |
+| `anti-slop/release-review.mjs` | `resolveReleaseBase` | The merge-base of the configured release baseRef and the target commit. If |
+| `anti-slop/release-review.mjs` | `workingTreeTree` | Git tree hash of the working tree, including uncommitted tracked changes and |
+| `anti-slop/release-review.mjs` | `evaluateReviewRecord` | Validate one record against the configured verdict and must-fix counts. |
+| `anti-slop/release-review.mjs` | `readReviewRecords` | Every JSON record under `recordDir`; unreadable files are ignored. |
+| `anti-slop/release-review.mjs` | `findReviewRecord` | The latest record for this exact base commit and tree, or null. |
+| `anti-slop/release-review.mjs` | `releaseReviewDecision` | Pure release decision from the review scope, matching record and verdict rule. |
+| `anti-slop/release-review.mjs` | `writeReviewRecord` | Write one review record into `recordDir`; returns the absolute file path. |
+| `anti-slop/release-review.mjs` | `DEFAULT_RECORD_DIR` | Default directory holding untracked review records. |
 | `anti-slop/reuse-arms.mjs` | `hybridOrdering` | The hybrid ordering: embeddings choose the pool (recall), the lexical + usage |
 | `anti-slop/reuse-arms.mjs` | `unionPool` | Merge two candidate lists, first occurrence first (lexical before embeddings). |
 | `anti-slop/reuse-arms.mjs` | `sourceExcerptReader` | A cached reader for source excerpts, used by the `code` and `both` embedding |
