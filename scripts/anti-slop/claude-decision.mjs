@@ -105,7 +105,7 @@ export function checkClaudeAnswer(answer, candidates, excerpt = () => '') {
   const base = { probability: null, probabilities: {} };
   if (answer.match === NONE) return { ...base, chosen: NONE, verdict: 'new' };
   const entry = candidates.find((candidate) => candidate.id === answer.match);
-  if (!entry) throw new Error('the answer names an entry that was not on the shortlist');
+  if (!entry) throw new Error(`the answer names ${JSON.stringify(answer.match.slice(0, 120))}, which was not on the shortlist`);
   const quoted = isQuoted(answer.evidence, excerpt(entry) || entry.summary);
   return {
     ...base,
