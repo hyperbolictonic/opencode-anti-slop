@@ -67,18 +67,8 @@ const paths = positionals;
 // both modes. A summary hides sibling rows, never a failure.
 const mode = outputMode(args, config);
 
-function analyze(source, limits, softFactor) {
-  const hits = [];
-  const stripped = stripNoise(source);
-  const totalLines = source.split('\n').length;
-
-  if (totalLines > Math.floor(limits.maxFileLines * softFactor)) {
-    hits.push({
-      limit: 'file-lines', kind: 'file', line: 1,
-      value: totalLines, hard: limits.maxFileLines, detail: `${totalLines} lines`,
-    });
-  }
-
+/** Function bodies and classes in stripped source, as index ranges. */
+function scanStructure(stripped) {
   // Brace matching; record regions opened by a function-like `{`.
   // isFunctionBody covers params, typed return annotations and arrows.
   const stack = []; // { depth, start, isFn }
@@ -115,7 +105,22 @@ function analyze(source, limits, softFactor) {
       }
     }
   }
+  return { regions, classes };
+}
 
+function analyze(source, limits, softFactor) {
+  const hits = [];
+  const stripped = stripNoise(source);
+  const totalLines = source.split('\n').length;
+
+  if (totalLines > Math.floor(limits.maxFileLines * softFactor)) {
+    hits.push({
+      limit: 'file-lines', kind: 'file', line: 1,
+      value: totalLines, hard: limits.maxFileLines, detail: `${totalLines} lines`,
+    });
+  }
+
+  const { regions, classes } = scanStructure(stripped);
   for (const r of regions) {
     const startLine = lineOf(stripped, r.startIdx);
     const endLine = lineOf(stripped, r.endIdx);

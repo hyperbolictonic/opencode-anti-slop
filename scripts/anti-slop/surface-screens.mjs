@@ -100,6 +100,90 @@ function collectArtifacts(srcAbs, files) {
   return { declaredBy, refsBy, documents };
 }
 
+function byIdFamily({ declaredBy, refsBy, documents, familyFor, add }) {
+  // Rule 1: producer, or 3+ references in one family. An HTML document is not a
+  // member — it is the screen itself, handled by rule 3.
+  const documentFiles = new Set(documents.map((document) => document.file));
+  for (const id of declaredBy.keys()) {
+    const family = familyFor(id);
+    const producer = declaredBy.get(id);
+    if (family && !documentFiles.has(producer)) add(family, producer, 'dom', 'EXTRACTED');
+  }
+  for (const [file, refs] of refsBy) {
+    const counts = new Map();
+    for (const id of refs) {
+      const family = familyFor(id);
+      if (family) counts.set(family, (counts.get(family) ?? 0) + 1);
+    }
+    for (const [family, count] of counts) {
+      if (count >= MEMBER_REFS) add(family, file, 'dom', 'INFERRED');
+    }
+  }
+}
+
+function byImports({ srcAbs, files, groups, add }) {
+  // Rule 2: a module importing two or more members of a family owns it.
+  const fileEntries = walk(srcAbs, srcAbs, { extensions: CODE_EXT });
+  const graph = buildImportGraph(fileEntries, srcAbs);
+  for (const [label, members] of groups) {
+    const memberSet = new Set(members.keys());
+    for (const [from, tos] of graph) {
+      if (!files.includes(from) || memberSet.has(from)) continue;
+      const hits = [...tos].filter((to) => memberSet.has(to)).length;
+      if (hits >= 2) add(label, from, 'imports', 'EXTRACTED');
+    }
+  }
+}
+
+function byDocLine({ candidates, familyOf, groups, add }) {
+  // Rule 2b: a module whose own doc line names a family belongs to it. Some
+  // screens wire controls through helpers and reference no id of their own.
+  const purposeByFile = new Map(candidates.map((candidate) => [candidate.file, candidate.purpose ?? '']));
+  const labels = [...new Set([...familyOf.values()])]
+    .filter((label) => label.length >= 4)
+    .sort((a, b) => b.length - a.length);
+  for (const [file, purpose] of purposeByFile) {
+    if (!purpose || claimedBy(groups).has(file)) continue;
+    const lower = purpose.toLowerCase();
+    const hit = labels
+      .map((label) => ({ label, at: lower.indexOf(label.toLowerCase()) }))
+      .filter((candidate) => candidate.at >= 0 && new RegExp(`\\b${candidate.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(purpose))
+      .sort((a, b) => a.at - b.at || b.label.length - a.label.length)[0];
+    if (hit) add(hit.label, file, 'doc', 'EXTRACTED');
+  }
+}
+
+function byDocumentRefs({ refsBy, documents, groups, add }) {
+  // Rule 3: refs into an HTML document. Only a real group (2+ files) claims a
+  // member; a module that produced one lonely id is still chrome of the shell.
+  const claimed = new Set(
+    [...groups.entries()]
+      .filter(([, members]) => members.size >= 2)
+      .flatMap(([, members]) => [...members.keys()]),
+  );
+  for (const document of documents) {
+    const docIds = new Set(document.ids);
+    for (const [file, refs] of refsBy) {
+      if (claimed.has(file)) continue;
+      if ([...refs].some((id) => docIds.has(id))) add(document.file, file, 'document', 'EXTRACTED');
+    }
+  }
+}
+
+function byShellChrome({ srcAbs, refsBy, documents, groups, add }) {
+  // Rule 3b: a UI-reachable module with DOM refs that no family claimed is
+  // chrome of the shell document, not a screen of its own.
+  if (documents.length > 0) {
+    const reach = reachability(srcAbs);
+    const shell = documents[0].file;
+    const claimedNow = new Set([...groups.values()].flatMap((group) => [...group.keys()]));
+    for (const [file, refs] of refsBy) {
+      if (claimedNow.has(file) || refs.size === 0 || !reach.ui.has(file)) continue;
+      add(shell, file, 'document', 'INFERRED');
+    }
+  }
+}
+
 /**
  * Proposed screen groups for a candidate set.
  * Rules, in order: dom (producer or 3+ refs in a family), imports (a module
@@ -124,79 +208,8 @@ export function screenMap(srcAbs, candidates) {
     groups.set(label, group);
   };
 
-  // Rule 1: producer, or 3+ references in one family. An HTML document is not a
-  // member — it is the screen itself, handled by rule 3.
-  const documentFiles = new Set(documents.map((document) => document.file));
-  for (const id of declaredBy.keys()) {
-    const family = familyFor(id);
-    const producer = declaredBy.get(id);
-    if (family && !documentFiles.has(producer)) add(family, producer, 'dom', 'EXTRACTED');
-  }
-  for (const [file, refs] of refsBy) {
-    const counts = new Map();
-    for (const id of refs) {
-      const family = familyFor(id);
-      if (family) counts.set(family, (counts.get(family) ?? 0) + 1);
-    }
-    for (const [family, count] of counts) {
-      if (count >= MEMBER_REFS) add(family, file, 'dom', 'INFERRED');
-    }
-  }
-
-  // Rule 2: a module importing two or more members of a family owns it.
-  const fileEntries = walk(srcAbs, srcAbs, { extensions: CODE_EXT });
-  const graph = buildImportGraph(fileEntries, srcAbs);
-  for (const [label, members] of groups) {
-    const memberSet = new Set(members.keys());
-    for (const [from, tos] of graph) {
-      if (!files.includes(from) || memberSet.has(from)) continue;
-      const hits = [...tos].filter((to) => memberSet.has(to)).length;
-      if (hits >= 2) add(label, from, 'imports', 'EXTRACTED');
-    }
-  }
-
-  // Rule 2b: a module whose own doc line names a family belongs to it. Some
-  // screens wire controls through helpers and reference no id of their own.
-  const purposeByFile = new Map(candidates.map((candidate) => [candidate.file, candidate.purpose ?? '']));
-  const labels = [...new Set([...familyOf.values()])]
-    .filter((label) => label.length >= 4)
-    .sort((a, b) => b.length - a.length);
-  for (const [file, purpose] of purposeByFile) {
-    if (!purpose || claimedBy(groups).has(file)) continue;
-    const lower = purpose.toLowerCase();
-    const hit = labels
-      .map((label) => ({ label, at: lower.indexOf(label.toLowerCase()) }))
-      .filter((candidate) => candidate.at >= 0 && new RegExp(`\\b${candidate.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(purpose))
-      .sort((a, b) => a.at - b.at || b.label.length - a.label.length)[0];
-    if (hit) add(hit.label, file, 'doc', 'EXTRACTED');
-  }
-
-  // Rule 3: refs into an HTML document. Only a real group (2+ files) claims a
-  // member; a module that produced one lonely id is still chrome of the shell.
-  const claimed = new Set(
-    [...groups.entries()]
-      .filter(([, members]) => members.size >= 2)
-      .flatMap(([, members]) => [...members.keys()]),
-  );
-  for (const document of documents) {
-    const docIds = new Set(document.ids);
-    for (const [file, refs] of refsBy) {
-      if (claimed.has(file)) continue;
-      if ([...refs].some((id) => docIds.has(id))) add(document.file, file, 'document', 'EXTRACTED');
-    }
-  }
-
-  // Rule 3b: a UI-reachable module with DOM refs that no family claimed is
-  // chrome of the shell document, not a screen of its own.
-  if (documents.length > 0) {
-    const reach = reachability(srcAbs);
-    const shell = documents[0].file;
-    const claimedNow = new Set([...groups.values()].flatMap((group) => [...group.keys()]));
-    for (const [file, refs] of refsBy) {
-      if (claimedNow.has(file) || refs.size === 0 || !reach.ui.has(file)) continue;
-      add(shell, file, 'document', 'INFERRED');
-    }
-  }
+  const context = { srcAbs, files, candidates, declaredBy, refsBy, documents, familyOf, familyFor, groups, add };
+  for (const rule of [byIdFamily, byImports, byDocLine, byDocumentRefs, byShellChrome]) rule(context);
 
   const grouped = [...groups.entries()]
     .map(([capability, members]) => ({

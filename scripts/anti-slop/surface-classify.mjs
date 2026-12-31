@@ -238,6 +238,100 @@ export function ageOf(iso, now = Date.now()) {
   return `${Math.round(hours / 24)}d`;
 }
 
+/** Cached entries that still match their source, by file. */
+function cachedDecisions(items, cache) {
+  const cached = new Map();
+  for (const item of items) {
+    const entry = cache[`${item.file}::${item.name}`];
+    if (entry && entry.hash === item.hash) cached.set(item.file, entry);
+  }
+  return cached;
+}
+
+/** Which models answered the cached decisions, and how old the oldest is. */
+function cacheProvenance(cached) {
+  const entries = [...cached.values()];
+  const models = [...new Set(entries.map((entry) => entry.model).filter(Boolean))];
+  const oldest = entries.map((entry) => entry.createdAt).filter(Boolean).sort()[0];
+  return {
+    from: models.join(', ') || 'unknown model',
+    age: oldest ? `${ageOf(oldest)} ago` : 'age unknown',
+  };
+}
+
+/** The transport that will answer: a chat CLI when there is one, else HTTP with a key. */
+function decisionProvider(cfg, deps) {
+  const runner = 'runner' in deps ? deps.runner : resolveOpencode();
+  return {
+    runner,
+    key: 'key' in deps ? deps.key : readKey(cfg),
+    endpoint: cfg.endpoint ?? DEFAULT_ENDPOINT,
+    http: deps.http ?? askHttp,
+    chat: deps.askChat ?? askChat,
+    // An injected chat adapter is a provider in its own right: the tests and any
+    // caller-supplied transport must not require a local CLI.
+    hasChat: Boolean(deps.askChat || runner),
+  };
+}
+
+/** `[file, decision]` pairs from a decision-model HTTP response. */
+function fromHttpDecisions(data, batch) {
+  return parseHttpDecisions(data)
+    .filter((entry) => ['yes', 'no', 'unclear'].includes(entry.surface))
+    .map((entry) => {
+      const item = batch.find((candidate) => candidate.id === entry.id);
+      return [
+        item?.file,
+        {
+          surface: entry.surface,
+          job: '',
+          jobFrom: 'none',
+          why: `decision model, p=${Number(entry.probability).toFixed(2)}`,
+          evidence: 'decision-model choice (no quote to verify)',
+          verified: false,
+          probability: entry.probability,
+          hash: item?.hash,
+        },
+      ];
+    })
+    .filter(([file]) => file);
+}
+
+/** Ask one model about a batch; `[file, decision]` pairs. Throws when nothing can answer. */
+async function askForDecisions(batch, model, { provider, repoRoot }) {
+  const { runner, key, endpoint, http, chat, hasChat } = provider;
+  if (hasChat) {
+    const payloadFile = path.join(repoRoot, CACHE_DIR, 'classify-payload.json');
+    mkdirSync(path.dirname(payloadFile), { recursive: true });
+    writeFileSync(payloadFile, JSON.stringify({ items: batch.map(({ hash, ...rest }) => rest) }, null, 1));
+    const raw = chat(PROMPT, payloadFile, model, runner ? { runner } : {});
+    return [...verifyDecisions(parseDecisions(raw), batch).byFile.entries()];
+  }
+  if (!key) throw new Error('no opencode CLI and no decision key');
+  return fromHttpDecisions(await http(buildClassifyHttpBody(batch, model), { endpoint, key }), batch);
+}
+
+/** The cache to persist: earlier entries plus every settled decision. */
+function mergeDecisions(cache, items, { decided, used, source }) {
+  const nextCache = { ...cache };
+  const now = new Date().toISOString();
+  for (const item of items) {
+    const decision = decided.get(item.file);
+    if (decision && decision.hash === item.hash && decision.surface !== 'unclear') {
+      const model = decision.model ?? (used === 'cache' ? null : used);
+      nextCache[`${item.file}::${item.name}`] = {
+        ...decision,
+        hash: item.hash,
+        model: model ?? 'unknown',
+        paid: decision.paid ?? String(model ?? '').startsWith('opencode-go/'),
+        source: decision.source ?? source,
+        createdAt: decision.createdAt ?? now,
+      };
+    }
+  }
+  return nextCache;
+}
+
 /**
  * Filter system-reachable candidates with the first model that answers.
  * Returns the survivors plus how they were chosen; never throws.
@@ -255,65 +349,18 @@ export async function classifyCandidates(
   const models =
     deps.models ?? (Array.isArray(cfg.guruModels) && cfg.guruModels.length ? cfg.guruModels : CLASSIFY_MODELS);
   const cache = refresh ? {} : 'cache' in deps ? deps.cache : loadCache(repoRoot);
-  const cached = new Map();
-  for (const item of items) {
-    const entry = cache[`${item.file}::${item.name}`];
-    if (entry && entry.hash === item.hash) cached.set(item.file, entry);
-  }
-  const cachedModels = [...new Set([...cached.values()].map((entry) => entry.model).filter(Boolean))];
-  const cachedOldest = [...cached.values()]
-    .map((entry) => entry.createdAt)
-    .filter(Boolean)
-    .sort()[0];
-
+  const cached = cachedDecisions(items, cache);
   const decided = new Map(cached);
   const pending = new Map(items.filter((item) => !cached.has(item.file)).map((item) => [item.file, item]));
   let used = pending.size === 0 ? 'cache' : null;
   const errors = [];
-  const runner = 'runner' in deps ? deps.runner : resolveOpencode();
-  const key = 'key' in deps ? deps.key : readKey(cfg);
-  const endpoint = cfg.endpoint ?? DEFAULT_ENDPOINT;
-  const http = deps.http ?? askHttp;
-  const chat = deps.askChat ?? askChat;
-  // An injected chat adapter is a provider in its own right: the tests and any
-  // caller-supplied transport must not require a local CLI.
-  const hasChat = Boolean(deps.askChat || runner);
+  const provider = decisionProvider(cfg, deps);
 
   for (const model of models) {
     if (pending.size === 0) break;
     const batch = [...pending.values()];
     try {
-      let decisions;
-      if (hasChat) {
-        const payloadFile = path.join(repoRoot, CACHE_DIR, 'classify-payload.json');
-        mkdirSync(path.dirname(payloadFile), { recursive: true });
-        writeFileSync(payloadFile, JSON.stringify({ items: batch.map(({ hash, ...rest }) => rest) }, null, 1));
-        const raw = chat(PROMPT, payloadFile, model, runner ? { runner } : {});
-        decisions = [...verifyDecisions(parseDecisions(raw), batch).byFile.entries()];
-      } else if (key) {
-        const data = await http(buildClassifyHttpBody(batch, model), { endpoint, key });
-        decisions = parseHttpDecisions(data)
-          .filter((entry) => ['yes', 'no', 'unclear'].includes(entry.surface))
-          .map((entry) => {
-            const item = batch.find((candidate) => candidate.id === entry.id);
-            return [
-              item?.file,
-              {
-                surface: entry.surface,
-                job: '',
-                jobFrom: 'none',
-                why: `decision model, p=${Number(entry.probability).toFixed(2)}`,
-                evidence: 'decision-model choice (no quote to verify)',
-                verified: false,
-                probability: entry.probability,
-                hash: item?.hash,
-              },
-            ];
-          })
-          .filter(([file]) => file);
-      } else {
-        throw new Error('no opencode CLI and no decision key');
-      }
+      const decisions = await askForDecisions(batch, model, { provider, repoRoot });
       if (decisions.length === 0) throw new Error('no verified decision in the response');
       for (const [file, decision] of decisions) decided.set(file, decision);
       used = model;
@@ -331,22 +378,7 @@ export async function classifyCandidates(
       (candidate) => candidate.reach !== 'system' || (decided.get(candidate.file)?.surface ?? 'yes') !== 'no',
     )
     .map((candidate) => ({ ...candidate, job: decided.get(candidate.file)?.job ?? candidate.job }));
-  const nextCache = { ...cache };
-  const now = new Date().toISOString();
-  for (const item of items) {
-    const decision = decided.get(item.file);
-    if (decision && decision.hash === item.hash && decision.surface !== 'unclear') {
-      const model = decision.model ?? (used === 'cache' ? null : used);
-      nextCache[`${item.file}::${item.name}`] = {
-        ...decision,
-        hash: item.hash,
-        model: model ?? 'unknown',
-        paid: decision.paid ?? String(model ?? '').startsWith('opencode-go/'),
-        source: decision.source ?? (hasChat ? 'cli' : 'http'),
-        createdAt: decision.createdAt ?? now,
-      };
-    }
-  }
+  const nextCache = mergeDecisions(cache, items, { decided, used, source: provider.hasChat ? 'cli' : 'http' });
   if (Object.keys(nextCache).length > 0) saveCache(repoRoot, nextCache);
 
   if (!used) {
@@ -357,8 +389,7 @@ export async function classifyCandidates(
     };
   }
   if (used === 'cache') {
-    const from = cachedModels.join(', ') || 'unknown model';
-    const age = cachedOldest ? `${ageOf(cachedOldest)} ago` : 'age unknown';
+    const { from, age } = cacheProvenance(cached);
     return {
       candidates: kept,
       mode: 'cache',

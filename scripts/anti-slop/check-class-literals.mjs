@@ -67,27 +67,63 @@ export function extractClassLiterals(source) {
   return found;
 }
 
+const USAGE =
+  'Usage: node check-class-literals.mjs [--src src] [--min-occurrences 4] [--report-only] [--baseline file] [--update-baseline] [--summary] [--no-summary]\n' +
+  'Config: anti-slop.config.json "classLiterals" section (src, minOccurrences, allow globs).\n' +
+  'Flags normalised className literals repeated across components - the design-system drift the clone detector cannot see.\n' +
+  'With a baseline file (default anti-slop.baseline.json) the gate fails only on NEW repetition.';
+
+const FLAGS = {
+  '--src': 'string',
+  '--min-occurrences': 'number',
+  '--report-only': 'flag',
+  '--baseline': 'string',
+  '--update-baseline': 'flag',
+  '--dry-run': 'flag',
+  '--force': 'flag',
+  '--summary': 'flag',
+  '--no-summary': 'flag',
+};
+
+function collectOccurrences(files) {
+  /** normalised literal -> occurrences [{ rel, line }] */
+  const occurrences = new Map();
+  for (const file of files) {
+    for (const hit of extractClassLiterals(readFileSync(file.full, 'utf8'))) {
+      if (!occurrences.has(hit.value)) occurrences.set(hit.value, []);
+      occurrences.get(hit.value).push({ rel: file.rel, line: hit.line });
+    }
+  }
+  return occurrences;
+}
+
+function printFlagged(flagged, { minOccurrences, scannedCount, mode }) {
+  const total = flagged.reduce((n, [, hits]) => n + hits.length, 0);
+
+  console.log(
+    `${flagged.length} className literal(s) repeated ${minOccurrences}+ times ` +
+    `(${total} occurrence(s) across ${scannedCount} file(s)):\n`,
+  );
+  const { shown, hidden } = capRows(flagged, mode);
+  for (const [value, hits] of shown) {
+    console.log(`  ${hits.length}x  ${value}`);
+    const locations = hits.slice(0, 4).map((h) => `${h.rel}:${h.line}`).join('  ');
+    console.log(`      ${locations}${hits.length > 4 ? `  … (+${hits.length - 4})` : ''}`);
+  }
+  printHidden(hidden, 'literal(s)');
+  console.log(
+    '\n  Hint: use the existing component/utility or extract one; a repeated literal is\n' +
+    '  the layout skeleton re-spelled. See the layout-composition skill.',
+  );
+}
+
 function main() {
   const config = loadConfig();
   const cfg = config.classLiterals ?? {};
   const { args } = gateArgs({
     argv: process.argv.slice(2),
-    usage:
-      'Usage: node check-class-literals.mjs [--src src] [--min-occurrences 4] [--report-only] [--baseline file] [--update-baseline] [--summary] [--no-summary]\n' +
-      'Config: anti-slop.config.json "classLiterals" section (src, minOccurrences, allow globs).\n' +
-      'Flags normalised className literals repeated across components - the design-system drift the clone detector cannot see.\n' +
-      'With a baseline file (default anti-slop.baseline.json) the gate fails only on NEW repetition.',
-    spec: {
-      '--src': 'string',
-      '--min-occurrences': 'number',
-      '--report-only': 'flag',
-      '--baseline': 'string',
-      '--update-baseline': 'flag',
-  '--dry-run': 'flag',
-  '--force': 'flag',
-      '--summary': 'flag',
-      '--no-summary': 'flag',
-    },
+    usage: USAGE,
+    spec: FLAGS,
     defaults: {
       src: cfg.src ?? 'src',
       minOccurrences: cfg.minOccurrences ?? 4,
@@ -113,15 +149,7 @@ function main() {
     { label: 'classLiterals.allow', src: args.src },
   );
 
-  /** normalised literal -> occurrences [{ rel, line }] */
-  const occurrences = new Map();
-  for (const file of scanned) {
-    for (const hit of extractClassLiterals(readFileSync(file.full, 'utf8'))) {
-      if (!occurrences.has(hit.value)) occurrences.set(hit.value, []);
-      occurrences.get(hit.value).push({ rel: file.rel, line: hit.line });
-    }
-  }
-
+  const occurrences = collectOccurrences(scanned);
   const flagged = [...occurrences.entries()]
     .filter(([, hits]) => hits.length >= args.minOccurrences)
     .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
@@ -145,23 +173,7 @@ function main() {
   }
 
   const current = Object.fromEntries(flagged.map(([value, hits]) => [value, hits.length]));
-  const total = flagged.reduce((n, [, hits]) => n + hits.length, 0);
-
-  console.log(
-    `${flagged.length} className literal(s) repeated ${args.minOccurrences}+ times ` +
-    `(${total} occurrence(s) across ${scanned.length} file(s)):\n`,
-  );
-  const { shown, hidden } = capRows(flagged, mode);
-  for (const [value, hits] of shown) {
-    console.log(`  ${hits.length}x  ${value}`);
-    const locations = hits.slice(0, 4).map((h) => `${h.rel}:${h.line}`).join('  ');
-    console.log(`      ${locations}${hits.length > 4 ? `  … (+${hits.length - 4})` : ''}`);
-  }
-  printHidden(hidden, 'literal(s)');
-  console.log(
-    '\n  Hint: use the existing component/utility or extract one; a repeated literal is\n' +
-    '  the layout skeleton re-spelled. See the layout-composition skill.',
-  );
+  printFlagged(flagged, { minOccurrences: args.minOccurrences, scannedCount: scanned.length, mode });
 
   if (args.reportOnly) process.exit(0);
 
