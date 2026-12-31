@@ -48,7 +48,7 @@ import { refreshHooks } from './install-hooks-step.mjs';
 import { isEmbeddingChoice, offerEmbeddings } from './scripts/anti-slop/setup-embeddings.mjs';
 import { isDecisionChoice, offerDecision } from './scripts/anti-slop/setup-decision.mjs';
 import { agentFiles, chooseReviewers, pinReviewers } from './install-agents.mjs';
-import { ensureClaudeSettings, printClaudeSteps, stageClaude } from './install-claude.mjs';
+import { claudeCommandNames, ensureClaudeSettings, printClaudeSteps, stageClaude } from './install-claude.mjs';
 import { TARGET_NAMES, chooseTargets, ensureOpencodeInstructions } from './install-target.mjs';
 import { installKitFiles, reportDirtyKit } from './install-kit-files.mjs';
 import {
@@ -418,7 +418,7 @@ if (forClaude || decisions) {
 
 // --- manual steps -------------------------------------------------------------
 reportDirtyKit(target, result.manifest.files, kitPackage.version, { dryRun, upgrading });
-printManualSteps(target, contextMode);
+printManualSteps(target, contextMode, forOpencode ? undefined : claudeCommandNames(kitRoot));
 if (forClaude) printClaudeSteps(target);
 
 // --- optional hooks ------------------------------------------------------------

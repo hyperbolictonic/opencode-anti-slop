@@ -147,14 +147,27 @@ export function stageClaude({ kitRoot, skillDirs, mode, wantReviewer, reviewMode
   return { files, stage };
 }
 
-/** Settings a first install adds: filing a public issue asks first. An existing settings file is left alone. */
+/** Settings a first install adds: filing a public issue asks first, and saving a diff for a reviewer does not. An existing file is left alone. */
 export function ensureClaudeSettings(target) {
   const file = path.join(target, '.claude', 'settings.json');
-  if (existsSync(file)) return;
+  // `Edit` rules cover the Write tool too; a `Write(...)` path rule does nothing.
+  const allow = ['Edit(.anti-slop/**)'];
+  if (existsSync(file)) {
+    if (!readFileSync(file, 'utf8').includes(allow[0])) {
+      console.log(`[note] ${file} left alone. Add "${allow[0]}" to permissions.allow so a review can save its diff without asking.`);
+    }
+    return;
+  }
   mkdirSync(path.dirname(file), { recursive: true });
   const ask = ['Bash(gh issue create *)', 'Bash(gh issue comment *)'];
-  writeFileSync(file, `${JSON.stringify({ permissions: { ask } }, null, 2)}\n`);
+  writeFileSync(file, `${JSON.stringify({ permissions: { allow, ask } }, null, 2)}\n`);
   console.log(`[ok] ${file} (gh issue create/comment require approval)`);
+}
+
+/** The setup steps with the kit's commands under their Claude Code names. */
+export function claudeCommandNames(kitRoot) {
+  const names = readdirSync(path.join(kitRoot, '.opencode', 'commands')).map((file) => file.replace(/\.md$/, ''));
+  return (text) => namespaceCommands(text, names);
 }
 
 /** Say what is left to do in Claude Code. */
