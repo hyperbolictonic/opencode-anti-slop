@@ -14,8 +14,8 @@ edit; `reuse.autonomy` (`ask` | `auto`) governs proposals from `reuse-scope`.
 node scripts/anti-slop/find-reuse.mjs --json --semantic "<job>"
 ```
 
-`--semantic` tries `reuse.decisionModels` in order (free first) and falls back to
-lexical with a printed note. Continue with whatever it returns; never fail the
+`--semantic` tries `reuse.decisionModels` in order (free first), or asks Claude
+Haiku when `reuse.decision` names a Claude provider, and falls back to lexical with a printed note. Continue with whatever it returns; never fail the
 task because a model is unavailable.
 
 ## 2. Choose the guru model

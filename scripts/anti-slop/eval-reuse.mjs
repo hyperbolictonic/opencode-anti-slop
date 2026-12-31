@@ -13,6 +13,7 @@
  *                            [--json] [--semantic] [--embeddings]
  *                            [--hybrid [--hybrid-sizes 10,20,50]]
  *                            [--embedding-text summary|code|both]
+ *                            [--decisions opencode,claude-code,anthropic,openrouter]
  *        node eval-reuse.mjs --suite eval-suite.json [same arms]
  */
 
@@ -20,6 +21,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { CLAUDE_PROVIDERS } from './claude-decision.mjs';
 import { measureArms, EMBEDDING_TEXT_MODES } from './reuse-arms.mjs';
 import { combineScores } from './reuse-scoring.mjs';
 
@@ -53,6 +55,15 @@ function loadSuite(file) {
   });
 }
 
+/** The providers to compare; exits on a name the client would not know. */
+function parseDecisions(value = '') {
+  const known = ['opencode', ...Object.keys(CLAUDE_PROVIDERS)];
+  const names = value.split(',').filter(Boolean);
+  if (names.length > 0 && names.every((name) => known.includes(name))) return names;
+  console.error(`[error] --decisions takes a comma-separated list of ${known.join(', ')}`);
+  process.exit(2);
+}
+
 function parseArgs(argv) {
   const args = {
     repo: '.',
@@ -66,6 +77,7 @@ function parseArgs(argv) {
     embeddings: false,
     hybrid: false,
     hybridSizes: [],
+    decisions: [],
     embeddingText: 'summary',
   };
   for (let i = 0; i < argv.length; i += 1) {
@@ -80,6 +92,10 @@ function parseArgs(argv) {
     else if (flag === '--semantic-union') {
       args.semantic = true;
       args.semanticUnion = true;
+    }
+    else if (flag === '--decisions') {
+      args.semantic = true;
+      args.decisions = parseDecisions(argv[++i]);
     }
     else if (flag === '--embeddings') args.embeddings = true;
     else if (flag === '--hybrid') args.hybrid = true;
@@ -97,10 +113,11 @@ function parseArgs(argv) {
         .map(Number)
         .filter((size) => Number.isInteger(size) && size > 0);
     } else if (flag === '-h' || flag === '--help') {
-      console.log('Usage: node eval-reuse.mjs [--repo path] [--labels file] [--src src] [--k 3] [--json] [--semantic] [--embeddings] [--hybrid [--hybrid-sizes 10,20,50]] [--embedding-text summary|code|both]');
+      console.log('Usage: node eval-reuse.mjs [--repo path] [--labels file] [--src src] [--k 3] [--json] [--semantic] [--embeddings] [--hybrid [--hybrid-sizes 10,20,50]] [--embedding-text summary|code|both] [--decisions a,b]');
       console.log('       node eval-reuse.mjs --suite eval-suite.json [same arms]');
       console.log('  --semantic: decision model picks among the top-10 candidates (one model call per job)');
       console.log('  --semantic-union: decision model picks among the union of lexical and embedding top-10 (implies --embeddings)');
+      console.log('  --decisions a,b: one decision-model row per provider over the same candidates (implies --semantic; add --semantic-union for the --deep pool)');
       console.log('  --embeddings: cosine over embedded entries and jobs (one batched pass + one call per job)');
       console.log('  --hybrid: embeddings choose a pool, lexical + usage order it (default pools 10,20,50)');
       console.log('  --embedding-text: what an entry is embedded as - purpose prose (default), source excerpt, or both');
@@ -121,6 +138,8 @@ function armTitle(arm) {
   if (arm === 'semantic@union') return 'semantic (union)';
   if (arm === 'semantic-indexed') return 'semantic (indexed)';
   if (arm === 'embeddings') return 'embeddings';
+  const judged = /^(semantic(?:@union)?):(.+)$/.exec(arm);
+  if (judged) return `${armTitle(judged[1])} ${judged[2]}`;
   const hybrid = /^hybrid@(\d+)$/.exec(arm);
   if (hybrid) return `hybrid (pool ${hybrid[1]})`;
   return arm;
@@ -140,8 +159,10 @@ function printRepo(result, k) {
   );
   for (const [arm, score] of Object.entries(scores)) {
     const cached = score.cached ? ' [cached]' : '';
+    // A provider that never answered scores as lexical; say so beside the number.
+    const failed = score.failed ? `  [${score.failed} unanswered, scored as lexical]` : '';
     console.log(
-      `  precision@${k} ${armTitle(arm).padEnd(20)} ${pct(score.precisionAtK)}  (${score.hits}/${score.jobs})${armModel(score)}${cached}`,
+      `  precision@${k} ${armTitle(arm).padEnd(20)} ${pct(score.precisionAtK)}  (${score.hits}/${score.jobs})${armModel(score)}${cached}${failed}`,
     );
     console.log(`  recall@10 ${''.padEnd(22)} ${score.recalledAt10}/${score.jobs}`);
   }
@@ -194,6 +215,7 @@ async function runSuite(args, hybridSizes) {
         semanticUnion: args.semanticUnion,
         embeddings: args.embeddings,
         hybridSizes,
+        decisions: args.decisions,
         embeddingText: args.embeddingText,
       }),
     );
@@ -218,14 +240,15 @@ async function runSingle(args, hybridSizes) {
     semanticUnion: args.semanticUnion,
     embeddings: args.embeddings,
     hybridSizes,
+    decisions: args.decisions,
     embeddingText: args.embeddingText,
   });
   const { without, withUsage, semantic, embeddings } = result.scores;
   const semanticUnionArm = result.scores['semantic@union'] ?? null;
   const semanticIndexed = result.scores['semantic-indexed'] ?? null;
-  const hybrid = Object.fromEntries(
-    Object.entries(result.scores).filter(([arm]) => arm.startsWith('hybrid@')),
-  );
+  const armsLike = (pattern) => Object.fromEntries(Object.entries(result.scores).filter(([arm]) => pattern.test(arm)));
+  const hybrid = armsLike(/^hybrid@/);
+  const decisions = armsLike(/^semantic[^:]*:/);
 
   if (args.json) {
     console.log(
@@ -241,6 +264,7 @@ async function runSingle(args, hybridSizes) {
           embeddings,
           semanticIndexed,
           hybrid,
+          decisions,
         },
         null,
         2,

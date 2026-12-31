@@ -287,6 +287,41 @@ usage ordering. The default path never calls anything.
 
 Details: `UPGRADING.md` §13.
 
+### Who makes the final decision
+
+By default the OpenCode JEV models judge the shortlist. Without OpenCode, Claude
+Haiku 5.5 can do it, on whatever you already have:
+
+```sh
+node scripts/anti-slop/setup-decision.mjs                   # who can judge on this machine
+node scripts/anti-slop/setup-decision.mjs --use claude-code # save a choice
+node scripts/anti-slop/setup-decision.mjs --test            # one real decision
+```
+
+| Provider | Needs |
+|---|---|
+| `opencode` (default) | OpenCode sign-in or `OPENCODE_API_KEY` |
+| `claude-code` | Claude Code installed and signed in; no key |
+| `anthropic` | `ANTHROPIC_API_KEY` |
+| `openrouter` | `OPENROUTER_API_KEY` |
+
+- **Claude gives a verdict, not a percentage.** `reuse` needs Claude to be certain
+  and to quote a line that is really in that component; otherwise it is
+  `ambiguous`. A component that was not on the shortlist is rejected.
+- **Claude sees code.** Up to 28 lines per candidate go to the provider you pick.
+  JEV gets names and summaries only.
+- **`claude-code` runs with no tools**, outside your project, so its hooks and
+  `CLAUDE.md` do not load. If `ANTHROPIC_API_KEY` is set, Claude Code bills that
+  key instead of your sign-in.
+- **The precision figures above are for JEV.** Claude has not been measured on
+  those jobs yet. To compare them on yours:
+
+```sh
+node scripts/anti-slop/eval-reuse.mjs --suite eval-suite.json --k 1 --semantic-union --decisions opencode,claude-code
+```
+
+Use `--k 1` for this: Claude names one match and does not rank the rest.
+
 ## What a session looks like
 
 You ask for a feature: *"add a booking history page for clients."* With the
@@ -670,6 +705,13 @@ scripts/anti-slop/
   reuse-decision.mjs            The decision-model client: question, candidate
                                 shortlist, model cascade (free first), CLI then
                                 HTTP, decision cache keyed by job and models.
+  reuse-verdict.mjs             What a ranking or an answer means: reuse, ambiguous
+                                or new, and which entries to show with it.
+  claude-decision.mjs           Claude Haiku as the judge, through Claude Code, the
+                                Anthropic API or OpenRouter; checks its quotes.
+  resolve-cli.mjs               Finds a CLI Node can spawn, Windows shims included.
+  setup-decision.mjs            Finds who can judge on this machine and saves the
+                                one a person picks (--use, --test).
   setup-embeddings.mjs          Finds the embedding providers this machine has and
                                 saves the one a person picks (--use, --test).
   embedding-providers.mjs       Provider presets, model labels and request dialects.
@@ -690,7 +732,8 @@ scripts/anti-slop/
                                 and prints the combined table; `--embedding-text`
                                 picks summary prose, a source excerpt, or both;
                                 `--semantic-union` has the decision model judge
-                                the union of both retrievers' candidates.
+                                the union of both retrievers' candidates;
+                                `--decisions a,b` compares providers on them.
                                 See eval-suite.example.json.
   add-reuse-labels.mjs          Append a batch of labelled jobs to a fixture,
                                 resolving symbol names against the live registry

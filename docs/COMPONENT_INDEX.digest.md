@@ -2,7 +2,7 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-65 modules, 310 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
+69 modules, 324 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
 
 | Module | Exports |
 |---|---|
@@ -20,6 +20,7 @@
 | `anti-slop/check-surfaces.mjs` | 4: collectSurfaces, extractSurfaces, jobTokens, rankSurfaces |
 | `anti-slop/check-ui-guidelines.mjs` | 7: detect, validateRules, applySeverity, collectFindings, vendorIgnorePaths, RULES, ruleSeverity |
 | `anti-slop/claims.mjs` | 7: normaliseClaimPath, claimMatchesPath, loadClaims, claimsTouching, formatClaim, CLAIMS_DIR, CLAIMS_VERSION |
+| `anti-slop/claude-decision.mjs` | 7: usesClaude, claudeModel, claudePrompt, checkClaudeAnswer, askClaude, resolveClaude, CLAUDE_PROVIDERS |
 | `anti-slop/cli.mjs` | 10: parseFlags, bootstrapGate, collectPathFiles, toScanRelative, resolveScanTarget, gateArgs, outputMode, applyIgnorePaths, … (10) |
 | `anti-slop/config.mjs` | 4: scanExtensions, embeddingOptions, loadConfig, EMBEDDING_CONFIG_DEFAULTS |
 | `anti-slop/context-baseline.mjs` | 4: parseContextBlock, contextDrift, formatDrift, CONTEXT_GROUPS |
@@ -29,7 +30,7 @@
 | `anti-slop/embedding-providers.mjs` | 5: pickLocalModel, usesPrompts, promptedText, embeddingBody, EMBEDDING_PROVIDERS |
 | `anti-slop/embeddings.mjs` | 12: modelList, opencodeSessionKey, credentialAdvice, embedTexts, cosine, entryText, embedCorpus, corpusKey, … (12) |
 | `anti-slop/eval-surfaces.mjs` | 2: scoreCandidates, scoreGroups |
-| `anti-slop/find-reuse.mjs` | 5: advise, lexicalVerdict, embeddingFailureClass, indexedCandidates, LEXICAL_DECISIVE |
+| `anti-slop/find-reuse.mjs` | 2: embeddingFailureClass, indexedCandidates |
 | `anti-slop/gate-report.mjs` | 4: capRows, printHidden, firstPerKey, HIDDEN_HINT |
 | `anti-slop/lib.mjs` | 17: isGenerated, walk, stripNoise, stripComments, tokenize, lineOf, parseLimitExceptions, isControlFlow, … (17) |
 | `anti-slop/measure-context.mjs` | 6: estimateTokens, parseFrontmatter, collectContext, renderBlock, writeContextBlock, blockMatches |
@@ -38,19 +39,22 @@
 | `anti-slop/react-churn-scan.mjs` | 13: matching, bracketDelta, stripForScan, trimRange, splitTopLevel, freshKind, derivedKind, scanTags, … (13) |
 | `anti-slop/react-churn.mjs` | 3: detect, DEFAULT_HEAVY_COMPONENTS, RULES |
 | `anti-slop/release-review.mjs` | 10: tagMatches, resolveTargetTree, resolveReleaseBase, workingTreeTree, evaluateReviewRecord, readReviewRecords, findReviewRecord, releaseReviewDecision, … (10) |
+| `anti-slop/resolve-cli.mjs` | 2: shimTarget, resolveCli |
 | `anti-slop/reuse-arms.mjs` | 5: hybridOrdering, unionPool, sourceExcerptReader, measureArms, EMBEDDING_TEXT_MODES |
-| `anti-slop/reuse-decision.mjs` | 12: decisionKey, cachedDecision, loadReuseConfig, resolveOpencode, buildDecisionBody, buildHttpBody, askOpencode, parseDecision, … (12) |
+| `anti-slop/reuse-decision.mjs` | 13: decisionKey, askReuse, cachedDecision, loadReuseConfig, resolveOpencode, buildDecisionBody, buildHttpBody, askOpencode, … (13) |
 | `anti-slop/reuse-registry.mjs` | 4: buildRegistry, noSourceWarning, rankReuse, shortlist |
 | `anti-slop/reuse-scope.mjs` | 5: isSurfacePath, nameStatus, capabilitiesIn, newCapabilities, scopeDecision |
 | `anti-slop/reuse-scoring.mjs` | 4: acceptedIds, unresolvedLabels, scoreRanking, combineScores |
 | `anti-slop/reuse-usage.mjs` | 5: parseImports, parseReExports, isWired, buildUsage, usageFor |
+| `anti-slop/reuse-verdict.mjs` | 4: advise, lexicalVerdict, shownFor, LEXICAL_DECISIVE |
 | `anti-slop/review-scope.mjs` | 3: resolveBase, changedFiles, reviewDecision |
 | `anti-slop/rule-config.mjs` | 9: ruleGateArgs, printRuleList, isMainModule, ruleSeverity, validateRuleConfig, applyRuleSeverity, reportRuleConfigWarnings, reportRuleFindings, … (9) |
 | `anti-slop/rule-gate.mjs` | 2: collectRuleFindings, runRuleGate |
 | `anti-slop/run-gates.mjs` | 5: stagedFiles, extraGates, treeHash, gatesDecision, GATES |
 | `anti-slop/run-project-checks.mjs` | 3: detectPackageManager, typecheckCommand, cleanGitEnv |
 | `anti-slop/scan-untrusted.mjs` | 4: scanText, summarise, SEVERITY_ORDER, RULES |
-| `anti-slop/setup-embeddings.mjs` | 6: detectProviders, embeddingSection, isEmbeddingChoice, saveEmbedding, askProvider, offerEmbeddings |
+| `anti-slop/setup-decision.mjs` | 2: detectDeciders, decisionSection |
+| `anti-slop/setup-embeddings.mjs` | 7: detectProviders, embeddingSection, isEmbeddingChoice, saveReuseChoice, describeProvider, askProvider, offerEmbeddings |
 | `anti-slop/surface-candidates.mjs` | 4: findCandidates, collectCandidates, printCandidates, CANDIDATE_EXT |
 | `anti-slop/surface-classify.mjs` | 11: buildClassifyItems, parseDecisions, verifyDecisions, askChat, buildClassifyHttpBody, parseHttpDecisions, loadCache, saveCache, … (11) |
 | `anti-slop/surface-extract.mjs` | 2: extractSurfaces, collectSurfaces |

@@ -96,17 +96,18 @@ function readConfig(file) {
   }
 }
 
-/** Replace `reuse.embedding` in a config file, leaving every other key as it was. Throws on unparsable JSON. */
-export function saveEmbedding(section, { cwd = process.cwd(), shared = false } = {}) {
+/** Replace one `reuse` section in a config file, leaving every other key as it was. Throws on unparsable JSON. */
+export function saveReuseChoice(name, section, { cwd = process.cwd(), shared = false } = {}) {
   const file = path.join(cwd, shared ? SHARED_FILE : LOCAL_FILE);
   const config = readConfig(file);
-  config.reuse = { ...config.reuse, embedding: section };
+  config.reuse = { ...config.reuse, [name]: section };
   writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`);
   return file;
 }
 
-function describe(row, index) {
-  const cost = row.paid ? 'paid or metered' : 'free, stays on this machine';
+/** One line of a provider list: number, name, whether it can be used, and what it costs. */
+export function describeProvider(row, index) {
+  const cost = row.cost ?? (row.paid ? 'paid or metered' : 'free, stays on this machine');
   return `  ${index + 1}. ${row.label.padEnd(18)} ${row.available ? `yes  ${row.found}; ${cost}` : `no   ${row.found}`}`;
 }
 
@@ -115,7 +116,7 @@ export async function askProvider(rows, ask) {
   const usable = rows.filter((row) => row.available);
   if (usable.length === 0) return null;
   console.log('\nReuse search works offline by word matching. Embeddings also find a match described in other words:');
-  usable.forEach((row, index) => console.log(describe(row, index)));
+  usable.forEach((row, index) => console.log(describeProvider(row, index)));
   const answer = (await ask('Use one of these? [number, Enter = no] ')).trim();
   return usable[Number(answer) - 1]?.id ?? null;
 }
@@ -151,7 +152,7 @@ async function applyChoice(id, { cwd, model = null, shared = false, rows = null,
     chosen = detected.find((row) => row.id === id)?.model ?? null;
   }
   const section = embeddingSection(id, chosen);
-  const file = saveEmbedding(section, { cwd, shared });
+  const file = saveReuseChoice('embedding', section, { cwd, shared });
   log(`[ok] embeddings: ${id === 'none' ? 'off' : `${provider.label}, ${section.models[0]}`} (${path.basename(file)})`);
   if (provider) log('     Prove it with: node scripts/anti-slop/setup-embeddings.mjs --test');
 }
@@ -192,7 +193,7 @@ async function main() {
   if (args.json) console.log(JSON.stringify(rows, null, 2));
   else {
     console.log('Embedding providers on this machine:');
-    rows.forEach((row, index) => console.log(describe(row, index)));
+    rows.forEach((row, index) => console.log(describeProvider(row, index)));
     console.log('\nPick one with --use <provider>. Nothing was changed.');
   }
   return 0;

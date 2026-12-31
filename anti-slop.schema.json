@@ -275,6 +275,28 @@
           "default": "ask",
           "description": "ask: propose /reuse once and wait. auto: run it at the cadence agreed for the batch (autopilot)"
         },
+        "decision": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Who judges the shortlist for --semantic, --deep and --preflight. Unset or `opencode` keeps the decisionModels cascade; the others ask Claude Haiku. Usually saved per person in anti-slop.local.json by setup-decision.mjs",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": [
+                "opencode",
+                "claude-code",
+                "anthropic",
+                "openrouter"
+              ],
+              "default": "opencode",
+              "description": "claude-code uses the local Claude Code sign-in; anthropic needs ANTHROPIC_API_KEY; openrouter needs OPENROUTER_API_KEY"
+            },
+            "model": {
+              "type": "string",
+              "description": "defaults to the provider's Claude Haiku 5.5. Ignored for opencode, which uses decisionModels"
+            }
+          }
+        },
         "embedding": {
           "type": "object",
           "additionalProperties": false,

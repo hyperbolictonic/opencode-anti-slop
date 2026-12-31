@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { buildRegistry, rankReuse } from './reuse-registry.mjs';
-import { askDecision, loadReuseConfig } from './reuse-decision.mjs';
+import { askReuse, loadReuseConfig } from './reuse-decision.mjs';
 import { cachedCorpus, entryText, modelList, rankWithCorpus } from './embeddings.mjs';
 import { rankSurfaces } from './surface-rank.mjs';
 import { scoreRanking, unresolvedLabels } from './reuse-scoring.mjs';
@@ -83,8 +83,9 @@ function rankWithoutUsage(entries, job, limit) {
  * candidates lexical would rank, then order by its probabilities. This measures
  * "model picks from candidates", not embeddings.
  */
-async function semanticOrderings(labels, entries, cfg, baseFor) {
+async function semanticOrderings(labels, cfg, baseFor, deps) {
   const orderings = new Map();
+  let failed = 0;
   const models = new Set();
   for (const { job } of labels) {
     const base = baseFor(job);
@@ -93,7 +94,7 @@ async function semanticOrderings(labels, entries, cfg, baseFor) {
       continue;
     }
     try {
-      const decision = await askDecision(job, base, cfg);
+      const decision = await askReuse(job, base, cfg, deps);
       if (decision?.model) models.add(decision.model);
       const probability = (entry) =>
         decision?.probabilities?.[entry.id] ?? decision?.probabilities?.[entry.capability] ?? 0;
@@ -104,10 +105,11 @@ async function semanticOrderings(labels, entries, cfg, baseFor) {
       orderings.set(job, ordered);
     } catch (err) {
       console.error(`[warn] semantic arm failed for "${job}": ${err.message} - using lexical`);
+      failed += 1;
       orderings.set(job, base);
     }
   }
-  return { orderings, models: [...models] };
+  return { orderings, models: [...models], failed };
 }
 
 /**
@@ -211,6 +213,7 @@ export async function measureArms({
   semanticUnion = false,
   embeddings = false,
   hybridSizes = [],
+  decisions = [],
   embeddingText = 'summary',
   deps = {},
   cacheDir,
@@ -255,15 +258,23 @@ export async function measureArms({
               job,
             )
         : (job) => rankReuse(entries, job, 10);
-    const { orderings, models } = await semanticOrderings(fixture.jobs, entries, loadReuseConfig(), baseFor);
-    const key = semanticUnion && embedded ? 'semantic@union' : 'semantic';
-    scores[key] = scoreRanking(
-      fixture.jobs,
-      (all, job) => orderings.get(job) ?? rankReuse(all, job, 10),
-      entries,
-      k,
-    );
-    scores[key].models = models;
+    const arm = semanticUnion && embedded ? 'semantic@union' : 'semantic';
+    const cfg = loadReuseConfig();
+    const judgeDeps = { ...deps, excerpt: sourceExcerptReader(repoPath, fixture.src ?? 'src') };
+    // One row per named provider over the same candidates, else the configured one.
+    for (const provider of decisions.length > 0 ? decisions : [null]) {
+      const judgeCfg = provider ? { ...cfg, decision: { provider } } : cfg;
+      const { orderings, models, failed } = await semanticOrderings(fixture.jobs, judgeCfg, baseFor, judgeDeps);
+      const key = provider ? `${arm}:${provider}` : arm;
+      scores[key] = scoreRanking(
+        fixture.jobs,
+        (all, job) => orderings.get(job) ?? rankReuse(all, job, 10),
+        entries,
+        k,
+      );
+      scores[key].models = models;
+      scores[key].failed = failed;
+    }
   }
 
   return {

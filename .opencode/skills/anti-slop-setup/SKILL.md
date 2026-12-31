@@ -1,6 +1,6 @@
 ---
 name: Anti-slop setup
-description: Install and arm the anti-slop kit in a repo - detect the stack, choose an embedding provider with the user, gate generated artifacts, wire CI, and canary every gate before trusting a green run. Load after installing the kit and before treating "all gates passed" as coverage.
+description: Install and arm the anti-slop kit in a repo - detect the stack, choose embedding and decision providers with the user, gate generated artifacts, wire CI, and canary every gate before trusting a green run. Load after installing the kit and before treating "all gates passed" as coverage.
 ---
 
 # Anti-slop setup
@@ -66,7 +66,21 @@ other words, and most people already have a provider. Ask; never choose for them
   If one is missing, name the environment variable and let the user set it.
 - The command you use to run `find-reuse` must pass `--semantic` (via the
   `reuse` script or directly), or the embedding index is built and never used.
-- Prove the whole path, decision model included:
+
+Then the same for **who judges the shortlist**. If OpenCode is signed in, the
+default already works. If not, Claude Haiku can judge:
+
+```sh
+node scripts/anti-slop/setup-decision.mjs --json
+node scripts/anti-slop/setup-decision.mjs --use <id>
+node scripts/anti-slop/setup-decision.mjs --test
+```
+
+Ask with the same rules, and repeat each row's `cost`: `claude-code` uses the
+person's sign-in unless `ANTHROPIC_API_KEY` is set. Say that Claude is sent code
+excerpts of the candidates.
+
+Prove the whole path, decision model included:
 
 ```sh
 node scripts/anti-slop/find-reuse.mjs --preflight --json "<a job in user terms>"

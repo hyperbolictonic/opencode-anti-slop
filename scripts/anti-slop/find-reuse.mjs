@@ -5,7 +5,7 @@
  * "Am I reinventing the wheel, and if so which wheel should I use?"
  * CLI over the reuse registry (reuse-registry.mjs) and the optional decision
  * model (reuse-decision.mjs): rank surfaces, documented exports and installed
- * dependencies, then optionally ask Jev/Gemini/GPT which is the same job.
+ * dependencies, then optionally ask Jev or Claude Haiku which is the same job.
  *
  * Lexical is always offline and free. `--semantic` is experimental and opt-in;
  * any failure falls back to the lexical answer with a printed note.
@@ -29,65 +29,23 @@ import { buildRegistry, noSourceWarning, rankReuse, shortlist } from './reuse-re
 import { cachedDecision, loadReuseConfig } from './reuse-decision.mjs';
 import { cachedCorpus, entryText, rankWithCorpus } from './embeddings.mjs';
 import { hybridOrdering, sourceExcerptReader, unionPool } from './reuse-arms.mjs';
+import { advise, lexicalVerdict, shownFor } from './reuse-verdict.mjs';
 
-/** Map a decision onto advice; thresholds are deliberately conservative. */
-export function advise(decision, candidates, emptySrc = null) {
-  const chosen = decision?.chosen;
-  if (!chosen || chosen === 'none_of_these') {
-    // An empty registry ranks nothing, so "new" here is not evidence of
-    // absence - it is the tool telling you it looked at no components.
-    if (emptySrc) return { verdict: 'new', reason: `registry is empty (nothing under '${emptySrc}'); not evidence of absence` };
-    return { verdict: 'new', reason: 'no listed entry does this job' };
-  }
-  const entry = candidates.find((c) => c.id === chosen);
-  if (!entry) return { verdict: 'new', reason: `model chose unknown entry ${chosen}` };
-  if (decision.probability >= 0.7) {
-    return { verdict: 'reuse', entry, probability: decision.probability };
-  }
-  if (decision.probability >= 0.35) {
-    return { verdict: 'ambiguous', entry, probability: decision.probability };
-  }
-  return { verdict: 'new', entry, probability: decision.probability };
-}
-
-/** Thresholds for the free first pass. Deliberately conservative: a wrong
- * "new" reimplements a wheel, so weak-but-present overlap is ambiguous. */
-export const LEXICAL_DECISIVE = { coverage: 0.66, gap: 0.25, weak: 0.2 };
-
-/**
- * The free pre-flight verdict from the lexical ranking alone.
- *
- * - a strong match that clearly leads: `reuse`, no network needed;
- * - no entry at all: `new` (an empty registry cannot hide a match);
- * - no shared vocabulary, or a close race: `ambiguous` — the caller may spend
- *   an embedding and/or decision-model pass, or read the closest entry.
- *
- * Never returns `new` merely because one phrasing did not match: that is the
- * error that costs a reimplementation.
- */
-export function lexicalVerdict(ranked) {
-  const [top, second] = ranked;
-  if (!top) return { verdict: 'new', reason: 'the registry has nothing to compare' };
-  if (
-    top.coverage >= LEXICAL_DECISIVE.coverage &&
-    (!second || top.coverage - second.coverage >= LEXICAL_DECISIVE.gap)
-  ) {
-    return { verdict: 'reuse', entry: top, reason: 'a strong lexical match leads clearly' };
-  }
-  if (top.coverage < LEXICAL_DECISIVE.weak) {
-    return {
-      verdict: 'ambiguous',
-      weak: true,
-      entry: top,
-      reason: 'no entry shares the job vocabulary; a paraphrase could still exist',
-    };
-  }
-  return { verdict: 'ambiguous', entry: top, reason: 'the closest match is not clearly the same job' };
+/** One cached model decision over `pool`; Claude also reads each candidate's code. */
+function judge(job, pool, cfg, args, deps) {
+  const models = args.model ? [args.model] : undefined;
+  const excerpt = sourceExcerptReader(process.cwd(), args.src);
+  return cachedDecision(job, pool, cfg, { models, fresh: args.fresh, excerpt, ...deps });
 }
 
 /** One short line describing where an entry lives. */
 function location(entry) {
   return entry.file ? `${entry.file}${entry.line ? `:${entry.line}` : ''}` : '-';
+}
+
+/** Why a reuse verdict holds: the model's probability, or the line it quoted. */
+function grounds({ probability, evidence }) {
+  return probability === null ? `quotes "${evidence}"` : `${(probability * 100).toFixed(0)}%`;
 }
 
 /** Human-readable result for one job. */
@@ -116,7 +74,7 @@ function printResult(job, shown, decision, mode, adviceCandidates = shown, empty
   const recommendation = advise(decision, adviceCandidates);
   if (recommendation.verdict === 'reuse') {
     console.log(
-      `\n  decision: reuse ${recommendation.entry.name} (${(recommendation.probability * 100).toFixed(0)}%) at ${location(recommendation.entry)}.`,
+      `\n  decision: reuse ${recommendation.entry.name} (${grounds(recommendation)}) at ${location(recommendation.entry)}.`,
     );
   } else if (recommendation.verdict === 'ambiguous') {
     console.log(
@@ -161,7 +119,6 @@ async function decide(job, entries, candidates, cfg, args, deps = {}) {
   if (cfg.apiKey) {
     console.error('[warn] reuse.apiKey is in anti-slop.config.json; move it to anti-slop.local.json or an env var.');
   }
-  const models = args.model ? [args.model] : undefined;
   let pool = candidates;
   let indexMode = '';
   if (embeddingOptions(cfg).enabled) {
@@ -178,26 +135,16 @@ async function decide(job, entries, candidates, cfg, args, deps = {}) {
     }
   }
   try {
-    const decision = await cachedDecision(job, pool, cfg, { models, fresh: args.fresh, ...deps });
+    const decision = await judge(job, pool, cfg, args, deps);
     return {
       decision,
       candidates: pool,
-      mode: `semantic: ${decision.model ?? models?.[0] ?? 'decision model'}${indexMode}`,
+      mode: `semantic: ${decision.model ?? (args.model || 'decision model')}${indexMode}`,
     };
   } catch (err) {
     console.error(`[note] semantic pass skipped: ${err.message}`);
     return { decision: null, candidates, mode: 'lexical (semantic unavailable)' };
   }
-}
-
-/** What the model saw, ordered by its probabilities; `fallback` otherwise. */
-function shownFor(decision, candidates, fallback) {
-  if (!decision) return fallback;
-  return Object.entries(decision.probabilities)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 6)
-    .map(([id]) => candidates.find((entry) => entry.id === id))
-    .filter(Boolean);
 }
 
 /**
@@ -232,10 +179,9 @@ async function deepPass(job, entries, cfg, args, deps = {}) {
     }
   }
 
-  const models = args.model ? [args.model] : undefined;
   try {
-    const decision = await cachedDecision(job, pool, cfg, { models, fresh: args.fresh, ...deps });
-    return { decision, pool, mode: `${mode} → ${decision.model ?? models?.[0] ?? 'decision model'}` };
+    const decision = await judge(job, pool, cfg, args, deps);
+    return { decision, pool, mode: `${mode} → ${decision.model ?? (args.model || 'decision model')}` };
   } catch (err) {
     console.error(`[note] deep judgment skipped: ${err.message}`);
     return { decision: null, pool: hybridOrdering(pool, job), mode: `${mode} (lexical + usage order)` };
@@ -339,8 +285,7 @@ async function preflight(job, entries, cfg, args, deps = {}) {
   }
 
   try {
-    const models = args.model ? [args.model] : undefined;
-    const decision = await cachedDecision(job, pool, cfg, { models, fresh: args.fresh, ...deps });
+    const decision = await judge(job, pool, cfg, args, deps);
     const ordered = shownFor(decision, pool, pool);
     const recommendation = advise(decision, pool);
     if (recommendation.verdict === 'new') {
@@ -381,14 +326,15 @@ function printPreflight(result) {
 const USAGE = `Usage: node find-reuse.mjs "<job>" [--also "<job>" ...] [--deep | --semantic | --preflight] [--json] [--kind surface|export|dependency|class]
        node find-reuse.mjs --list [--brief] [--kind ...]
        node find-reuse.mjs --unused
-Config: anti-slop.config.json "reuse" (decisionModels, endpoint, apiKeyEnv) and
+Config: anti-slop.config.json "reuse" (decision, decisionModels, endpoint, apiKeyEnv) and
         anti-slop.local.json for keys (gitignored); env beats local config.
 Ranks surfaces, shared exports and installed dependencies against a plain-language job.
 Usage tiers: shared (2+ importing modules), local (1), unused (0). --unused lists
 documented exports nothing imports.
 --semantic is EXPERIMENTAL: it tries decisionModels in order (free first, e.g.
 jev-1.13-free -> jev-1.16), via the local opencode CLI, then the direct endpoint
-when a key is configured. Any failure falls back to the lexical answer. Advisory only: exit 0.
+when a key is configured. With reuse.decision set (setup-decision.mjs), Claude Haiku
+judges instead. Any failure falls back to the lexical answer. Advisory only: exit 0.
 --deep is the measured design: lexical top-10 union embedding(prose+code) top-10,
 judged by the decision model. The corpus is cached under .anti-slop/embeddings
 keyed by content and model list. Requires reuse.embedding.enabled: true; without

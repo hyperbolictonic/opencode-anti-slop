@@ -1429,6 +1429,28 @@ node scripts/anti-slop/record-review.mjs --verdict accept --must-fix 0 --unresol
   the release guard too (the repo has its own review protocol), and
   `release-review.mjs --json` prints the decision for tooling.
 
+### 48. Claude Haiku can judge reuse candidates, without OpenCode
+
+`--semantic`, `--deep` and `--preflight` needed OpenCode or a System One key for
+their final decision. `reuse.decision` can now name Claude Haiku 5.5 instead,
+through a Claude Code sign-in, the Anthropic API or OpenRouter:
+
+```sh
+node scripts/anti-slop/setup-decision.mjs
+node scripts/anti-slop/setup-decision.mjs --use claude-code
+node scripts/anti-slop/setup-decision.mjs --test
+```
+
+What to do: nothing, unless you want it. Without `reuse.decision` the
+`decisionModels` cascade runs as before and its cached answers stay valid.
+
+- With a Claude provider set, OpenCode is not tried as a fallback: a failure gives
+  the lexical answer and a note. Set `opencode` to go back.
+- Claude is sent an excerpt of each candidate's code; JEV gets summaries only.
+- `--json` output for a Claude decision has `verdict` and `evidence`, an empty
+  `probabilities` map and a `null` `probability`.
+- `check-surfaces --classify` and `--same-job` still use OpenCode.
+
 ## If something goes wrong
 
 - **“Model is unavailable”** — expected for a free model; the chain should fall

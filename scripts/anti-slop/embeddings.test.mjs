@@ -22,7 +22,7 @@ import {
   corpusKey,
   modelList,
 } from './embeddings.mjs';
-import { askProvider, detectProviders, embeddingSection, saveEmbedding } from './setup-embeddings.mjs';
+import { askProvider, detectProviders, embeddingSection, saveReuseChoice } from './setup-embeddings.mjs';
 
 /** A fake OpenAI-compatible endpoint: one vector per input, derived from the text. */
 function fakeFetch(calls = []) {
@@ -487,12 +487,12 @@ test('askProvider: only a listed number chooses; Enter and anything else mean no
   assert.equal(await askProvider(none, () => assert.fail('nothing to offer, nothing to ask')), null);
 });
 
-test('saveEmbedding: replaces the choice whole, keeps other keys, and never overwrites broken JSON', () => {
+test('saveReuseChoice: replaces the choice whole, keeps other keys, and never overwrites broken JSON', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'antislop-setup-'));
   const local = path.join(dir, 'anti-slop.local.json');
   try {
     writeFileSync(local, JSON.stringify({ reuse: { apiKey: 'keep', embedding: { enabled: true, endpoint: 'https://old.example', dim: 9 } } }));
-    saveEmbedding(embeddingSection('openrouter'), { cwd: dir });
+    saveReuseChoice('embedding', embeddingSection('openrouter'), { cwd: dir });
     const saved = JSON.parse(readFileSync(local, 'utf8'));
     assert.equal(saved.reuse.apiKey, 'keep');
     assert.deepEqual(saved.reuse.embedding, {
@@ -502,7 +502,7 @@ test('saveEmbedding: replaces the choice whole, keeps other keys, and never over
       apiKeyEnv: 'OPENROUTER_API_KEY',
     });
     writeFileSync(local, '{ broken');
-    assert.throws(() => saveEmbedding(embeddingSection('none'), { cwd: dir }), /left alone/);
+    assert.throws(() => saveReuseChoice('embedding', embeddingSection('none'), { cwd: dir }), /left alone/);
     assert.equal(readFileSync(local, 'utf8'), '{ broken');
   } finally {
     rmSync(dir, { recursive: true, force: true });
