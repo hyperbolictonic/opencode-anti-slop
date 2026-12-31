@@ -3,6 +3,7 @@
   <button type="button" class="btn btn-primary" data-copy="install" hidden>Copy command</button>
   <span class="copy-status" id="install-status" role="status"></span>
 </div>
+<p class="text-sm">For Claude Code, add <code>--target claude</code>; or <code>--target both</code> for OpenCode and Claude Code in one repo.</p>
 <script>
   document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach(button => {
     button.hidden = false;

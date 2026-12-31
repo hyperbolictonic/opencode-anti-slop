@@ -34,6 +34,13 @@ in this repository; `src/styles/global.css` holds the theme tokens, and
 
 - Every claim is traced to the repository README or a release. The field-test
   numbers are README-reported results from one project, not a benchmark.
+- The kit installs for OpenCode, Claude Code or both (`--target claude` /
+  `--target both`). Claude Code support writes `.claude/` (skills, namespaced
+  `/anti-slop:*` commands, read-only reviewers and `.claude/rules/anti-slop.md`);
+  it never edits `CLAUDE.md`, and `@AGENTS.md` is the recommended import if one
+  exists. Reuse judging can use Claude Haiku (`--decisions claude-code`), and
+  `find-reuse` accepts `--as` wordings or opt-in `--reword`; the release review
+  gate is opt-in. Keep wording aligned with README and UPGRADING.
 - The reuse check is partly experimental: `find-reuse` lexical is stable, but
   `--semantic`, the free-first decision cascade and `@reuse-guru` may change.
   Say so; do not present the semantic pass as offline, free or guaranteed.

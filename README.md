@@ -12,9 +12,9 @@
 **Stop your AI coding agent from producing slop.**
 
 Agent skills + deterministic checks that force [OpenCode](https://opencode.ai)
-(and other AI coding agents) to reuse what exists, compose instead of rewrite,
-use React primitives correctly, and keep files modular — enforced at write
-time, commit time, and push time.
+and Claude Code (and other AI coding agents) to reuse what exists, compose
+instead of rewrite, use React primitives correctly, and keep files modular —
+enforced at write time, commit time, and push time.
 
 [![ci](https://github.com/hyperbolictonic/opencode-anti-slop/actions/workflows/ci.yml/badge.svg)](https://github.com/hyperbolictonic/opencode-anti-slop/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/opencode-anti-slop)](https://www.npmjs.com/package/opencode-anti-slop)
@@ -777,6 +777,9 @@ scripts/anti-slop/
                                 or new, and which entries to show with it.
   claude-decision.mjs           Claude Haiku as the judge, through Claude Code, the
                                 Anthropic API or OpenRouter; checks its quotes.
+  reword-job.mjs                Alternative wordings of one job: --as adds explicit
+                                ones, --reword asks Claude Haiku (opt-in, once per
+                                job) and widens the shortlist, never more than ten.
   resolve-cli.mjs               Finds a CLI Node can spawn, Windows shims included.
   setup-decision.mjs            Finds who can judge on this machine and saves the
                                 one a person picks (--use, --test).
@@ -981,7 +984,15 @@ site/                           Astro 5 + Tailwind 4 + daisyUI 5 source for
                                 .github/workflows/pages.yml; CI builds it too.
 anti-slop.schema.json           JSON schema for anti-slop.config.json.
 install.mjs                     Installs skills + commands + scripts + CI
-                                template into a target repo.
+                                template into a target repo; --target claude|both
+                                writes the Claude Code form into .claude/.
+install-target.mjs              Which agent(s) the install targets; records the
+                                choice in kit-version.json so upgrades keep it.
+install-claude.mjs              Converts the kit's skills, commands and agents
+                                for Claude Code: strict-YAML frontmatter,
+                                /anti-slop:* command names, read-only reviewers
+                                with no shell (the caller hands them the diff), and
+                                .claude/rules/anti-slop.md for the component digest.
 install-agents.mjs              The two install-time reviewer questions and the
                                 agent file list; the on-call reviewer is included
                                 only when asked for.
@@ -1000,6 +1011,8 @@ install-gitignore.mjs           Adds the kit's ignore entries without touching a
 install-manual.mjs              Prints the steps that cannot be automated
                                 (AGENTS.md snippet, package scripts, ESLint).
 ```
+
+With `--target claude` or `--target both`, the kit's skills, commands and reviewers are converted into `.claude/`: commands are namespaced (`/anti-slop:review`, `/anti-slop:reuse`, ...), reviewers get `Read`, `Grep` and `Glob` only, and `.claude/rules/anti-slop.md` points Claude Code at the component digest (or, under `--context lean`, on-demand reading). `CLAUDE.md` is never edited; add `@AGENTS.md` to it if you have one. The scripts and hooks are shared by both agents.
 
 ## How enforcement works
 
@@ -1430,7 +1443,7 @@ reported the file's first docblock. If you touch the scanners, `npm test` is
 not optional.
 
 ```sh
-npm test        # 580 tests: scanners, every gate, the installer, the presets
+npm test        # 612 tests: scanners, every gate, the installer, the presets
 npm run gates   # the kit runs its own gates on its own source
 npm run index   # regenerate the kit's own component index
 npm run context # measure what the kit costs in always-on context

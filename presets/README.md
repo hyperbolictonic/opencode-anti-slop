@@ -22,6 +22,14 @@ node install.mjs path/to/real-project --for <name> --force
 
 (`--for default` is the original React/Node kit; omit `--for` to get it.)
 
+The kit installs for OpenCode, Claude Code or both (`--target claude` /
+`--target both`). The target is orthogonal to `--for`: the preset selects the
+skills and starter config, and `--target claude` converts the selected kit and
+preset-local skills into `.claude/` (commands become `/anti-slop:*`, reviewers
+get read-only tools with no shell, and `.claude/rules/anti-slop.md` carries the
+component digest; `CLAUDE.md` is never edited). The chosen target is recorded in
+`kit-version.json`, so later upgrades keep it unless `--target` overrides it.
+
 ## Running the preset
 
 After install, in the target repo:
@@ -46,8 +54,10 @@ Read the output — it tells you honestly what is enforcing:
   `presets/<name>/skills/`, reinstall into the real project, and watch what
   the agent does differently. A preset that never changes agent behavior
   is not done.
-- Update an existing install with the same command + `--force`; uninstall by
-  deleting `.opencode/`, `scripts/anti-slop/`, the hooks and the CI file.
+- Update an existing install with the same command + `--force` (pass `--target`
+  if you want to change agents); uninstall by deleting `.opencode/` (and the
+  kit's files under `.claude/` if installed with `--target claude` or `both`),
+  `scripts/anti-slop/`, the hooks and the CI file.
 
 ## Manifest reference
 
@@ -78,7 +88,8 @@ Read the output — it tells you honestly what is enforcing:
 `skills/<skill-name>/SKILL.md` directories are installed alongside the kit's
 skills — after them, so a preset skill may deliberately override a same-named
 kit skill (avoid this; namespace instead: `juce-audio-thread`, not
-`audio-thread`).
+`audio-thread`). The same order applies under `--target claude` / `both`: the
+converted `.claude/skills/` copy of a preset skill wins over a kit skill.
 
 Skills are the per-framework content. This is where framework vocabulary
 lives: architecture rules, framework-specific anti-patterns, the gotchas that
