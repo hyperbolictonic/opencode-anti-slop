@@ -320,6 +320,10 @@
               "default": 64,
               "description": "inputs per request"
             },
+            "prompts": {
+              "type": "boolean",
+              "description": "label text as a query or a document for models trained that way. Default: on for EmbeddingGemma, off for others (Qwen3 accepts it)"
+            },
             "useSession": {
               "type": "boolean",
               "default": true,

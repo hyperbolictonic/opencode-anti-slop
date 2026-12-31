@@ -234,7 +234,29 @@ It costs one embedding pass per registry state — about 0.1–0.3¢ at
 cached under `.anti-slop/embeddings`, keyed by the entry text, the model list and
 the endpoint, so documentation edits re-embed and nothing else does.
 
-Embeddings are opt-in. **If you are signed in to OpenCode, you do not need a
+Embeddings are opt-in, and you can use a provider you already have. The installer
+asks at a terminal, an agent can ask through the `anti-slop-setup` skill, or run it
+yourself:
+
+```sh
+node scripts/anti-slop/setup-embeddings.mjs                  # what this machine has
+node scripts/anti-slop/setup-embeddings.mjs --use openrouter # save a choice
+node scripts/anti-slop/setup-embeddings.mjs --test           # one real call
+```
+
+| Provider | Model | Needs |
+|---|---|---|
+| `opencode-go` | `qwen3-embedding-8b` | OpenCode sign-in or `OPENCODE_API_KEY` |
+| `openrouter` | `qwen/qwen3-embedding-8b` | `OPENROUTER_API_KEY` |
+| `voyage` | `voyage-code-4` | `VOYAGE_API_KEY` |
+| `ollama` | EmbeddingGemma 2, or what you have | `ollama pull embeddinggemma-2:270m`; free and local |
+| `lmstudio` | EmbeddingGemma 2, or what you have | its server running; free and local |
+
+A detected key is never taken as consent: nothing is used until someone picks it.
+The choice is saved in `anti-slop.local.json` (gitignored), so teammates can differ.
+The precision figures above were measured on OpenCode Go only.
+
+**If you are signed in to OpenCode, you do not need a
 key**: the client reads the existing session (`opencode auth export`) and calls
 the default OpenCode Go endpoint. A key is only for CI, another machine, a
 different endpoint, or `useSession: false`. Auth order: injected key (tests),
@@ -252,7 +274,8 @@ you name for it in `apiKeyEnv` or `apiKey`, or the request is not made.
     "endpoint": "https://…/v1/embeddings", // any OpenAI-compatible endpoint, local included
     "apiKeyEnv": "MY_PROVIDER_KEY",        // that endpoint's own key; OpenCode needs none
     "useSession": true,                    // default; OpenCode endpoints only
-    "dim": 1536
+    "dim": 1536,
+    "prompts": true                        // label queries and documents; on by default for Gemma only
   }
 }
 ```
@@ -647,6 +670,9 @@ scripts/anti-slop/
   reuse-decision.mjs            The decision-model client: question, candidate
                                 shortlist, model cascade (free first), CLI then
                                 HTTP, decision cache keyed by job and models.
+  setup-embeddings.mjs          Finds the embedding providers this machine has and
+                                saves the one a person picks (--use, --test).
+  embedding-providers.mjs       Provider presets, model labels and request dialects.
   provider-credential.mjs       Which credential may go to which endpoint, so the
                                 OpenCode session and key never reach another
                                 provider. Shared by both clients and the doctor.

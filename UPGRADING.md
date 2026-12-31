@@ -319,8 +319,13 @@ embeddings endpoint works.
 > fallback now applies to `https://opencode.ai` only, for `reuse.endpoint` as well.
 > If you ran `--semantic`, `--deep` or `--embeddings` against another provider
 > without naming a key for it, rotate your OpenCode key and sign in again. A
-> custom endpoint that relied on the fallback now needs `apiKeyEnv` or `apiKey`; a
-> local server that checks none accepts any value.
+> custom endpoint that relied on the fallback now needs `apiKeyEnv` or `apiKey`. A
+> server on `localhost` needs none.
+
+To use another provider, run `node scripts/anti-slop/setup-embeddings.mjs`: it lists
+what this machine has (OpenCode Go, OpenRouter, Voyage, Ollama, LM Studio), and
+`--use <provider>` saves your pick in `anti-slop.local.json`. Existing configs keep
+working unchanged, and their cached index stays valid.
 
 `npm run docs:collisions` lists same-file surfaces/exports whose summaries share
 their distinctive words, so only the names separate them. It is advisory (exit

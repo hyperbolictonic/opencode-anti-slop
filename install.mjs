@@ -44,6 +44,7 @@ import { ensureGitignore } from './install-gitignore.mjs';
 import { printManualSteps } from './install-manual.mjs';
 import { printExtraGatesNote, writeStarterConfig } from './install-config.mjs';
 import { refreshHooks } from './install-hooks-step.mjs';
+import { isEmbeddingChoice, offerEmbeddings } from './scripts/anti-slop/setup-embeddings.mjs';
 import { agentFiles, chooseReviewers, modelText } from './install-agents.mjs';
 import { hashOf, installKitFiles, reportDirtyKit, writeManifest } from './install-kit-files.mjs';
 import {
@@ -57,7 +58,7 @@ function printHelp() {
   const names = ['default', ...availablePresetNames(presetsDir)]
     .filter((v, i, a) => a.indexOf(v) === i);
   console.log([
-    'Usage: npx github:hyperbolictonic/opencode-anti-slop [target-dir] [--for <preset>] [--force] [--hooks] [--keep-local] [--dry-run] [--context <mode>] [--review-model <provider/model>] [--no-reviewer] [--goat-reviewer <provider/model>] [--no-goat-reviewer]',
+    'Usage: npx github:hyperbolictonic/opencode-anti-slop [target-dir] [--for <preset>] [--force] [--hooks] [--keep-local] [--dry-run] [--context <mode>] [--review-model <provider/model>] [--no-reviewer] [--goat-reviewer <provider/model>] [--no-goat-reviewer] [--embeddings <provider|none>]',
     '',
     '  target-dir      defaults to the current directory',
     `  --for           install a framework preset (available: ${names.join(', ')})`,
@@ -69,6 +70,7 @@ function printHelp() {
     '  --review-model  model for the optional deslop-reviewer subagent (default: inherit the session model)',
   '  --goat-reviewer model for the on-call reviewer (installed only when asked; costs tokens only when invoked)',
   '  --no-goat-reviewer  never install the on-call reviewer',
+    '  --embeddings    provider for reuse search, saved for this machine only (default: ask at a terminal, else off)',
     '  --no-reviewer   skip the reviewer agent entirely',
   ].join('\n'));
 }
@@ -88,6 +90,7 @@ let targetArg = null;
 let reviewModel = null;
 let goatModel = null; // on-call reviewer: never installed unless asked for
 let contextArg = null;
+let embeddings = null;
 
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
@@ -106,6 +109,9 @@ for (let i = 0; i < argv.length; i++) {
     if (!goatModel || goatModel.startsWith('--')) {
       fail('--goat-reviewer requires a provider/model value (e.g. opencode/gpt-6.2-astra).');
     }
+  } else if (a === '--embeddings') {
+    embeddings = argv[++i];
+    if (!isEmbeddingChoice(embeddings)) fail('--embeddings requires opencode-go, openrouter, voyage, ollama, lmstudio or none.');
   } else if (a === '--no-goat-reviewer') {
     flags.add(a);
   } else if (a === '--review-model') {
@@ -478,6 +484,9 @@ ensureOpencodeInstructions(target, contextMode);
 
 // --- .gitignore ---------------------------------------------------------------
 ensureGitignore(target);
+
+// --- embeddings (after .gitignore: the choice is written to an ignored file) ----
+await offerEmbeddings({ target, choice: embeddings }).catch((err) => console.warn(`[warn] embeddings not set up: ${err.message}`));
 
 // --- manual steps -------------------------------------------------------------
 reportDirtyKit(target, result.manifest.files, kitPackage.version, { dryRun, upgrading });

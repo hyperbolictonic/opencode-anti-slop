@@ -4,7 +4,7 @@
  */
 
 import test from 'node:test';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -22,6 +22,7 @@ import {
   corpusKey,
   modelList,
 } from './embeddings.mjs';
+import { askProvider, detectProviders, embeddingSection, saveEmbedding } from './setup-embeddings.mjs';
 
 /** A fake OpenAI-compatible endpoint: one vector per input, derived from the text. */
 function fakeFetch(calls = []) {
@@ -353,7 +354,7 @@ async function authorizationFor(cfg, env = {}) {
 test('embedTexts: OpenCode credentials never reach another endpoint', async () => {
   const foreign = [
     'https://vendor.example/v1/embeddings',
-    'http://localhost:11434/v1/embeddings',
+    'https://localhost.vendor.example/v1/embeddings',
     'https://opencode.ai.vendor.example/v1/embeddings',
     'https://vendor.example/opencode.ai/v1/embeddings',
     'https://opencode.ai@vendor.example/v1/embeddings',
@@ -383,4 +384,129 @@ test('embedTexts: OpenCode endpoints keep the key and session fallbacks', async 
   const endpoint = 'https://opencode.ai/inference/other/v1/embeddings';
   assert.equal(await authorizationFor({ endpoint, apiKeyEnv: 'ANTISLOP_TEST_MISSING_KEY' }), 'Bearer session-token');
   assert.equal(await authorizationFor({}, { OPENCODE_API_KEY: 'opencode-key' }), 'Bearer opencode-key');
+});
+
+test('embedTexts: a local server needs no key and is sent none', async () => {
+  for (const host of ['localhost:11434', '127.0.0.1:1234', '[::1]:8080']) {
+    const sent = await authorizationFor({ endpoint: `http://${host}/v1/embeddings` }, { OPENCODE_API_KEY: 'opencode-key' });
+    assert.equal(sent, undefined, `${host} was sent ${sent}`);
+  }
+});
+
+// --- labels and provider dialects -----------------------------------------------
+
+/** The bodies sent while embedding one entry and ranking one job against it. */
+async function bodiesFor(cfg) {
+  const bodies = [];
+  const deps = {
+    key: 'k',
+    fetch: async (_url, init) => {
+      bodies.push(JSON.parse(init.body));
+      return { ok: true, json: async () => ({ data: [{ index: 0, embedding: [1, 0] }] }) };
+    },
+  };
+  const corpus = await embedCorpus([{ id: 'a', name: 'Modal', summary: 'dialog shell' }], cfg, deps);
+  await rankWithCorpus(corpus, 'open a dialog', cfg, deps);
+  return bodies;
+}
+
+test('prompts: Gemma gets query and document labels, Qwen only when asked, others never', async () => {
+  const inputs = async (cfg) => (await bodiesFor(cfg)).map((body) => body.input[0]);
+  assert.deepEqual(await inputs({ models: ['embeddinggemma-2:270m'] }), [
+    'title: none | text: Modal: dialog shell',
+    'task: code retrieval | query: open a dialog',
+  ]);
+  assert.deepEqual(await inputs({ models: ['embeddinggemma-2:270m'], prompts: false }), ['Modal: dialog shell', 'open a dialog']);
+  assert.deepEqual(await inputs({}), ['Modal: dialog shell', 'open a dialog'], 'the measured default is unchanged');
+  const [document, query] = await inputs({ models: ['qwen/qwen3-embedding-8b'], prompts: true });
+  assert.equal(document, 'Modal: dialog shell');
+  assert.match(query, /^Instruct: .+\nQuery:open a dialog$/);
+  assert.deepEqual(await inputs({ models: ['text-embedding-3-small'], prompts: true }), ['Modal: dialog shell', 'open a dialog']);
+});
+
+test('embeddingBody: Voyage is told the role and dimension in its own terms', async () => {
+  const [document, query] = await bodiesFor({ endpoint: 'https://ai.mongodb.com/v1/embeddings', models: ['voyage-code-4'], dim: 512 });
+  assert.deepEqual([document.input_type, query.input_type], ['document', 'query']);
+  assert.equal(document.output_dimension, 512);
+  assert.equal('dimensions' in document, false);
+});
+
+test('corpusKey: labels change the key, and an unlabelled cache stays valid', () => {
+  const entries = [{ id: 'a', name: 'A', summary: 's' }];
+  const text = (entry) => entry.summary;
+  const key = (cfg) => corpusKey(entries, cfg, text);
+  assert.equal(key({}), key({ prompts: false }));
+  assert.notEqual(key({}), key({ prompts: true }));
+  const gemma = { models: ['embeddinggemma-2:270m'] };
+  assert.notEqual(key(gemma), key({ ...gemma, prompts: false }));
+});
+
+// --- setup ----------------------------------------------------------------------
+
+/** detectProviders with a fake machine: env vars, an OpenCode session, and local servers by port. */
+async function machine({ env = {}, session, servers = {} } = {}) {
+  const asked = [];
+  const rows = await detectProviders({
+    env,
+    session: () => session,
+    fetchImpl: async (url) => {
+      asked.push(url);
+      const models = servers[new URL(url).port];
+      if (!models) throw new Error('ECONNREFUSED');
+      return { ok: true, json: async () => ({ data: models.map((id) => ({ id })) }) };
+    },
+  });
+  return { rows: Object.fromEntries(rows.map((row) => [row.id, row])), list: rows, asked };
+}
+
+test('detectProviders: reports what is there, prints no key, asks only this machine', async () => {
+  const empty = await machine();
+  assert.equal(empty.list.some((row) => row.available), false);
+
+  const full = await machine({
+    env: { OPENROUTER_API_KEY: 'sk-secret' },
+    session: 'secret-session',
+    servers: { 11434: ['llama3', 'qwen3-embedding:0.6b', 'embeddinggemma-2:270m'], 1234: ['llama3'] },
+  });
+  assert.equal(full.rows['opencode-go'].available, true);
+  assert.equal(full.rows.openrouter.available, true);
+  assert.equal(full.rows.voyage.available, false);
+  assert.equal(full.rows.ollama.model, 'embeddinggemma-2:270m');
+  assert.equal(full.rows.lmstudio.available, false, 'a chat model is not an embedding model');
+  assert.match(full.rows.lmstudio.found, /no embedding model/);
+  assert.doesNotMatch(JSON.stringify(full.list), /secret/);
+  for (const url of full.asked) assert.equal(new URL(url).hostname, 'localhost');
+});
+
+test('askProvider: only a listed number chooses; Enter and anything else mean no', async () => {
+  const { list } = await machine({ env: { OPENROUTER_API_KEY: 'k', VOYAGE_API_KEY: 'k' } });
+  const pick = (answer) => askProvider(list, async () => answer);
+  assert.equal(await pick('2'), 'voyage');
+  for (const answer of ['', '0', '3', '-1', 'yes', '1.5']) assert.equal(await pick(answer), null, `"${answer}"`);
+  const none = (await machine()).list;
+  assert.equal(await askProvider(none, () => assert.fail('nothing to offer, nothing to ask')), null);
+});
+
+test('saveEmbedding: replaces the choice whole, keeps other keys, and never overwrites broken JSON', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'antislop-setup-'));
+  const local = path.join(dir, 'anti-slop.local.json');
+  try {
+    writeFileSync(local, JSON.stringify({ reuse: { apiKey: 'keep', embedding: { enabled: true, endpoint: 'https://old.example', dim: 9 } } }));
+    saveEmbedding(embeddingSection('openrouter'), { cwd: dir });
+    const saved = JSON.parse(readFileSync(local, 'utf8'));
+    assert.equal(saved.reuse.apiKey, 'keep');
+    assert.deepEqual(saved.reuse.embedding, {
+      enabled: true,
+      endpoint: 'https://openrouter.ai/api/v1/embeddings',
+      models: ['qwen/qwen3-embedding-8b'],
+      apiKeyEnv: 'OPENROUTER_API_KEY',
+    });
+    writeFileSync(local, '{ broken');
+    assert.throws(() => saveEmbedding(embeddingSection('none'), { cwd: dir }), /left alone/);
+    assert.equal(readFileSync(local, 'utf8'), '{ broken');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  assert.throws(() => embeddingSection('ollama'), /no embedding model yet/);
+  assert.throws(() => embeddingSection('constructor'), /unknown provider/);
 });

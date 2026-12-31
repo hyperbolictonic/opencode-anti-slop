@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 63 files, 298 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 65 files, 310 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (298)
+## Modules (310)
 
 | File | Export | When to use |
 |---|---|---|
@@ -118,6 +118,11 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/doc-collisions.mjs` | `tokenWeights` | Inverse document frequency per token across every summary being compared. |
 | `anti-slop/doc-collisions.mjs` | `overlapScore` | IDF-weighted overlap of two token lists: shared weight / combined weight. |
 | `anti-slop/doc-collisions.mjs` | `findCollisions` | Pairs of entries in one file whose summaries overlap on distinctive words. |
+| `anti-slop/embedding-providers.mjs` | `pickLocalModel` | The embedding model to use from a local server's list, or null when it has none. |
+| `anti-slop/embedding-providers.mjs` | `usesPrompts` | Whether text sent to `model` is labelled as a query or a document. Gemma is |
+| `anti-slop/embedding-providers.mjs` | `promptedText` | `text` as `model` expects it for `role` ('query' \| 'document'); unknown models get it unchanged. |
+| `anti-slop/embedding-providers.mjs` | `embeddingBody` | Request body for one batch. Voyage names the role and the dimension its own way. |
+| `anti-slop/embedding-providers.mjs` | `EMBEDDING_PROVIDERS` | Provider presets, in the order setup lists them. `paid` providers are only |
 | `anti-slop/embeddings.mjs` | `modelList` | The ordered model list: `models`, else the back-compatible singular |
 | `anti-slop/embeddings.mjs` | `opencodeSessionKey` | Read the OpenCode session token from `opencode auth export`, when usable. |
 | `anti-slop/embeddings.mjs` | `credentialAdvice` | How to supply a missing embedding credential, for the endpoint actually configured. |
@@ -165,6 +170,7 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/measure-context.mjs` | `writeContextBlock` | Rewrite the generated block in `file`, leaving the prose around it alone. |
 | `anti-slop/measure-context.mjs` | `blockMatches` | True when the block in `file` already matches `report` (the CI check). |
 | `anti-slop/provider-credential.mjs` | `isOpencodeEndpoint` | True when a request to `endpoint` goes to OpenCode over HTTPS, so its session and default key may be sent. |
+| `anti-slop/provider-credential.mjs` | `isLoopbackEndpoint` | True for a server on this machine, which may need no key at all. |
 | `anti-slop/provider-credential.mjs` | `keyEnvFor` | The environment variable that holds the key for `endpoint`: the configured |
 | `anti-slop/react-churn-list.mjs` | `isComponentTagName` | True for JSX component convention names (uppercase or dotted member). |
 | `anti-slop/react-churn-list.mjs` | `mapCallbacks` | Inline `.map()` callbacks with their receiver and body interior range. |
@@ -258,6 +264,12 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/scan-untrusted.mjs` | `summarise` | Counts by severity, plus the highest severity present. |
 | `anti-slop/scan-untrusted.mjs` | `SEVERITY_ORDER` | Severity ranking; `--fail-on` compares against it. |
 | `anti-slop/scan-untrusted.mjs` | `RULES` | Line-oriented patterns. Severity is about consequence, not confidence: a |
+| `anti-slop/setup-embeddings.mjs` | `detectProviders` | What this machine can use for embeddings: one row per provider with |
+| `anti-slop/setup-embeddings.mjs` | `embeddingSection` | The complete `reuse.embedding` section for a choice; every field explicit, so no older endpoint or key shows through. |
+| `anti-slop/setup-embeddings.mjs` | `isEmbeddingChoice` | True for a value `--embeddings` and `--use` accept. |
+| `anti-slop/setup-embeddings.mjs` | `saveEmbedding` | Replace `reuse.embedding` in a config file, leaving every other key as it was. Throws on unparsable JSON. |
+| `anti-slop/setup-embeddings.mjs` | `askProvider` | Ask at a terminal which detected provider to use; resolves to a provider id, `none`, or null when nothing was chosen. |
+| `anti-slop/setup-embeddings.mjs` | `offerEmbeddings` | The installer's step. An explicit choice is applied as given; otherwise it |
 | `anti-slop/surface-candidates.mjs` | `findCandidates` | Candidates in one file. `declarations` comes from `scanDeclarations`, so the |
 | `anti-slop/surface-candidates.mjs` | `collectCandidates` | Every candidate under a scan root, with the number of files read and the |
 | `anti-slop/surface-candidates.mjs` | `printCandidates` | Print the candidate list; high confidence, then shell-reachable, then path. |

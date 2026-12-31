@@ -20,6 +20,15 @@ export function isOpencodeEndpoint(endpoint) {
   }
 }
 
+/** True for a server on this machine, which may need no key at all. */
+export function isLoopbackEndpoint(endpoint) {
+  try {
+    return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(endpoint).hostname);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * The environment variable that holds the key for `endpoint`: the configured
  * name, else OPENCODE_API_KEY for OpenCode, else null (nothing may be assumed).

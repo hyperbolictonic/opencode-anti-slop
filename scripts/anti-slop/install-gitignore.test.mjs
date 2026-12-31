@@ -77,3 +77,27 @@ kitTest('installer: a file missing its trailing newline is handled', () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+kitTest('installer: --embeddings saves the choice in the ignored file, and a plain install chooses nothing', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'antislop-embeddings-'));
+  const local = path.join(dir, 'anti-slop.local.json');
+  const run = (...args) =>
+    spawnSync(process.execPath, [INSTALLER, dir, ...args], { cwd: tmpdir(), encoding: 'utf8', timeout: 60000, env: { ...process.env, OPENROUTER_API_KEY: 'k' } });
+  try {
+    assert.equal(run().status, 0);
+    assert.equal(existsSync(local), false, 'a key in the environment is not consent to use it');
+
+    const chosen = run('--embeddings', 'openrouter');
+    assert.equal(chosen.status, 0, chosen.stderr);
+    assert.equal(JSON.parse(readFileSync(local, 'utf8')).reuse.embedding.apiKeyEnv, 'OPENROUTER_API_KEY');
+    assert.match(readFileSync(path.join(dir, '.gitignore'), 'utf8'), /anti-slop\.local\.json/);
+    assert.equal(JSON.parse(readFileSync(path.join(dir, 'anti-slop.config.json'), 'utf8')).reuse?.embedding, undefined);
+
+    const before = readFileSync(local, 'utf8');
+    assert.equal(run('--embeddings', 'nope').status, 1);
+    assert.equal(run().status, 0);
+    assert.equal(readFileSync(local, 'utf8'), before, 'a reinstall keeps the choice');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

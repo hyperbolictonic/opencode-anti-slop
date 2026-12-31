@@ -55,7 +55,7 @@ const KNOWN_SECTION_KEYS = {
 /** Keys `reuse.embedding` accepts; `model` is the back-compatible singular
  * alias of `models`, so an existing one-model config keeps working. */
 const EMBEDDING_KEYS = new Set([
-  'enabled', 'models', 'model', 'endpoint', 'apiKey', 'apiKeyEnv', 'dim', 'batch', 'useSession',
+  'enabled', 'models', 'model', 'endpoint', 'apiKey', 'apiKeyEnv', 'dim', 'batch', 'useSession', 'prompts',
 ]);
 
 /** Defaults for `reuse.embedding`: off unless a repo opts in. Endpoint and
@@ -102,7 +102,7 @@ function validateEmbedding(embedding, warns) {
   for (const key of Object.keys(embedding)) {
     if (!EMBEDDING_KEYS.has(key)) warns.push(`unknown key "reuse.embedding.${key}" (ignored)`);
   }
-  for (const key of ['enabled', 'useSession']) {
+  for (const key of ['enabled', 'useSession', 'prompts']) {
     if (embedding[key] !== undefined && typeof embedding[key] !== 'boolean') {
       warns.push(`reuse.embedding.${key} must be a boolean`);
     }

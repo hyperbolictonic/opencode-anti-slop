@@ -25,7 +25,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 
-import { isOpencodeEndpoint, keyEnvFor } from './provider-credential.mjs';
+import { embeddingBody, promptedText, usesPrompts } from './embedding-providers.mjs';
+import { isLoopbackEndpoint, isOpencodeEndpoint, keyEnvFor } from './provider-credential.mjs';
 
 /** Defaults chosen for cost: the cheapest Go embedding model. */
 export const EMBEDDING_DEFAULTS = {
@@ -94,8 +95,8 @@ export function credentialAdvice(cfg = {}) {
   const own = 'reuse.embedding.apiKey in anti-slop.local.json';
   if (isOpencodeEndpoint(endpoint)) return `Run \`opencode auth login\`, or set ${env} or ${own}.`;
   return (
-    `A custom endpoint needs its own key: ${env ? `set ${env}` : 'name one in reuse.embedding.apiKeyEnv'}, or set ${own} ` +
-    '(any value for a local server that checks none). OpenCode credentials are not sent to it.'
+    `A custom endpoint needs its own key: ${env ? `set ${env}` : 'name one in reuse.embedding.apiKeyEnv'}, or set ${own}. ` +
+    'OpenCode credentials are not sent to it.'
   );
 }
 
@@ -103,17 +104,17 @@ export function credentialAdvice(cfg = {}) {
  * Embed `texts` with one model, in batches, preserving order. Throws on HTTP,
  * transport or a malformed/short payload so the caller can fall through.
  */
-async function embedWithModel(texts, model, settings, key, fetchImpl) {
+async function embedWithModel(texts, model, settings, { key, fetchImpl, role }) {
   const size = Math.max(1, Number(settings.batch) || EMBEDDING_DEFAULTS.batch);
   const vectors = [];
 
   for (let offset = 0; offset < texts.length; offset += size) {
-    const input = texts.slice(offset, offset + size);
-    const body = { model, input };
-    if (settings.dim) body.dimensions = settings.dim;
+    const batch = texts.slice(offset, offset + size);
+    const input = usesPrompts(model, settings.prompts) ? batch.map((text) => promptedText(text, model, role)) : batch;
+    const body = embeddingBody({ endpoint: settings.endpoint, model, input, role, dim: settings.dim });
     const response = await fetchImpl(settings.endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+      headers: { 'Content-Type': 'application/json', ...(key ? { Authorization: `Bearer ${key}` } : {}) },
       body: JSON.stringify(body),
     });
     if (!response.ok) {
@@ -134,12 +135,13 @@ async function embedWithModel(texts, model, settings, key, fetchImpl) {
  * transport, malformed payload or wrong vector count) falls through to the
  * next; if every model fails, the error names each attempt. Throws on a missing
  * key rather than silently returning nothing, so an eval cannot report a fake
- * score.
+ * score; a server on this machine may have none. `deps.role` is 'query' or
+ * 'document' (default): models and providers that distinguish them are told.
  */
 export async function embedTexts(texts, cfg = {}, deps = {}) {
   const settings = { ...EMBEDDING_DEFAULTS, ...cfg };
   const key = resolveKey(settings, deps);
-  if (!key) {
+  if (!key && !isLoopbackEndpoint(settings.endpoint)) {
     throw new Error(`No embedding credential. ${credentialAdvice(settings)}`);
   }
   const fetchImpl = deps.fetch ?? globalThis.fetch;
@@ -147,7 +149,7 @@ export async function embedTexts(texts, cfg = {}, deps = {}) {
 
   for (const model of modelList(settings)) {
     try {
-      return await embedWithModel(texts, model, settings, key, fetchImpl);
+      return await embedWithModel(texts, model, settings, { key, fetchImpl, role: deps.role ?? 'document' });
     } catch (err) {
       errors.push(`${model}: ${err.message}`);
     }
@@ -197,6 +199,8 @@ export async function embedCorpus(entries, cfg = {}, deps = {}) {
 export function corpusKey(entries, cfg, text) {
   const hash = createHash('sha256');
   hash.update(`${modelList(cfg).join(',')}\n${cfg.endpoint ?? EMBEDDING_DEFAULTS.endpoint}\ndim:${cfg.dim ?? ''}\n`);
+  // Only when labels are in play, so existing caches stay valid.
+  if (modelList(cfg).some((model) => usesPrompts(model, cfg.prompts))) hash.update('prompts\n');
   for (const entry of entries) hash.update(`${entry.id}\u0000${text(entry)}\n`);
   return hash.digest('hex').slice(0, 32);
 }
@@ -276,7 +280,7 @@ export async function cachedCorpus(
 
 /** Rank a pre-embedded corpus against one job description. */
 export async function rankWithCorpus(corpus, job, cfg = {}, deps = {}) {
-  const [jobVector] = await embedTexts([job], cfg, deps);
+  const [jobVector] = await embedTexts([job], cfg, { ...deps, role: 'query' });
   return corpus
     .map(({ entry, vector }) => ({ entry, score: cosine(jobVector, vector) }))
     .sort((a, b) => b.score - a.score)

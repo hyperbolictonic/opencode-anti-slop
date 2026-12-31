@@ -23,7 +23,7 @@ import { pathToFileURL } from 'node:url';
 import { extraGates } from './run-gates.mjs';
 import { buildRegistry } from './reuse-registry.mjs';
 import { credentialAdvice, opencodeSessionKey, EMBEDDING_DEFAULTS } from './embeddings.mjs';
-import { isOpencodeEndpoint, keyEnvFor } from './provider-credential.mjs';
+import { isLoopbackEndpoint, isOpencodeEndpoint, keyEnvFor } from './provider-credential.mjs';
 
 const MARKER = path.join('scripts', 'anti-slop', 'kit-version.json');
 
@@ -260,6 +260,7 @@ function credentialSource(embedding) {
   const endpoint = embedding.endpoint ?? EMBEDDING_DEFAULTS.endpoint;
   const envName = keyEnvFor(endpoint, embedding.apiKeyEnv);
   if (envName && process.env[envName]) return 'env';
+  if (isLoopbackEndpoint(endpoint)) return 'local server';
   if (embedding.useSession === false || !isOpencodeEndpoint(endpoint)) return null;
   return opencodeSessionKey() ? 'opencode session' : null;
 }
