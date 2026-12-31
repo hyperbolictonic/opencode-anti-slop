@@ -14,13 +14,14 @@
  *
  * With no path arguments it scans --src (default `src`). With path arguments
  * it checks exactly those files — used by git hooks to check only staged
- * files, so legacy undocumented code never blocks commits.
+ * files, so legacy undocumented code never blocks commits. --staged reads them
+ * from the git index: a commit is judged on what it records, not on the disk.
  */
 
-import { readFileSync, existsSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { extractExports } from './lib.mjs';
-import { gateArgs, collectPathFiles, resolveScanTarget, applyIgnorePaths, toScanRelative, outputMode, RATCHET_FLAGS } from './cli.mjs';
+import { gateArgs, gateFiles, gateSource, outputMode, RATCHET_FLAGS } from './cli.mjs';
 import { loadConfig, scanExtensions } from './config.mjs';
 import { baselineGate, validateBaselineArgs } from './baseline.mjs';
 import { judgedArming, reportArming } from './arming.mjs';
@@ -31,11 +32,11 @@ const config = loadConfig();
 const cfgDocs = config.docs ?? {};
 const { args, positionals } = gateArgs({
   argv: process.argv.slice(2),
-  usage: 'Usage: node check-docs.mjs [paths...] [--src src] [--report-only] [--baseline file] [--update-baseline [--dry-run] [--force]] [--summary] [--no-summary]\n' +
+  usage: 'Usage: node check-docs.mjs [paths...] [--src src] [--report-only] [--baseline file] [--update-baseline [--dry-run] [--force]] [--staged] [--summary] [--no-summary]\n' +
          'Config: anti-slop.config.json "docs" section (src, ignorePaths, ignoreExports).\n' +
-         'With path arguments, checks exactly those files (git-hook staged mode).\n' +
+         'With path arguments, checks exactly those files; --staged reads them from the git index.\n' +
          'With a baseline file (default anti-slop.baseline.json) the gate fails only on NEW undocumented exports.',
-  spec: { '--src': 'string', ...RATCHET_FLAGS },
+  spec: { '--src': 'string', '--staged': 'flag', ...RATCHET_FLAGS },
   defaults: { src: cfgDocs.src ?? 'src' },
   allowPositionals: true,
 });
@@ -59,15 +60,15 @@ const ignoreExports = Array.isArray(cfgDocs.ignoreExports)
   : (hasNextConfig ? NEXTJS_EXPORTS : []);
 const ignorePaths = Array.isArray(cfgDocs.ignorePaths) ? cfgDocs.ignorePaths : [];
 
-const allFiles = toScanRelative(
-  positionals.length > 0
-    ? collectPathFiles(positionals, { extensions: scanExtensions(loadConfig()) })
-    : resolveScanTarget(args.src, { extensions: scanExtensions(loadConfig()) }),
-  args.src,
-);
 // ignorePaths applies in both modes (per-file/staged and whole-tree), so the
 // hook never rejects files the config says to ignore.
-const files = applyIgnorePaths(allFiles, ignorePaths, { label: 'docs.ignorePaths', src: args.src });
+const files = gateFiles({
+  args,
+  positionals,
+  extensions: scanExtensions(config),
+  ignorePaths,
+  label: 'docs.ignorePaths',
+});
 
 let missing = 0;
 const detail = [];
@@ -76,7 +77,7 @@ let filesWithExports = 0;
 for (const file of files) {
   let exports;
   try {
-    exports = extractExports(readFileSync(file.full, 'utf8'), { includeReExports: true });
+    exports = extractExports(gateSource(file), { includeReExports: true });
   } catch {
     continue;
   }

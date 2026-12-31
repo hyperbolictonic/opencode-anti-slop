@@ -18,18 +18,16 @@
  * With no path arguments it scans --src (default `src`).
  * With path arguments it checks exactly those files (used by git hooks to
  * check only staged files, so legacy violations don't block commits).
+ * --staged reads those paths from the git index, so a commit is judged on what it
+ * records rather than on the file on disk.
  * --report-only prints findings but always exits 0.
  */
 
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   stripNoise, lineOf, isFunctionBody, extractExports, parseLimitExceptions,
 } from './lib.mjs';
-import {
-  gateArgs, collectPathFiles, resolveScanTarget, applyIgnorePaths, toScanRelative, outputMode,
-  RATCHET_FLAGS,
-} from './cli.mjs';
+import { gateArgs, gateFiles, gateSource, outputMode, RATCHET_FLAGS } from './cli.mjs';
 import { loadConfig, scanExtensions } from './config.mjs';
 import { baselineGate, validateBaselineArgs } from './baseline.mjs';
 import { judgedArming, reportArming } from './arming.mjs';
@@ -40,11 +38,11 @@ const config = loadConfig();
 const cfgMod = (config.modularity ?? {});
 const { args, positionals } = gateArgs({
   argv: process.argv.slice(2),
-  usage: 'Usage: node check-modularity.mjs [paths...] [--src src] [--max-file-lines 500] [--max-function-lines 80] [--max-class-methods 10] [--max-exports-per-file 20] [--report-only] [--baseline file] [--update-baseline [--dry-run] [--force]] [--summary] [--no-summary]\n' +
+  usage: 'Usage: node check-modularity.mjs [paths...] [--src src] [--max-file-lines 500] [--max-function-lines 80] [--max-class-methods 10] [--max-exports-per-file 20] [--report-only] [--baseline file] [--update-baseline [--dry-run] [--force]] [--staged] [--summary] [--no-summary]\n' +
          'Config: anti-slop.config.json "modularity" section (src, maxFileLines, maxFunctionLines, maxClassMethods, maxExportsPerFile, softFactor, maxExceptions).\n' +
          'Limits have a soft band (softFactor of the hard cap) that only prints a note.\n' +
          'A file may declare `// anti-slop: <limit> <value> — <reason>`; exceptions are printed and capped.\n' +
-         'With path arguments, checks exactly those files (git-hook staged mode).\n' +
+         'With path arguments, checks exactly those files; --staged reads them from the git index.\n' +
          'With a baseline file (default anti-slop.baseline.json) the gate fails only on NEW violations.',
   spec: {
     '--src': 'string',
@@ -52,6 +50,7 @@ const { args, positionals } = gateArgs({
     '--max-function-lines': 'number',
     '--max-class-methods': 'number',
     '--max-exports-per-file': 'number',
+    '--staged': 'flag',
     ...RATCHET_FLAGS,
   },
   defaults: {
@@ -170,16 +169,13 @@ if (modIgnore.length > 0) {
     'a source file here needs decomposition, not an exemption.',
   );
 }
-const files = applyIgnorePaths(
-  toScanRelative(
-    positionals.length > 0
-      ? collectPathFiles(positionals, { extensions: scanExtensions(loadConfig()) })
-      : resolveScanTarget(args.src, { extensions: scanExtensions(loadConfig()) }),
-    args.src,
-  ),
-  modIgnore,
-  { label: 'modularity.ignorePaths', src: args.src },
-);
+const files = gateFiles({
+  args,
+  positionals,
+  extensions: scanExtensions(config),
+  ignorePaths: modIgnore,
+  label: 'modularity.ignorePaths',
+});
 
 const limits = {
   maxFileLines: args.maxFileLines,
@@ -220,7 +216,7 @@ function pickException(exceptions, hit) {
 }
 
 for (const file of files) {
-  const source = readFileSync(file.full, 'utf8');
+  const source = gateSource(file);
   const { totalLines, hits } = analyze(source, limits, SOFT_FACTOR);
   fileLines[file.rel] = totalLines;
 

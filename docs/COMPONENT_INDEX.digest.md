@@ -2,7 +2,7 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-63 modules, 299 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
+63 modules, 301 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
 
 | Module | Exports |
 |---|---|
@@ -20,7 +20,7 @@
 | `anti-slop/check-surfaces.mjs` | 4: collectSurfaces, extractSurfaces, jobTokens, rankSurfaces |
 | `anti-slop/check-ui-guidelines.mjs` | 7: detect, validateRules, applySeverity, collectFindings, vendorIgnorePaths, RULES, ruleSeverity |
 | `anti-slop/claims.mjs` | 7: normaliseClaimPath, claimMatchesPath, loadClaims, claimsTouching, formatClaim, CLAIMS_DIR, CLAIMS_VERSION |
-| `anti-slop/cli.mjs` | 12: parseFlags, isMainModule, bootstrapGate, collectPathFiles, toScanRelative, resolveScanTarget, gateArgs, outputMode, … (12) |
+| `anti-slop/cli.mjs` | 14: parseFlags, isMainModule, bootstrapGate, collectPathFiles, gateSource, toScanRelative, resolveScanTarget, gateArgs, … (14) |
 | `anti-slop/config.mjs` | 4: scanExtensions, embeddingOptions, loadConfig, EMBEDDING_CONFIG_DEFAULTS |
 | `anti-slop/context-baseline.mjs` | 4: parseContextBlock, contextDrift, formatDrift, CONTEXT_GROUPS |
 | `anti-slop/context-mode.mjs` | 7: isContextMode, readContextMode, writeContextMode, CONTEXT_MODES, DEFAULT_CONTEXT_MODE, MARKER_REL, DIGEST_INSTRUCTION |

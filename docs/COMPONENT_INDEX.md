@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 63 files, 299 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 63 files, 301 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (299)
+## Modules (301)
 
 | File | Export | When to use |
 |---|---|---|
@@ -94,6 +94,7 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/cli.mjs` | `isMainModule` | True when this module is the process entry point, not an imported library. |
 | `anti-slop/cli.mjs` | `bootstrapGate` | Common gate bootstrap: handle -h/--help with `usage`, parse flags per `spec`, |
 | `anti-slop/cli.mjs` | `collectPathFiles` | Resolve explicit path arguments (files or directories) into { full, rel } |
+| `anti-slop/cli.mjs` | `gateSource` | Text a gate must judge for a resolved file: its staged content when collected with `staged`, else the disk. |
 | `anti-slop/cli.mjs` | `toScanRelative` | Rewrite per-file `rel` to be relative to the scan root, matching what the |
 | `anti-slop/cli.mjs` | `resolveScanTarget` | Resolve the scan root given to a gate (--src): accepts a directory (walked) |
 | `anti-slop/cli.mjs` | `gateArgs` | bootstrapGate plus the standard positional validation most gates share. |
@@ -101,6 +102,7 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/cli.mjs` | `applyIgnorePaths` | Filter resolved files by a docs/duplicates-style ignore-path config: |
 | `anti-slop/cli.mjs` | `globToRegex` | Convert a glob (`**`, `*`, `?`) into a RegExp tested against '/'-separated |
 | `anti-slop/cli.mjs` | `matchesAnyGlob` | True when relPath matches any ignore glob. |
+| `anti-slop/cli.mjs` | `gateFiles` | Files a per-file gate judges: the given paths (staged content with |
 | `anti-slop/cli.mjs` | `RATCHET_FLAGS` | Flags every baseline-aware gate accepts; spread into `spec` beside the gate's own. `--force` comes from gateArgs. |
 | `anti-slop/config.mjs` | `scanExtensions` | The scan extension set for a gate run: `config.scan.extensions` (a preset |
 | `anti-slop/config.mjs` | `embeddingOptions` | Resolve `reuse.embedding`: `enabled` defaults to false, and `models` prefers |

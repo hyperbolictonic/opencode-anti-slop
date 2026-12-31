@@ -7,7 +7,8 @@
  * free of scanning logic.
  */
 
-import { existsSync, statSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { walk, SOURCE_EXT, IGNORE_FILE, isGenerated } from './lib.mjs';
@@ -105,19 +106,21 @@ export const RATCHET_FLAGS = {
  * source entries, applying the same filters as walk(). Exits 1 on a missing
  * path. Used by gate scripts in git-hook staged-file mode.
  * `opts.includeTests` opts in to test/spec files; `opts.extensions` overrides
- * the scanned extension set (preset support).
+ * the scanned extension set (preset support). `opts.staged` takes content from
+ * the git index instead of the disk, as `source` on each entry (read it through
+ * gateSource): a commit records the index, which the file on disk may not match.
  */
 export function collectPathFiles(paths, opts = {}) {
-  const { includeTests = false, extensions } = opts;
+  const { includeTests = false, extensions, staged = false } = opts;
   const exts = extensions ? new Set(extensions) : SOURCE_EXT;
   const files = [];
   for (const p of paths) {
     const abs = path.resolve(p);
-    if (!existsSync(abs)) {
+    if (!staged && !existsSync(abs)) {
       console.error(`Path not found: ${p}`);
       process.exit(1);
     }
-    if (statSync(abs).isDirectory()) {
+    if (!staged && statSync(abs).isDirectory()) {
       files.push(...walk(abs, abs, opts));
     } else if (
       (SOURCE_EXT.has(path.extname(abs)) || exts.has(path.extname(abs))) &&
@@ -127,7 +130,37 @@ export function collectPathFiles(paths, opts = {}) {
       files.push({ full: abs, rel: path.relative(process.cwd(), abs).split(path.sep).join('/') });
     }
   }
-  return files;
+  return staged ? withStagedSource(files) : files;
+}
+
+/**
+ * Attach each file's staged content as `source`, in one git call however many
+ * files are staged. Exits 1 when the index has no such file: judging the disk
+ * instead would bring back the mismatch this exists to close.
+ */
+function withStagedSource(files) {
+  if (files.length === 0) return files;
+  const { stdout, status, error } = spawnSync('git', ['cat-file', '--batch'], {
+    input: files.map((f) => `:./${f.rel}\n`).join(''),
+    maxBuffer: Infinity,
+  });
+  let at = 0;
+  return files.map((file) => {
+    const eol = status === 0 ? stdout.indexOf('\n', at) : -1;
+    const header = eol === -1 ? '' : stdout.toString('utf8', at, eol);
+    const size = Number(/ blob (\d+)$/.exec(header)?.[1] ?? NaN);
+    if (Number.isNaN(size)) {
+      console.error(`Cannot read staged content of ${file.rel}: ${error?.message ?? (header || 'git cat-file failed')}`);
+      process.exit(1);
+    }
+    at = eol + 1 + size + 1;
+    return { ...file, source: stdout.toString('utf8', eol + 1, eol + 1 + size) };
+  });
+}
+
+/** Text a gate must judge for a resolved file: its staged content when collected with `staged`, else the disk. */
+export function gateSource(file) {
+  return file.source ?? readFileSync(file.full, 'utf8');
 }
 
 /**
@@ -258,4 +291,16 @@ export function globToRegex(glob) {
 /** True when relPath matches any ignore glob. */
 export function matchesAnyGlob(relPath, globs) {
   return globs.length > 0 && globs.some((g) => globToRegex(g).test(relPath));
+}
+
+/**
+ * Files a per-file gate judges: the given paths (staged content with
+ * `--staged`), else the whole scan root, minus the section's ignorePaths. Both
+ * modes share one path convention, so a hook and a full run agree.
+ */
+export function gateFiles({ args, positionals, extensions, ignorePaths, label }) {
+  const found = positionals.length > 0
+    ? collectPathFiles(positionals, { extensions, staged: args.staged })
+    : resolveScanTarget(args.src, { extensions });
+  return applyIgnorePaths(toScanRelative(found, args.src), ignorePaths, { label, src: args.src });
 }
