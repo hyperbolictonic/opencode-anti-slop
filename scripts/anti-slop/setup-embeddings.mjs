@@ -96,6 +96,11 @@ function readConfig(file) {
   }
 }
 
+/** The `reuse` section saved in a repo, this machine's choices over the shared ones. */
+export function readReuse(cwd) {
+  return { ...readConfig(path.join(cwd, SHARED_FILE)).reuse, ...readConfig(path.join(cwd, LOCAL_FILE)).reuse };
+}
+
 /** Replace one `reuse` section in a config file, leaving every other key as it was. Throws on unparsable JSON. */
 export function saveReuseChoice(name, section, { cwd = process.cwd(), shared = false } = {}) {
   const file = path.join(cwd, shared ? SHARED_FILE : LOCAL_FILE);
@@ -105,20 +110,35 @@ export function saveReuseChoice(name, section, { cwd = process.cwd(), shared = f
   return file;
 }
 
+const EMBEDDING_INTRO = 'Reuse search works offline by word matching. Embeddings also find a match described in other words:';
+
 /** One line of a provider list: number, name, whether it can be used, and what it costs. */
 export function describeProvider(row, index) {
   const cost = row.cost ?? (row.paid ? 'paid or metered' : 'free, stays on this machine');
   return `  ${index + 1}. ${row.label.padEnd(18)} ${row.available ? `yes  ${row.found}; ${cost}` : `no   ${row.found}`}`;
 }
 
-/** Ask at a terminal which detected provider to use; resolves to a provider id, `none`, or null when nothing was chosen. */
-export async function askProvider(rows, ask) {
+/** Ask which detected provider to use; resolves to a provider id, or null when nothing was chosen. */
+export async function askProvider(rows, ask, intro = EMBEDDING_INTRO) {
   const usable = rows.filter((row) => row.available);
   if (usable.length === 0) return null;
-  console.log('\nReuse search works offline by word matching. Embeddings also find a match described in other words:');
+  console.log(`\n${intro}`);
   usable.forEach((row, index) => console.log(describeProvider(row, index)));
   const answer = (await ask('Use one of these? [number, Enter = no] ')).trim();
   return usable[Number(answer) - 1]?.id ?? null;
+}
+
+/** `askProvider` at a real terminal; null without one, so CI and piped runs never block. `detect` runs only when there is someone to ask. */
+export async function askAtTerminal(detect, intro) {
+  if (!process.stdin.isTTY || !process.stdout.isTTY) return null;
+  const rows = await detect();
+  const { createInterface } = await import('node:readline/promises');
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    return await askProvider(rows, (question) => rl.question(question), intro);
+  } finally {
+    rl.close();
+  }
 }
 
 /**
@@ -129,16 +149,8 @@ export async function offerEmbeddings({ target, choice = null, log = console.log
   let id = choice;
   let rows = null;
   if (!id) {
-    const settled = [LOCAL_FILE, SHARED_FILE].some((name) => readConfig(path.join(target, name)).reuse?.embedding);
-    if (settled || !process.stdin.isTTY || !process.stdout.isTTY) return;
-    rows = await detectProviders();
-    const { createInterface } = await import('node:readline/promises');
-    const rl = createInterface({ input: process.stdin, output: process.stdout });
-    try {
-      id = await askProvider(rows, (question) => rl.question(question));
-    } finally {
-      rl.close();
-    }
+    if (readReuse(target).embedding) return;
+    id = await askAtTerminal(async () => (rows = await detectProviders()));
     if (!id) return;
   }
   await applyChoice(id, { cwd: target, rows, log });

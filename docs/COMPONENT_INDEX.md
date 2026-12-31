@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 70 files, 331 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 70 files, 335 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (331)
+## Modules (335)
 
 | File | Export | When to use |
 |---|---|---|
@@ -284,12 +284,16 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/scan-untrusted.mjs` | `RULES` | Line-oriented patterns. Severity is about consequence, not confidence: a |
 | `anti-slop/setup-decision.mjs` | `detectDeciders` | Who can judge on this machine: one row per provider with `available`, `model` and why. Offer the rows; do not choose from them. |
 | `anti-slop/setup-decision.mjs` | `decisionSection` | The `reuse.decision` section for a choice. |
+| `anti-slop/setup-decision.mjs` | `isDecisionChoice` | True for a provider name `--decisions` accepts. |
+| `anti-slop/setup-decision.mjs` | `offerDecision` | The installer's step: an explicit choice is applied; otherwise it asks once, at a terminal. Nothing is chosen from what it finds. |
 | `anti-slop/setup-embeddings.mjs` | `detectProviders` | What this machine can use for embeddings: one row per provider with |
 | `anti-slop/setup-embeddings.mjs` | `embeddingSection` | The complete `reuse.embedding` section for a choice; every field explicit, so no older endpoint or key shows through. |
 | `anti-slop/setup-embeddings.mjs` | `isEmbeddingChoice` | True for a value `--embeddings` and `--use` accept. |
+| `anti-slop/setup-embeddings.mjs` | `readReuse` | The `reuse` section saved in a repo, this machine's choices over the shared ones. |
 | `anti-slop/setup-embeddings.mjs` | `saveReuseChoice` | Replace one `reuse` section in a config file, leaving every other key as it was. Throws on unparsable JSON. |
 | `anti-slop/setup-embeddings.mjs` | `describeProvider` | One line of a provider list: number, name, whether it can be used, and what it costs. |
-| `anti-slop/setup-embeddings.mjs` | `askProvider` | Ask at a terminal which detected provider to use; resolves to a provider id, `none`, or null when nothing was chosen. |
+| `anti-slop/setup-embeddings.mjs` | `askProvider` | Ask which detected provider to use; resolves to a provider id, or null when nothing was chosen. |
+| `anti-slop/setup-embeddings.mjs` | `askAtTerminal` | `askProvider` at a real terminal; null without one, so CI and piped runs never block. `detect` runs only when there is someone to ask. |
 | `anti-slop/setup-embeddings.mjs` | `offerEmbeddings` | The installer's step. An explicit choice is applied as given; otherwise it |
 | `anti-slop/surface-candidates.mjs` | `findCandidates` | Candidates in one file. `declarations` comes from `scanDeclarations`, so the |
 | `anti-slop/surface-candidates.mjs` | `collectCandidates` | Every candidate under a scan root, with the number of files read and the |

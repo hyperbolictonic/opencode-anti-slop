@@ -23,9 +23,8 @@ time, commit time, and push time.
 </div>
 
 Built for **React and Node** projects. The gates run on **any JS/TS codebase**;
-the skills use the standard Agent Skills format, so they also work with Claude
-Code by copying them into `.claude/skills/`. The scripts and git hooks are
-agent-agnostic.
+the skills, commands and reviewers install for OpenCode, Claude Code or both. The
+scripts and git hooks are agent-agnostic.
 
 > **Not affiliated with OpenCode.** This is an independent, third-party
 > companion — an addition built on the open Agent Skills format, not an official
@@ -43,6 +42,7 @@ the code never uses. See [What it catches](#what-it-catches).
 - [The problem](#the-problem)
 - [What it catches](#what-it-catches)
 - [Deep reuse search](#deep-reuse-search)
+- [Using it with Claude Code](#using-it-with-claude-code)
 - [What a session looks like](#what-a-session-looks-like)
 - [What's inside](#whats-inside)
 - [How enforcement works](#how-enforcement-works)
@@ -68,6 +68,14 @@ workflow, and (with `--hooks`) the git gates into the current directory:
 ```sh
 npx opencode-anti-slop --hooks
 ```
+
+For Claude Code, or for both agents in one repo:
+
+```sh
+npx opencode-anti-slop --hooks --target claude   # or: --target both
+```
+
+See [Using it with Claude Code](#using-it-with-claude-code).
 
 > **npm >= 11 and installing from GitHub instead of npm?** Use
 > `npx --allow-git=all github:hyperbolictonic/opencode-anti-slop --hooks`.
@@ -361,6 +369,24 @@ and lost three, Haiku gained four and lost two, so another run could differ. `--
 wordings from an agent have not been measured. To try your own jobs, add `--reword`
 to the `eval-reuse.mjs` command above.
 
+## Using it with Claude Code
+
+`--target claude` installs into `.claude/`. `--target both` adds that beside
+`.opencode/`. The choice is recorded, so later upgrades keep it.
+
+- **Set up by asking.** At a terminal the installer asks which agent, embeddings and
+  judge to use, and lists only what this machine already has. Or start Claude Code
+  and say "load anti-slop-setup and set this repo up": it asks the same things.
+- **Commands are `/anti-slop:review`, `/anti-slop:reuse` and so on.** Claude Code has
+  its own `/review` and `/upgrade`.
+- **Reviewers cannot change anything.** They get `Read`, `Grep` and `Glob`, and no
+  shell. The command that launches one saves the diff to a file for it.
+- **The component digest loads through `.claude/rules/anti-slop.md`.** Your
+  `CLAUDE.md` is never edited. If you have one, add `@AGENTS.md` to it: Claude Code
+  otherwise reads `CLAUDE.md` in place of `AGENTS.md`.
+- `--review-model` takes `opus`, `sonnet`, `haiku` or a Claude model id.
+- `--decisions claude-code` lets Claude Haiku judge reuse matches without a question.
+
 ## What a session looks like
 
 You ask for a feature: *"add a booking history page for clients."* With the
@@ -473,8 +499,8 @@ JSDoc to every export). Everything above was verified by the project's
 ## FAQ
 
 **Do I need OpenCode?** No. The scripts, git hooks, CI template and schema
-work in any repo with any (or no) AI agent. The skills need OpenCode
-natively, or Claude Code by copying them to `.claude/skills/`.
+work in any repo with any (or no) AI agent. The skills, commands
+and reviewers need OpenCode, or Claude Code with `--target claude`.
 
 **Monorepos?** Point each package's config at its own `src` (`"src":
 "packages/app/src"`), and put an `AGENTS.md` in the package — OpenCode
@@ -1436,8 +1462,8 @@ strangers. Both are treated as attack surfaces.
   findings as strong signals, and `anti-slop.config.json` as the way to live
   with rare false positives.
 - **Agent support:** skills follow the Agent Skills format — native for
-  OpenCode, copyable to `.claude/skills/` for Claude Code. The scripts and
-  hooks work with any agent plus git. `/audit-ui` is OpenCode-specific.
+  OpenCode, or `.claude/` for Claude Code with `--target`. The scripts and
+  hooks work with any agent plus git.
 
 ## Framework presets (experimental mechanism)
 

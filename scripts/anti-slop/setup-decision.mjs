@@ -20,7 +20,7 @@ import { gateArgs } from './cli.mjs';
 import { opencodeSessionKey } from './embeddings.mjs';
 import { askReuse, loadReuseConfig } from './reuse-decision.mjs';
 import { isMainModule } from './rule-config.mjs';
-import { describeProvider, saveReuseChoice } from './setup-embeddings.mjs';
+import { askAtTerminal, describeProvider, readReuse, saveReuseChoice } from './setup-embeddings.mjs';
 
 const PROVIDERS = ['opencode', ...Object.keys(CLAUDE_PROVIDERS)];
 
@@ -64,6 +64,33 @@ export function decisionSection(provider, model) {
   return { provider, ...(model ? { model } : {}) };
 }
 
+/** True for a provider name `--decisions` accepts. */
+export function isDecisionChoice(value) {
+  return PROVIDERS.includes(value);
+}
+
+/** Save a choice and say how to prove it. */
+function applyDecision(id, { cwd = process.cwd(), model, shared = false } = {}) {
+  const decision = decisionSection(id, model);
+  const file = saveReuseChoice('decision', decision, { cwd, shared });
+  console.log(`[ok] decisions: ${id}, ${id === 'opencode' ? 'reuse.decisionModels' : claudeModel({ decision })} (${path.basename(file)})`);
+  console.log('     Prove it with: node scripts/anti-slop/setup-decision.mjs --test');
+}
+
+const DECISION_INTRO = 'Who should judge whether a reuse match is the same job? Suggested: Claude Haiku. It is sent short code excerpts of the candidates.';
+
+/** The rows the installer offers, Claude's before OpenCode's. */
+function claudeFirst() {
+  return detectDeciders().sort((a, b) => (a.id === 'opencode') - (b.id === 'opencode'));
+}
+
+/** The installer's step: an explicit choice is applied; otherwise it asks once, at a terminal. Nothing is chosen from what it finds. */
+export async function offerDecision({ target, choice = null }) {
+  let id = choice;
+  if (!id && !readReuse(target).decision) id = await askAtTerminal(claudeFirst, DECISION_INTRO);
+  if (id) applyDecision(id, { cwd: target });
+}
+
 /** One real decision with an obvious answer, so "configured" is not mistaken for "working". */
 async function testDecision() {
   const candidates = [
@@ -93,11 +120,7 @@ async function main() {
   });
   if (args.test) return testDecision();
   if (args.use) {
-    const decision = decisionSection(args.use, args.model);
-    const file = saveReuseChoice('decision', decision, { shared: args.shared });
-    const model = args.use === 'opencode' ? 'reuse.decisionModels' : claudeModel({ decision });
-    console.log(`[ok] decisions: ${args.use}, ${model} (${path.basename(file)})`);
-    console.log('     Prove it with: node scripts/anti-slop/setup-decision.mjs --test');
+    applyDecision(args.use, { model: args.model, shared: args.shared });
     return 0;
   }
   const rows = detectDeciders();

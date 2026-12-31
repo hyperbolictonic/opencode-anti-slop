@@ -10,7 +10,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync,
+  existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -29,6 +29,7 @@ const kitTest = (name, fn) =>
 const { hashContent, hashOf, legacyHashContent, planFile, walkRel } = KIT_REPO
   ? await import('../../install-kit-files.mjs')
   : {};
+const { claudeAgentModel, namespaceCommands } = KIT_REPO ? await import('../../install-claude.mjs') : {};
 const SKILL_REL = '.opencode/skills/verify-clean-code/SKILL.md';
 
 /** Install the kit into a scratch repo (no TTY prompt in a spawned process). */
@@ -423,4 +424,83 @@ kitTest('planFile: line-ending normalisation is not a local edit (#99)', () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+// ------------------------------------------------------------- Claude Code target
+
+/** Install into a new empty repo with reviewers on; returns the folder and the run. */
+function installFor(...args) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'antislop-target-'));
+  const run = spawnSync(process.execPath, [path.join(KIT, 'install.mjs'), dir, ...args], { encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr);
+  return { dir, out: run.stdout + run.stderr, read: (rel) => readFileSync(path.join(dir, rel), 'utf8'), has: (rel) => existsSync(path.join(dir, rel)) };
+}
+
+const frontmatter = (text) => Object.fromEntries(
+  /^---\n([\s\S]*?)\n---\n/.exec(text)[1].split('\n').map((line) => [line.slice(0, line.indexOf(':')), JSON.parse(line.slice(line.indexOf(':') + 1))]),
+);
+
+kitTest('--target claude: every file has parseable frontmatter, and reviewers have no way to write', () => {
+  const { dir, read, has, out } = installFor('--target', 'claude', '--review-model', 'anthropic/claude-sonnet-5-6', '--goat-reviewer', 'openai/gpt-6.1-terra');
+  try {
+    assert.equal(has('.opencode') || has('opencode.json'), false);
+    for (const file of readdirSync(path.join(dir, '.claude/agents'))) {
+      const agent = frontmatter(read(`.claude/agents/${file}`));
+      assert.equal(agent.name, file.replace('.md', ''));
+      assert.ok(agent.description);
+      assert.equal(agent.tools, 'Read, Grep, Glob', `${file} can do more than read`);
+    }
+    assert.equal(frontmatter(read('.claude/agents/code-reviewer.md')).model, 'claude-sonnet-5-6');
+    assert.equal(frontmatter(read('.claude/agents/goat-code-reviewer.md')).model, undefined);
+    assert.match(out, /cannot run openai\/gpt-6\.1-terra/);
+    for (const name of readdirSync(path.join(dir, '.claude/skills'))) {
+      assert.equal(frontmatter(read(`.claude/skills/${name}/SKILL.md`)).name, name);
+    }
+    const command = (name) => frontmatter(read(`.claude/commands/anti-slop/${name}.md`))['disable-model-invocation'];
+    assert.deepEqual([command('upgrade'), command('review')], [true, undefined]);
+    assert.match(read('.claude/skills/verify-clean-code/SKILL.md'), /propose `\/anti-slop:review` once/);
+    assert.doesNotMatch(read('.claude/commands/anti-slop/reuse.md'), /flash-free/);
+    assert.match(read('.claude/rules/anti-slop.md'), /^@\.\.\/\.\.\/docs\/COMPONENT_INDEX\.digest\.md$/m);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+kitTest('targets: recorded for the next upgrade, edits survive it, and lean drops the digest', () => {
+  const { dir, read, has } = installFor('--target', 'both', '--no-reviewer');
+  try {
+    assert.ok(has('.opencode/skills/verify-clean-code/SKILL.md') && has('opencode.json'));
+    assert.equal(has('.claude/agents'), false);
+    const skill = '.claude/skills/verify-clean-code/SKILL.md';
+    writeFileSync(path.join(dir, skill), `${read(skill)}\nours\n`);
+    writeFileSync(path.join(dir, 'CLAUDE.md'), '# Ours\n');
+    const again = install(dir, '--context', 'lean', '--decisions', 'claude-code');
+    assert.equal(again.status, 0, again.stderr);
+    assert.match(read(skill), /ours/);
+    assert.doesNotMatch(read('.claude/rules/anti-slop.md'), /^@/m);
+    assert.match(again.stdout, /reads CLAUDE\.md instead of AGENTS\.md/);
+    assert.deepEqual(JSON.parse(read('anti-slop.local.json')).reuse.decision, { provider: 'claude-code' });
+    assert.deepEqual(JSON.parse(read('scripts/anti-slop/kit-version.json')).targets, ['opencode', 'claude']);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+kitTest('targets: without --target an install is OpenCode only, as before', () => {
+  const dir = scratch();
+  try {
+    assert.equal(existsSync(path.join(dir, '.claude')), false);
+    assert.equal('targets' in JSON.parse(readFileSync(path.join(dir, 'scripts/anti-slop/kit-version.json'), 'utf8')), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+kitTest('namespaceCommands: renames commands, not paths or longer names', () => {
+  const names = ['review', 'review-deslop', 'reuse'];
+  assert.equal(
+    namespaceCommands('`/review`, /review-deslop then /reuse. ./reuse-x.mjs docs/review a/review /reviewer /review/x', names),
+    '`/anti-slop:review`, /anti-slop:review-deslop then /anti-slop:reuse. ./reuse-x.mjs docs/review a/review /reviewer /review/x',
+  );
+  assert.deepEqual(['opus', 'anthropic/claude-opus-5-6', 'openai/gpt', null].map(claudeAgentModel), ['opus', 'claude-opus-5-6', null, null]);
 });

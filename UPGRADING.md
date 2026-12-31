@@ -1465,6 +1465,24 @@ What to do: nothing. Without the flags, results and cached answers are unchanged
 - `eval-reuse.mjs --reword` adds a reworded row for each provider, and decision rows
   now say how often a right answer was on the shortlist.
 
+### 50. Install for Claude Code
+
+```sh
+npx opencode-anti-slop . --target both     # keep OpenCode, add Claude Code
+npx opencode-anti-slop . --target claude   # Claude Code only
+```
+
+What to do: nothing, unless you want it. Without `--target`, an existing install
+stays OpenCode only and gets the same files as before.
+
+- Claude Code files go in `.claude/` and are tracked in `kit-files.json`, so local
+  edits survive upgrades like any other kit file.
+- If you copied `.opencode/skills` into `.claude/skills` by hand, the first run keeps
+  your copies. Add `--force` to replace them.
+- `--target claude` in an OpenCode repo leaves the `.opencode/` files where they are.
+  Delete them yourself if you no longer want them.
+- `--decisions <provider>` saves who judges reuse candidates, on this machine only.
+
 ## If something goes wrong
 
 - **“Model is unavailable”** — expected for a free model; the chain should fall
