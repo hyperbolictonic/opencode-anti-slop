@@ -2,7 +2,7 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-63 modules, 301 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
+64 modules, 302 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
 
 | Module | Exports |
 |---|---|
@@ -30,6 +30,7 @@
 | `anti-slop/eval-surfaces.mjs` | 2: scoreCandidates, scoreGroups |
 | `anti-slop/find-reuse.mjs` | 5: advise, lexicalVerdict, embeddingFailureClass, indexedCandidates, LEXICAL_DECISIVE |
 | `anti-slop/gate-report.mjs` | 4: capRows, printHidden, firstPerKey, HIDDEN_HINT |
+| `anti-slop/git-hooks.mjs` | 1: locateHooks |
 | `anti-slop/lib.mjs` | 17: isGenerated, walk, stripNoise, stripComments, tokenize, lineOf, parseLimitExceptions, isControlFlow, … (17) |
 | `anti-slop/measure-context.mjs` | 6: estimateTokens, parseFrontmatter, collectContext, renderBlock, writeContextBlock, blockMatches |
 | `anti-slop/react-churn-list.mjs` | 5: isComponentTagName, mapCallbacks, componentBodies, tagsInRange, derivedDeclarations |

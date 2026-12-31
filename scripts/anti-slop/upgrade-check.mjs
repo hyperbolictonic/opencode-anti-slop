@@ -20,6 +20,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { isMainModule } from './cli.mjs';
+import { locateHooks } from './git-hooks.mjs';
 import { extraGates } from './run-gates.mjs';
 import { buildRegistry } from './reuse-registry.mjs';
 import { opencodeSessionKey, EMBEDDING_DEFAULTS } from './embeddings.mjs';
@@ -336,6 +337,7 @@ export function doctorFacts(root = process.cwd()) {
   const formatterScoped = Boolean(formatterConfig &&
     (formatterConfig.files || formatterConfig.include || formatterConfig.overrides));
 
+  const { dir: hooksDir } = locateHooks(root);
   return {
     kit: { manifest: hasManifest, total: files.length, missing: files.filter((rel) => !existsSync(at(rel))) },
     formatter: { configured: formatter, scoped: formatterScoped },
@@ -347,8 +349,8 @@ export function doctorFacts(root = process.cwd()) {
         })
       : [],
     hooks: {
-      preCommit: hookVersion(read(at(path.join('.git', 'hooks', 'pre-commit')))),
-      prePush: hookVersion(read(at(path.join('.git', 'hooks', 'pre-push')))),
+      preCommit: hookVersion(read(path.join(hooksDir, 'pre-commit'))),
+      prePush: hookVersion(read(path.join(hooksDir, 'pre-push'))),
     },
     workflows,
     reuse: {
@@ -431,8 +433,9 @@ function main() {
   const installed = existsSync(marker) ? JSON.parse(read(marker) || '{}').version ?? null : null;
   const latest = cachedLatest({ offline, fresh });
   const agents = read(path.resolve('AGENTS.md'));
-  const preCommit = read(path.resolve('.git', 'hooks', 'pre-commit'));
-  const prePush = read(path.resolve('.git', 'hooks', 'pre-push'));
+  const { dir: hooksDir } = locateHooks();
+  const preCommit = read(path.join(hooksDir, 'pre-commit'));
+  const prePush = read(path.join(hooksDir, 'pre-push'));
 
   const state = upgradeState({
     installed,

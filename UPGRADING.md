@@ -1416,6 +1416,40 @@ node scripts/anti-slop/record-review.mjs --verdict accept --must-fix 0 --unresol
   the release guard too (the repo has its own review protocol), and
   `release-review.mjs --json` prints the decision for tooling.
 
+### 47. Gates see code they used to skip; hooks go where git runs them
+
+The gates judge stripped source, and the old stripper treated any quote as the
+start of a string. One unpaired apostrophe in JSX copy (`<p>You don't</p>`) or a
+quote in a regex hid the rest of the file from the modularity and duplicates
+gates, which then passed. Source is now lexed in context. Function detection also
+covers a brace on its own line and multi-line object return types, and no longer
+reads `class A extends Mixin(B) {` as a function.
+
+**Expect new findings on the first full run.** They are existing debt that was
+invisible, not a regression. Fix them, or snapshot once with approval:
+
+```sh
+node scripts/anti-slop/check-modularity.mjs --update-baseline --dry-run
+node scripts/anti-slop/check-duplicates.mjs --update-baseline --dry-run
+```
+
+A repo that already has a baseline needs `--force` for the total to grow, and the
+baseline-growth gate will name it: that is the owner decision it exists for.
+
+- **Pre-commit judges the commit.** Modularity and docs read staged files from the
+  git index (`--staged`), so shrinking a file on disk after `git add` no longer
+  passes, and unstaged work in progress no longer blocks a clean commit. Files with
+  a non-ASCII name, which the hook used to skip, are now checked. The
+  surface gate and the advisory reports still read the working tree. The installed
+  hook needs no refresh; it already delegates to `run-gates.mjs --staged`.
+- **Worktrees.** `install-hooks.mjs` works from a linked worktree. Its hooks are
+  shared by every worktree of the repository, and the run says so.
+- **`core.hooksPath` (Husky, lefthook, a global directory).** The installer used to
+  write `.git/hooks` and report success for hooks git never ran. It now writes
+  nothing, exits 1 and prints the lines to add to your hook manager. `--force` does
+  not override this. `upgrade-check` looks in the same place, so it may start
+  reporting hooks as missing: they were not running before either.
+
 ## If something goes wrong
 
 - **“Model is unavailable”** — expected for a free model; the chain should fall

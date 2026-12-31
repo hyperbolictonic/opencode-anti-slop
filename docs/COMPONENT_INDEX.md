@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 63 files, 301 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 64 files, 302 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (301)
+## Modules (302)
 
 | File | Export | When to use |
 |---|---|---|
@@ -146,6 +146,7 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/gate-report.mjs` | `printHidden` | One line saying how many rows a summary hid; prints nothing when none were. |
 | `anti-slop/gate-report.mjs` | `firstPerKey` | Rows deduped by key, first occurrence kept, order preserved. For gates that |
 | `anti-slop/gate-report.mjs` | `HIDDEN_HINT` | The phrase every hidden tail ends with; one definition, so it cannot drift. |
+| `anti-slop/git-hooks.mjs` | `locateHooks` | Locate the hooks directory git uses for `root`: `{ dir, custom, shared }`. |
 | `anti-slop/lib.mjs` | `isGenerated` | True when relPath is a generated artifact (see GENERATED_FILE). |
 | `anti-slop/lib.mjs` | `walk` | Recursively list source files under `dir`, as { full, rel } with '/'-separated rel paths. |
 | `anti-slop/lib.mjs` | `stripNoise` | Remove comments and blank string contents so brace/regex analysis is |

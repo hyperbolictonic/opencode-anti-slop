@@ -546,8 +546,11 @@ cannot claim.
 scripts/anti-slop/
   lib.mjs                       Shared scanning helpers (walk, stripNoise,
                                 tokenize, lineOf, export extraction).
+  source-lexer.mjs              Finds comments, strings, regexes, templates and
+                                JSX text, so a quote in copy or a regex cannot
+                                hide the code after it. lib.mjs renders it.
   cli.mjs                       Shared CLI plumbing (flag parsing, gate
-                                bootstrap, path resolution).
+                                bootstrap, path resolution, staged content).
   config.mjs                    Per-repo config: load + loud validation of
                                 anti-slop.config.json, scan.extensions.
   baseline.mjs                  Ratchet helpers: baseline load/save/compare
@@ -800,7 +803,9 @@ scripts/anti-slop/
                                 stay on staged files at pre-commit, so legacy
                                 violations elsewhere never block a push.
                                 --staged runs exactly the pre-commit set on
-                                staged files, for a manual check before commit.
+                                staged files, for a manual check before commit;
+                                modularity and docs read the git index, so they
+                                judge what the commit records.
                                 It also prints live session claims that touch a
                                 staged file (EXPERIMENTAL, advisory, never
                                 blocking; --owner or ANTI_SLOP_OWNER skips your
@@ -817,7 +822,12 @@ scripts/anti-slop/
   install-hooks.mjs             Installs pre-commit (delegates to
                                 `run-gates --staged`, blocking) and pre-push
                                 (batched hook-safe gates, project checks, then an
-                                advisory /review nudge) git hooks.
+                                advisory /review nudge) git hooks. Works from a
+                                linked worktree; when core.hooksPath belongs to a
+                                hook manager it writes nothing, exits 1 and prints
+                                the lines to add.
+  git-hooks.mjs                 Where git runs hooks for this checkout; shared by
+                                the hook installer and upgrade-check.
 
 presets/                        Framework presets: <name>/manifest.json +
                                 optional preset-local skills. See
@@ -1279,7 +1289,7 @@ reported the file's first docblock. If you touch the scanners, `npm test` is
 not optional.
 
 ```sh
-npm test        # 569 tests: scanners, every gate, the installer, the presets
+npm test        # 580 tests: scanners, every gate, the installer, the presets
 npm run gates   # the kit runs its own gates on its own source
 npm run index   # regenerate the kit's own component index
 npm run context # measure what the kit costs in always-on context
