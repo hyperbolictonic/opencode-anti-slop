@@ -346,8 +346,20 @@ node scripts/anti-slop/find-reuse.mjs "hide the window but keep running" --deep 
   one of the Claude providers above, and is off unless you pass it.
 - Both only add candidates, ten at most, and the job as you wrote it is still what
   gets judged.
-- **Not measured yet.** `eval-reuse.mjs --decisions claude-code --reword` prints
-  results with and without rewording, and how often a right answer was on the shortlist.
+
+`--reword` on the same 46 jobs (one pass, scored on the top of the list, so not
+comparable with the table above):
+
+| | as written | reworded |
+|---|---|---|
+| a right answer was on the shortlist | 33 | 38 |
+| JEV 1.13 free put it first | 22 | 24 |
+| Claude Haiku 5.5 put it first | 26 | 28 |
+
+The shortlist gain is clear. The gain in final picks is small: JEV gained five jobs
+and lost three, Haiku gained four and lost two, so another run could differ. `--as`
+wordings from an agent have not been measured. To try your own jobs, add `--reword`
+to the `eval-reuse.mjs` command above.
 
 ## What a session looks like
 
