@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 62 files, 295 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 63 files, 298 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (295)
+## Modules (298)
 
 | File | Export | When to use |
 |---|---|---|
@@ -120,6 +120,7 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/doc-collisions.mjs` | `findCollisions` | Pairs of entries in one file whose summaries overlap on distinctive words. |
 | `anti-slop/embeddings.mjs` | `modelList` | The ordered model list: `models`, else the back-compatible singular |
 | `anti-slop/embeddings.mjs` | `opencodeSessionKey` | Read the OpenCode session token from `opencode auth export`, when usable. |
+| `anti-slop/embeddings.mjs` | `credentialAdvice` | How to supply a missing embedding credential, for the endpoint actually configured. |
 | `anti-slop/embeddings.mjs` | `embedTexts` | Embed `texts`, trying each configured model in order. A model failure (HTTP, |
 | `anti-slop/embeddings.mjs` | `cosine` | Cosine similarity of two equal-length vectors. |
 | `anti-slop/embeddings.mjs` | `entryText` | The text a registry entry is embedded as: what it is, and what it is for. |
@@ -163,6 +164,8 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/measure-context.mjs` | `renderBlock` | The generated markdown block, markers included. |
 | `anti-slop/measure-context.mjs` | `writeContextBlock` | Rewrite the generated block in `file`, leaving the prose around it alone. |
 | `anti-slop/measure-context.mjs` | `blockMatches` | True when the block in `file` already matches `report` (the CI check). |
+| `anti-slop/provider-credential.mjs` | `isOpencodeEndpoint` | True when a request to `endpoint` goes to OpenCode over HTTPS, so its session and default key may be sent. |
+| `anti-slop/provider-credential.mjs` | `keyEnvFor` | The environment variable that holds the key for `endpoint`: the configured |
 | `anti-slop/react-churn-list.mjs` | `isComponentTagName` | True for JSX component convention names (uppercase or dotted member). |
 | `anti-slop/react-churn-list.mjs` | `mapCallbacks` | Inline `.map()` callbacks with their receiver and body interior range. |
 | `anti-slop/react-churn-list.mjs` | `componentBodies` | Same-file component declarations mapped to their body interior range. |
@@ -209,7 +212,7 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/reuse-decision.mjs` | `parseDecision` | Normalise either response shape into { model, chosen, probability, probabilities }. |
 | `anti-slop/reuse-decision.mjs` | `askHttp` | Direct HTTP call to a System One endpoint (OpenCode Go or TypeSafe). |
 | `anti-slop/reuse-decision.mjs` | `askDecision` | Try each configured decision model in order, free first, falling through on |
-| `anti-slop/reuse-decision.mjs` | `readKey` | The direct key from the environment or the local override, never printed. |
+| `anti-slop/reuse-decision.mjs` | `readKey` | The direct key from the environment or the local override, never printed. OPENCODE_API_KEY is assumed only for OpenCode's own endpoint. |
 | `anti-slop/reuse-decision.mjs` | `DEFAULT_ENDPOINT` | System One endpoint used when the OpenCode CLI is not available. |
 | `anti-slop/reuse-registry.mjs` | `buildRegistry` | Every registry entry: surfaces, documented exports and installed dependencies. |
 | `anti-slop/reuse-registry.mjs` | `noSourceWarning` | A warning naming the scanned root when the registry holds no SOURCE entry, |

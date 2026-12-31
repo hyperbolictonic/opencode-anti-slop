@@ -240,14 +240,18 @@ the default OpenCode Go endpoint. A key is only for CI, another machine, a
 different endpoint, or `useSession: false`. Auth order: injected key (tests),
 `apiKey` in the gitignored local file, `apiKeyEnv`, then the session.
 
+**OpenCode credentials go to OpenCode only.** The session and `OPENCODE_API_KEY`
+are fallbacks for `https://opencode.ai` endpoints. Any other endpoint gets the key
+you name for it in `apiKeyEnv` or `apiKey`, or the request is not made.
+
 ```jsonc
 "reuse": {
   "embedding": {
     "enabled": true,                       // false by default: lexical only
     "models": ["qwen3-embedding-8b"],      // tried in order, falls through on failure
     "endpoint": "https://…/v1/embeddings", // any OpenAI-compatible endpoint, local included
-    "useSession": true,                    // default; false requires an explicit key
-    "apiKeyEnv": "OPENCODE_API_KEY",       // used only when that env var exists
+    "apiKeyEnv": "MY_PROVIDER_KEY",        // that endpoint's own key; OpenCode needs none
+    "useSession": true,                    // default; OpenCode endpoints only
     "dim": 1536
   }
 }
@@ -643,6 +647,9 @@ scripts/anti-slop/
   reuse-decision.mjs            The decision-model client: question, candidate
                                 shortlist, model cascade (free first), CLI then
                                 HTTP, decision cache keyed by job and models.
+  provider-credential.mjs       Which credential may go to which endpoint, so the
+                                OpenCode session and key never reach another
+                                provider. Shared by both clients and the doctor.
   reuse-arms.mjs                The retrieval arms eval-reuse measures: lexical,
                                 embedding, hybrid ordering and the union pool.
   embeddings.mjs                OpenAI-compatible embedding client: model list,

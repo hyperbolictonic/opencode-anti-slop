@@ -23,6 +23,7 @@ import {
   buildHttpBody,
   loadReuseConfig,
   parseDecision,
+  readKey,
 } from './reuse-decision.mjs';
 
 const GATE = fileURLToPath(new URL('./find-reuse.mjs', import.meta.url));
@@ -566,5 +567,20 @@ test('buildRegistry: a missing src root still returns dependencies, not a crash'
     assert.equal(entries.some((entry) => entry.kind === 'surface'), false);
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('readKey: OPENCODE_API_KEY is the default only for OpenCode endpoints', () => {
+  const saved = process.env.OPENCODE_API_KEY;
+  process.env.OPENCODE_API_KEY = 'opencode-key';
+  try {
+    const endpoint = 'https://vendor.example/v1/systemone';
+    assert.equal(readKey({}), 'opencode-key');
+    assert.equal(readKey({ endpoint }), '', 'an unnamed key must not go to another provider');
+    assert.equal(readKey({ endpoint, apiKey: 'local-key' }), 'local-key');
+    assert.equal(readKey({ endpoint, apiKeyEnv: 'OPENCODE_API_KEY' }), 'opencode-key', 'explicitly named');
+  } finally {
+    if (saved === undefined) delete process.env.OPENCODE_API_KEY;
+    else process.env.OPENCODE_API_KEY = saved;
   }
 });

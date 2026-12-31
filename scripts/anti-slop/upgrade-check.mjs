@@ -22,7 +22,8 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { extraGates } from './run-gates.mjs';
 import { buildRegistry } from './reuse-registry.mjs';
-import { opencodeSessionKey, EMBEDDING_DEFAULTS } from './embeddings.mjs';
+import { credentialAdvice, opencodeSessionKey, EMBEDDING_DEFAULTS } from './embeddings.mjs';
+import { isOpencodeEndpoint, keyEnvFor } from './provider-credential.mjs';
 
 const MARKER = path.join('scripts', 'anti-slop', 'kit-version.json');
 
@@ -232,9 +233,7 @@ export function doctorState({ kit, formatted, formatter, hooks, workflows, reuse
     warnings.push('hooks are not installed in this checkout: node scripts/anti-slop/install-hooks.mjs');
   }
   if (reuse.configured && !reuse.credential) {
-    warnings.push(
-      'semantic reuse has no embedding credential: run `opencode auth login`, set OPENCODE_API_KEY, or reuse.embedding.apiKey in anti-slop.local.json',
-    );
+    warnings.push(`semantic reuse has no embedding credential. ${reuse.credentialAdvice ?? credentialAdvice()}`);
   }
   return { defects, warnings };
 }
@@ -258,8 +257,10 @@ function hookVersion(text) {
 /** The first embedding credential the client would use, or null. Never returns the value. */
 function credentialSource(embedding) {
   if (typeof embedding.apiKey === 'string' && embedding.apiKey.length > 0) return 'anti-slop.local.json';
-  const envName = embedding.apiKeyEnv ?? EMBEDDING_DEFAULTS.apiKeyEnv;
+  const endpoint = embedding.endpoint ?? EMBEDDING_DEFAULTS.endpoint;
+  const envName = keyEnvFor(endpoint, embedding.apiKeyEnv);
   if (envName && process.env[envName]) return 'env';
+  if (embedding.useSession === false || !isOpencodeEndpoint(endpoint)) return null;
   return opencodeSessionKey() ? 'opencode session' : null;
 }
 
@@ -357,6 +358,7 @@ export function doctorFacts(root = process.cwd()) {
       semantic: semantic.state,
       semanticReason: semantic.reason,
       credential: credentialSource(embedding),
+      credentialAdvice: credentialAdvice(embedding),
       src: reuseSrc,
       entries: reuseEntries,
     },

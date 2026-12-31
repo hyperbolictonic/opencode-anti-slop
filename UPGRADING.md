@@ -314,6 +314,14 @@ and used against the default OpenCode Go endpoint. A key is only for CI, another
 machine, a different endpoint, or `useSession: false`. Any OpenAI-compatible
 embeddings endpoint works.
 
+> **If you set a custom `endpoint`:** up to 0.7.21 a missing key fell back to
+> `OPENCODE_API_KEY` or your OpenCode session, and sent it to that endpoint. The
+> fallback now applies to `https://opencode.ai` only, for `reuse.endpoint` as well.
+> If you ran `--semantic`, `--deep` or `--embeddings` against another provider
+> without naming a key for it, rotate your OpenCode key and sign in again. A
+> custom endpoint that relied on the fallback now needs `apiKeyEnv` or `apiKey`; a
+> local server that checks none accepts any value.
+
 `npm run docs:collisions` lists same-file surfaces/exports whose summaries share
 their distinctive words, so only the names separate them. It is advisory (exit
 0) unless `--fail-over N` is set. The fix is to state the behaviour in the words

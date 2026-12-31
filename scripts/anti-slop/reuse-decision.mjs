@@ -15,11 +15,11 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 
 import { loadConfig } from './config.mjs';
+import { keyEnvFor } from './provider-credential.mjs';
 
 const DEFAULT_DECISION_MODELS = ['jev-1.13-free', 'jev-1.16'];
 /** System One endpoint used when the OpenCode CLI is not available. */
 export const DEFAULT_ENDPOINT = 'https://opencode.ai/inference/go/systemone/v1/systemone';
-const DEFAULT_KEY_ENV = 'OPENCODE_API_KEY';
 
 /** Stable key for a decision: the job, every candidate's text and kind, the
  * model cascade and the endpoint. A doc edit, a new entry or a different model
@@ -290,8 +290,8 @@ export async function askDecision(job, candidates, cfg = {}, deps = {}) {
   );
 }
 
-/** The direct key from the environment or the local override, never printed. */
+/** The direct key from the environment or the local override, never printed. OPENCODE_API_KEY is assumed only for OpenCode's own endpoint. */
 export function readKey(cfg = {}) {
-  const envName = cfg.apiKeyEnv ?? DEFAULT_KEY_ENV;
-  return process.env[envName] || cfg.apiKey || '';
+  const envName = keyEnvFor(cfg.endpoint ?? DEFAULT_ENDPOINT, cfg.apiKeyEnv);
+  return (envName && process.env[envName]) || cfg.apiKey || '';
 }

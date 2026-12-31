@@ -320,3 +320,67 @@ test('cachedCorpus: the second call is served from disk, a changed text re-embed
   });
   assert.equal(calls, 2, 'a changed entry text invalidates the cache');
 });
+
+// --- credentials stay with their provider ---------------------------------------
+// Regression: a custom endpoint with no key of its own was sent the OpenCode
+// session token (or OPENCODE_API_KEY) as its bearer.
+
+/** Run embedTexts signed in to OpenCode; returns the Authorization sent, or the error. */
+async function authorizationFor(cfg, env = {}) {
+  const saved = Object.fromEntries(Object.keys(env).map((name) => [name, process.env[name]]));
+  Object.assign(process.env, env);
+  let sent = null;
+  try {
+    await embedTexts(['x'], cfg, {
+      exportJson: () => JSON.stringify([{ integrationID: 'opencode', value: { access: 'session-token' } }]),
+      fetch: async (_url, options) => {
+        sent = options.headers.Authorization;
+        return { ok: true, json: async () => ({ data: [{ index: 0, embedding: [1] }] }) };
+      },
+    });
+    return sent;
+  } catch (err) {
+    assert.equal(sent, null, 'nothing may be sent before the credential check');
+    return err;
+  } finally {
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
+}
+
+test('embedTexts: OpenCode credentials never reach another endpoint', async () => {
+  const foreign = [
+    'https://vendor.example/v1/embeddings',
+    'http://localhost:11434/v1/embeddings',
+    'https://opencode.ai.vendor.example/v1/embeddings',
+    'https://vendor.example/opencode.ai/v1/embeddings',
+    'https://opencode.ai@vendor.example/v1/embeddings',
+    'http://opencode.ai/v1/embeddings',
+    'not a url',
+  ];
+  for (const endpoint of foreign) {
+    for (const cfg of [{ endpoint }, { endpoint, useSession: true }, { endpoint, apiKeyEnv: 'ANTISLOP_TEST_MISSING_KEY' }]) {
+      const result = await authorizationFor(cfg, { OPENCODE_API_KEY: 'opencode-key' });
+      assert.ok(result instanceof Error, `${endpoint} was sent ${result}`);
+      assert.match(result.message, /No embedding credential/);
+      assert.doesNotMatch(result.message, /auth login|session-token|opencode-key/, 'signing in to OpenCode cannot help here');
+    }
+  }
+});
+
+test('embedTexts: a custom endpoint gets exactly the key named for it', async () => {
+  const endpoint = 'https://vendor.example/v1/embeddings';
+  const env = { ANTISLOP_TEST_VENDOR_KEY: 'vendor-key', OPENCODE_API_KEY: 'opencode-key' };
+  assert.equal(await authorizationFor({ endpoint, apiKeyEnv: 'ANTISLOP_TEST_VENDOR_KEY' }, env), 'Bearer vendor-key');
+  assert.equal(await authorizationFor({ endpoint, apiKey: 'local-key' }, env), 'Bearer local-key');
+  // Naming the variable for this endpoint is a decision, not a default.
+  assert.equal(await authorizationFor({ endpoint, apiKeyEnv: 'OPENCODE_API_KEY' }, env), 'Bearer opencode-key');
+});
+
+test('embedTexts: OpenCode endpoints keep the key and session fallbacks', async () => {
+  const endpoint = 'https://opencode.ai/inference/other/v1/embeddings';
+  assert.equal(await authorizationFor({ endpoint, apiKeyEnv: 'ANTISLOP_TEST_MISSING_KEY' }), 'Bearer session-token');
+  assert.equal(await authorizationFor({}, { OPENCODE_API_KEY: 'opencode-key' }), 'Bearer opencode-key');
+});
