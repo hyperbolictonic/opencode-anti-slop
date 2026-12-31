@@ -10,11 +10,14 @@
  *                --if-present`; for tag pushes, the opt-in release-review gate.
  *
  * Run from the target repo root:  node scripts/anti-slop/install-hooks.mjs [--force]
- * Existing hooks are never overwritten without --force.
+ * Existing hooks are never overwritten without --force. When core.hooksPath sends
+ * git elsewhere, nothing is written: the run fails and prints the lines to add.
  */
 
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
+
+import { locateHooks } from './git-hooks.mjs';
 
 const force = process.argv.includes('--force');
 const preCommitOnly = process.argv.includes('--pre-commit-only');
@@ -27,14 +30,27 @@ if (process.argv.includes('-h') || process.argv.includes('--help')) {
 }
 
 const cwd = process.cwd();
-const gitDir = existsSync(path.join(cwd, '.git')) ? path.join(cwd, '.git') : null;
 
-if (!gitDir) {
+if (!existsSync(path.join(cwd, '.git'))) {
   console.error('No .git directory here. Run from the root of a git repository.');
   process.exit(1);
 }
 
-const hooksDir = path.join(gitDir, 'hooks');
+const { dir: hooksDir, custom, shared } = locateHooks(cwd);
+if (custom) {
+  // Not even with --force: the directory belongs to a hook manager that
+  // regenerates it, or is global and would run these gates in every repository.
+  console.error(
+    `[x] No hooks installed: core.hooksPath points git at ${hooksDir}, so .git/hooks would never run.\n` +
+    '    Add these to the hook manager that owns it (for Husky, the files in .husky/):\n' +
+    '      pre-commit:  node scripts/anti-slop/run-gates.mjs --staged\n' +
+    (preCommitOnly ? '' :
+      '      pre-push:    node scripts/anti-slop/run-gates.mjs --hook\n' +
+      '                   node scripts/anti-slop/run-project-checks.mjs\n') +
+    '    Or, to use the kit hooks instead: git config --unset core.hooksPath, then re-run.',
+  );
+  process.exit(1);
+}
 mkdirSync(hooksDir, { recursive: true });
 
 const PRE_COMMIT = `#!/bin/sh
@@ -132,9 +148,11 @@ if (preCommitOnly) {
   writeHook('pre-push', PRE_PUSH);
 }
 
+if (shared) console.log(`[note] this is a linked worktree: ${hooksDir} is shared by every worktree of the repository.`);
+
 console.log(`
 Notes:
-- Hooks require core.hooksPath to be unset (default). Verify: git config core.hooksPath
+- Setting core.hooksPath later makes git ignore these hooks. Verify: git config core.hooksPath
 - Pre-commit only checks staged files, so pre-existing violations elsewhere do not block.
 - To bypass once in an emergency: git commit --no-verify (use sparingly; it defeats the gate).
 `);

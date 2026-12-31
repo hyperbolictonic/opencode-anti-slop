@@ -15,6 +15,10 @@
  * Zero dependencies. A gate prints one line; run-gates reads the last one.
  */
 
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+
+/** Every state a gate can report; check a parsed or printed state against it. */
 export const ARMING_STATES = ['armed', 'inert', 'report-only', 'skipped', 'unknown'];
 
 const PREFIX = '[arming] ';
@@ -32,6 +36,20 @@ export function reportArming({ state, reason = '', scanned = null } = {}) {
   // A hook prints gate output verbatim; the line is for the batch, not the human.
   if (process.env.ANTI_SLOP_ARMING === 'off') return;
   console.log(PREFIX + JSON.stringify(payload));
+}
+
+/** The arming state of a gate that scanned and judged: `--report-only` is the one flag that stops it failing. */
+export function judgedArming({ reportOnly }, scanned) {
+  return reportOnly ? { state: 'report-only', reason: 'flag', scanned } : { state: 'armed', scanned };
+}
+
+/** Absolute scan root for a gate; when it does not exist, reports inert with `message` and exits 0. */
+export function scanRootOrInert(src, message, reason = 'no-sources') {
+  const abs = path.resolve(src);
+  if (existsSync(abs)) return abs;
+  reportArming({ state: 'inert', reason, scanned: 0 });
+  console.log(message);
+  process.exit(0);
 }
 
 /**

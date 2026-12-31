@@ -18,9 +18,8 @@
 
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 
-import { gateArgs } from './cli.mjs';
+import { gateArgs, isMainModule } from './cli.mjs';
 import { DIGEST_INSTRUCTION, isContextMode, MARKER_REL, readContextMode } from './context-mode.mjs';
 import { contextDrift, formatDrift, parseContextBlock } from './context-baseline.mjs';
 
@@ -76,17 +75,21 @@ function instructionFiles(root, mode = 'standard') {
     });
 }
 
-/** `{ dir, group, suffix }` pairs whose frontmatter the harness surfaces. */
-const SURFACE_SOURCES = [
-  { dir: '.opencode/skills', group: 'skills', suffix: 'SKILL.md' },
-  { dir: '.opencode/commands', group: 'commands', suffix: null },
-  { dir: '.opencode/agents', group: 'agents', suffix: null },
-];
+/** `{ dir, group, suffix }` rows whose frontmatter the harness surfaces: OpenCode's folder, or Claude Code's where only that is installed. */
+function surfaceSources(root) {
+  const claudeOnly = !existsSync(path.join(root, '.opencode')) && existsSync(path.join(root, '.claude'));
+  const base = claudeOnly ? '.claude' : '.opencode';
+  return [
+    { dir: `${base}/skills`, group: 'skills', suffix: 'SKILL.md' },
+    { dir: claudeOnly ? '.claude/commands/anti-slop' : '.opencode/commands', group: 'commands', suffix: null },
+    { dir: `${base}/agents`, group: 'agents', suffix: null },
+  ];
+}
 
 /** Name+description rows for skills, commands and agents under `root`. */
 function surfaceEntries(root) {
   const rows = [];
-  for (const source of SURFACE_SOURCES) {
+  for (const source of surfaceSources(root)) {
     const dir = path.join(root, source.dir);
     if (!existsSync(dir)) continue;
     for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
@@ -98,6 +101,8 @@ function surfaceEntries(root) {
         : path.join(dir, entry.name);
       if (!existsSync(file)) continue;
       const fields = parseFrontmatter(readFileSync(file, 'utf8'));
+      // Claude Code does not show the model a command only a person may run.
+      if (fields['disable-model-invocation'] === 'true') continue;
       const id = source.suffix ? entry.name : entry.name.replace(/\.md$/, '');
       const shown = `${id}: ${fields.description ?? ''}`;
       rows.push({ group: source.group, label: id, chars: shown.length, tokens: estimateTokens(shown) });
@@ -378,6 +383,4 @@ function main() {
   process.exit(0);
 }
 
-const isMain =
-  process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
-if (isMain) main();
+if (isMainModule(import.meta.url)) main();

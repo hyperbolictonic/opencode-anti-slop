@@ -27,7 +27,8 @@ import path from 'node:path';
 
 import { context, RULES } from './ui-rules.mjs';
 import { collectRuleFindings, runRuleGate } from './rule-gate.mjs';
-import { applyRuleSeverity, isMainModule, ruleSeverity, validateRuleConfig } from './rule-config.mjs';
+import { applyRuleSeverity, ruleSeverity, validateRuleConfig } from './rule-config.mjs';
+import { isMainModule } from './cli.mjs';
 
 const EXTENSIONS = ['.tsx', '.jsx', '.ts', '.html', '.css'];
 

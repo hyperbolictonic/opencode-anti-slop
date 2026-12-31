@@ -1,6 +1,6 @@
 ---
 name: Anti-slop setup
-description: Install and arm the anti-slop kit in a repo - detect the stack, enable the paid reuse path, gate generated artifacts, wire CI, and canary every gate before trusting a green run. Load after installing the kit and before treating "all gates passed" as coverage.
+description: Install and arm the anti-slop kit in a repo - detect the stack, choose embedding and decision providers with the user, gate generated artifacts, wire CI, and canary every gate before trusting a green run. Load after installing the kit and before treating "all gates passed" as coverage.
 ---
 
 # Anti-slop setup
@@ -37,21 +37,50 @@ node scripts/anti-slop/check-ui-guidelines.mjs --update-baseline --dry-run
 node scripts/anti-slop/check-ui-guidelines.mjs --update-baseline
 ```
 
-## 2. Turn on the paid path deliberately
+## 2. Choose an embedding provider with the user
 
-- **A key is not required when OpenCode is signed in.** The session already
-  carries the credential for embeddings and decision models; check it with
-  `opencode auth list` (or `--doctor`: `credential: opencode session`). Never
-  tell the user a paid path needs an API key without running the probe below
-  first — a `lexical` tier in a signed-in session means the config is off, not
-  that a key is missing.
-- Embeddings and decision models belong in `anti-slop.config.json`. If a key
-  is genuinely needed (CI, another machine, a custom endpoint, `useSession:
-  false`), it belongs in `anti-slop.local.json` or the environment, never in
-  git.
+Word matching is free and always on. Embeddings also find a match described in
+other words, and most people already have a provider. Ask; never choose for them.
+
+1. See what this machine has. Nothing leaves it, and no key is printed:
+
+   ```sh
+   node scripts/anti-slop/setup-embeddings.mjs --json
+   ```
+
+2. Ask **one** question, as a multiple-choice prompt where the harness has one
+   (`AskUserQuestion` in Claude Code). Offer only rows with `available: true`,
+   plus "no embeddings". Say which are `paid`, and that code excerpts go to a
+   hosted provider while a local one keeps them here. If nothing is available,
+   say so, mention the local model named in `found`, and move on.
+3. Apply the answer, then prove it with one real call:
+
+   ```sh
+   node scripts/anti-slop/setup-embeddings.mjs --use <id>
+   node scripts/anti-slop/setup-embeddings.mjs --test
+   ```
+
+- The choice is saved in `anti-slop.local.json` (gitignored): it is this
+  person's provider, not the repo's. Use `--shared` only when the team agreed.
+- **Signed in to OpenCode means no key is needed.** Never ask for a key in chat.
+  If one is missing, name the environment variable and let the user set it.
 - The command you use to run `find-reuse` must pass `--semantic` (via the
   `reuse` script or directly), or the embedding index is built and never used.
-- Prove one semantic call rather than trusting the config:
+
+Then the same for **who judges the shortlist**. If OpenCode is signed in, the
+default already works. If not, Claude Haiku can judge:
+
+```sh
+node scripts/anti-slop/setup-decision.mjs --json
+node scripts/anti-slop/setup-decision.mjs --use <id>
+node scripts/anti-slop/setup-decision.mjs --test
+```
+
+Ask with the same rules, and repeat each row's `cost`: `claude-code` uses the
+person's sign-in unless `ANTHROPIC_API_KEY` is set. Say that Claude is sent code
+excerpts of the candidates.
+
+Prove the whole path, decision model included:
 
 ```sh
 node scripts/anti-slop/find-reuse.mjs --preflight --json "<a job in user terms>"

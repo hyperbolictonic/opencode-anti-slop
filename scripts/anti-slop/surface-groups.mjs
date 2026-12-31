@@ -209,6 +209,63 @@ function saveGroupCache(repoRoot, key, groups) {
   writeFileSync(path.join(dir, CACHE_FILE), `${JSON.stringify({ version: 2, key, groups }, null, 2)}\n`);
 }
 
+/** Cluster items by asking whether each does the same job as an existing group. */
+async function groupByModel(remaining, { cfg, deps }) {
+  const decide = deps.askDecision ?? askDecision;
+  const threshold = deps.threshold ?? SAME_JOB_THRESHOLD;
+  const modelGroups = [];
+  const errors = [];
+  const describe = (item) => `${item.job} (${item.file})`;
+  for (const item of remaining) {
+    if (modelGroups.length === 0) {
+      modelGroups.push({ rep: item, members: [item] });
+      continue;
+    }
+    const reps = modelGroups.map((group) => ({
+      id: group.rep.id,
+      name: group.rep.name,
+      summary: group.members.map((member) => `${member.file}: ${member.job}`).join(' | '),
+    }));
+    try {
+      const decision = await decide(describe(item), reps, cfg, {
+        ...deps,
+        buildBody: buildSameScreenBody,
+        buildHttpBody: buildSameScreenHttpBody,
+      });
+      const target =
+        decision && decision.chosen !== 'none_of_these' && decision.probability >= threshold
+          ? modelGroups.find((group) => group.rep.id === decision.chosen)
+          : null;
+      if (target) target.members.push(item);
+      else modelGroups.push({ rep: item, members: [item] });
+    } catch (err) {
+      errors.push(err.message);
+      modelGroups.push({ rep: item, members: [item] });
+    }
+  }
+  return { modelGroups, errors };
+}
+
+/** One list of proposals; a model group of one is not a proposal. */
+function mergeGroups(domGroups, modelGroups) {
+  return [
+    ...domGroups.map(({ capability, rule, ids, evidence }) => ({
+      capability,
+      ids,
+      rule,
+      evidence: evidence.map(({ file, rule: memberRule, provenance }) => ({ file, rule: memberRule, provenance })),
+    })),
+    ...modelGroups
+      .filter((group) => group.members.length > 1)
+      .map((group) => ({
+        capability: group.rep.job,
+        ids: group.members.map((member) => member.id),
+        rule: 'model',
+        evidence: [],
+      })),
+  ];
+}
+
 /**
  * Propose groupings: the DOM map first (deterministic), then the decision model
  * for what the map cannot see. A group says which rule produced it. Never throws.
@@ -242,55 +299,8 @@ export async function suggestGroups(candidates, { srcAbs, cfg = {}, deps = {} } 
   }
 
   await ensureJobs(remaining, { cfg, deps: { ...deps, tmpDir: repoRoot } });
-  const decide = deps.askDecision ?? askDecision;
-  const threshold = deps.threshold ?? SAME_JOB_THRESHOLD;
-  const modelGroups = [];
-  const errors = [];
-  const describe = (item) => `${item.job} (${item.file})`;
-  for (const item of remaining) {
-    if (modelGroups.length === 0) {
-      modelGroups.push({ rep: item, members: [item] });
-      continue;
-    }
-    const reps = modelGroups.map((group) => ({
-      id: group.rep.id,
-      name: group.rep.name,
-      summary: group.members.map((member) => `${member.file}: ${member.job}`).join(' | '),
-    }));
-    try {
-      const decision = await decide(describe(item), reps, cfg, {
-        ...deps,
-        buildBody: buildSameScreenBody,
-        buildHttpBody: buildSameScreenHttpBody,
-      });
-      const target =
-        decision && decision.chosen !== 'none_of_these' && decision.probability >= threshold
-          ? modelGroups.find((group) => group.rep.id === decision.chosen)
-          : null;
-      if (target) target.members.push(item);
-      else modelGroups.push({ rep: item, members: [item] });
-    } catch (err) {
-      errors.push(err.message);
-      modelGroups.push({ rep: item, members: [item] });
-    }
-  }
-
-  const merged = [
-    ...domGroups.map(({ capability, rule, ids, evidence }) => ({
-      capability,
-      ids,
-      rule,
-      evidence: evidence.map(({ file, rule: memberRule, provenance }) => ({ file, rule: memberRule, provenance })),
-    })),
-    ...modelGroups
-      .filter((group) => group.members.length > 1)
-      .map((group) => ({
-        capability: group.rep.job,
-        ids: group.members.map((member) => member.id),
-        rule: 'model',
-        evidence: [],
-      })),
-  ];
+  const { modelGroups, errors } = await groupByModel(remaining, { cfg, deps });
+  const merged = mergeGroups(domGroups, modelGroups);
   if (merged.length === 0 && errors.length > 0 && errors.length === remaining.length - 1) {
     return {
       groups: [],

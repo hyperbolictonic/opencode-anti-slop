@@ -19,9 +19,9 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
-import { gateArgs } from './cli.mjs';
+import { gateArgs, isMainModule } from './cli.mjs';
 import { claimsTouching, formatClaim, loadClaims } from './claims.mjs';
 import { armingSummary, classifyGate } from './arming.mjs';
 import { loadConfig } from './config.mjs';
@@ -54,10 +54,11 @@ const STAGED_EXCLUDE = /^scripts\/anti-slop\//;
 
 /** Files the pre-commit hook checks: staged code, excluding the vendored kit. */
 export function stagedFiles(root = process.cwd()) {
-  const out = gitIn(root, ['diff', '--cached', '--name-only', '--diff-filter=ACMR']) ?? '';
+  // -z: without it git quotes any non-ASCII path, which then matches no extension
+  // and is committed unchecked.
+  const out = gitIn(root, ['diff', '--cached', '--name-only', '-z', '--diff-filter=ACMR']) ?? '';
   return out
-    .split('\n')
-    .map((line) => line.trim())
+    .split('\0')
     .filter(Boolean)
     .filter((rel) => STAGED_CODE.test(rel) && !STAGED_EXCLUDE.test(rel));
 }
@@ -81,8 +82,8 @@ function runStaged(root, owner = null) {
   }
   for (const claim of claimsTouching(claims, files, owner)) console.log(formatClaim(claim));
   const steps = [
-    { label: 'modularity check on staged files', script: 'check-modularity.mjs', args: files, blocking: true },
-    { label: 'docs check on staged files', script: 'check-docs.mjs', args: files, blocking: true },
+    { label: 'modularity check on staged files', script: 'check-modularity.mjs', args: ['--staged', ...files], blocking: true },
+    { label: 'docs check on staged files', script: 'check-docs.mjs', args: ['--staged', ...files], blocking: true },
     { label: 'import-boundary report (non-blocking; cycles are tree-wide)', script: 'check-imports.mjs', args: ['--report-only', '--quiet'] },
     { label: 'surface gate (two entry points doing one job)', script: 'check-surfaces.mjs', args: ['--quiet'], blocking: true },
     { label: 'reuse trigger (advisory; new surfaces propose /reuse)', script: 'reuse-scope.mjs', args: ['--base', 'HEAD'] },
@@ -425,6 +426,4 @@ function main() {
   process.exit(executeGates(selected, hash, required, args));
 }
 
-const isMain =
-  process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
-if (isMain) main();
+if (isMainModule(import.meta.url)) main();

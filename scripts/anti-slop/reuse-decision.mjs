@@ -14,23 +14,41 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 
+import { askClaude, claudeModel, usesClaude } from './claude-decision.mjs';
 import { loadConfig } from './config.mjs';
+import { keyEnvFor } from './provider-credential.mjs';
+import { resolveCli } from './resolve-cli.mjs';
 
 const DEFAULT_DECISION_MODELS = ['jev-1.13-free', 'jev-1.16'];
 /** System One endpoint used when the OpenCode CLI is not available. */
 export const DEFAULT_ENDPOINT = 'https://opencode.ai/inference/go/systemone/v1/systemone';
-const DEFAULT_KEY_ENV = 'OPENCODE_API_KEY';
 
 /** Stable key for a decision: the job, every candidate's text and kind, the
  * model cascade and the endpoint. A doc edit, a new entry or a different model
- * invalidates it; asking the same question twice does not. */
-export function decisionKey(job, candidates, cfg = {}, models = []) {
+ * invalidates it; asking the same question twice does not. Claude also reads the
+ * candidates' code, so there a code edit asks again. */
+export function decisionKey(job, candidates, cfg = {}, models = [], excerpt = () => '') {
   const hash = createHash('sha256');
-  hash.update(`models:${models.join(',')}\nendpoint:${cfg.endpoint ?? DEFAULT_ENDPOINT}\njob:${job}\n`);
+  const claude = usesClaude(cfg);
+  const via = claude ? `provider:${cfg.decision.provider}` : `endpoint:${cfg.endpoint ?? DEFAULT_ENDPOINT}`;
+  hash.update(`models:${models.join(',')}\n${via}\njob:${job}\n`);
   for (const entry of candidates) {
     hash.update(`${entry.id}\u0000${entry.kind ?? ''}\u0000${entry.summary ?? ''}\n`);
+    if (claude) hash.update(`${excerpt(entry)}\u0000`);
   }
   return hash.digest('hex').slice(0, 32);
+}
+
+/** The models a decision will try: an explicit choice, then the configured provider's, then the free-first cascade. */
+function modelsFor(cfg, deps) {
+  if (deps.models) return deps.models;
+  if (usesClaude(cfg)) return [claudeModel(cfg)];
+  return Array.isArray(cfg.decisionModels) && cfg.decisionModels.length ? cfg.decisionModels : DEFAULT_DECISION_MODELS;
+}
+
+/** Which candidate does the job, from whichever provider `reuse.decision` names; the OpenCode cascade when it names none. */
+export function askReuse(job, candidates, cfg = {}, deps = {}) {
+  return usesClaude(cfg) ? askClaude(job, candidates, cfg, deps) : askDecision(job, candidates, cfg, deps);
 }
 
 /**
@@ -40,37 +58,35 @@ export function decisionKey(job, candidates, cfg = {}, models = []) {
  * the answer is already in memory.
  */
 export async function cachedDecision(job, candidates, cfg = {}, deps = {}) {
-  const models =
-    deps.models ?? (Array.isArray(cfg.decisionModels) && cfg.decisionModels.length
-      ? cfg.decisionModels
-      : DEFAULT_DECISION_MODELS);
-  const cacheDir = deps.cacheDir ?? path.join('.anti-slop', 'decisions');
-  const key = decisionKey(job, candidates, cfg, models);
-  const file = path.join(cacheDir, `${key}.json`);
+  const models = modelsFor(cfg, deps);
+  const key = decisionKey(job, candidates, cfg, models, deps.excerpt);
+  const ask = deps.ask ?? askReuse;
+  const { answer, cached } = await cachedAnswer(key, () => ask(job, candidates, cfg, { ...deps, models }), deps);
+  return { ...answer, cached };
+}
 
-  if (!deps.fresh && existsSync(file)) {
+/** A model's answer from disk when `key` matches, else a fresh one, kept for next time. */
+export async function cachedAnswer(key, ask, { cacheDir = path.join('.anti-slop', 'decisions'), fresh = false } = {}) {
+  const file = path.join(cacheDir, `${key}.json`);
+  if (!fresh && existsSync(file)) {
     try {
       const data = JSON.parse(readFileSync(file, 'utf8'));
       if (data.key === key && data.decision && typeof data.decision === 'object') {
-        return { ...data.decision, cached: true };
+        return { answer: data.decision, cached: true };
       }
     } catch {
       /* fall through to a fresh ask */
     }
   }
-
-  const ask = deps.ask ?? askDecision;
-  const decision = await ask(job, candidates, cfg, { ...deps, models });
+  const answer = await ask();
   try {
     mkdirSync(cacheDir, { recursive: true });
-    writeFileSync(file, JSON.stringify({ key, decision, at: new Date().toISOString() }));
+    writeFileSync(file, JSON.stringify({ key, decision: answer, at: new Date().toISOString() }));
   } catch {
     /* read-only checkout: the answer still stands */
   }
-  return { ...decision, cached: false };
+  return { answer, cached: false };
 }
-
-
 
 /**
  * Reuse config with the local override merged in. `anti-slop.local.json` is for
@@ -94,32 +110,7 @@ export function loadReuseConfig(cwd = process.cwd()) {
 
 /** Resolve a runnable `opencode` (Node cannot spawn the Windows .cmd shims). */
 export function resolveOpencode() {
-  const probe = (cmd, prefix = []) => {
-    const r = spawnSync(cmd, [...prefix, '--version'], { encoding: 'utf8', timeout: 15000 });
-    return !r.error && r.status === 0 ? { cmd, prefix } : null;
-  };
-  if (process.env.OPENCODE_BIN) {
-    const hit = probe(process.env.OPENCODE_BIN);
-    if (hit) return hit;
-  }
-  if (process.platform === 'win32') {
-    const where = spawnSync('where.exe', ['opencode.cmd'], { encoding: 'utf8' });
-    for (const shim of (where.stdout ?? '').split(/\r?\n/).filter(Boolean)) {
-      let text;
-      try {
-        text = readFileSync(shim, 'utf8');
-      } catch {
-        continue;
-      }
-      const target = text.match(/"([^"]+\.(?:exe|js|mjs|cjs))"/i)?.[1];
-      if (!target) continue;
-      // pnpm/npm shims point at a path relative to the shim: `%~dp0\..\...`.
-      const resolved = target.replace(/%~dp0/gi, `${path.dirname(shim)}${path.sep}`);
-      const hit = /\.exe$/i.test(resolved) ? probe(resolved) : probe(process.execPath, [resolved]);
-      if (hit) return hit;
-    }
-  }
-  return probe('opencode');
+  return resolveCli('opencode', process.env.OPENCODE_BIN);
 }
 
 /** One System One choice over the candidates, plus an explicit "none". */
@@ -252,10 +243,7 @@ export async function askHttp(body, { endpoint, key, timeout = 30000 } = {}) {
  * question while keeping the model cascade and both adapters.
  */
 export async function askDecision(job, candidates, cfg = {}, deps = {}) {
-  const models =
-    deps.models ?? (Array.isArray(cfg.decisionModels) && cfg.decisionModels.length
-      ? cfg.decisionModels
-      : DEFAULT_DECISION_MODELS);
+  const models = modelsFor(cfg, deps);
   const runner = 'runner' in deps ? deps.runner : resolveOpencode();
   const key = 'key' in deps ? deps.key : readKey(cfg);
   const cli = deps.cli ?? askOpencode;
@@ -286,12 +274,13 @@ export async function askDecision(job, candidates, cfg = {}, deps = {}) {
     errors.length
       ? errors.join(' | ')
       : 'no decision provider: opencode CLI not found or not signed in ' +
-          '(`opencode auth login` - no API key is needed when signed in), and no apiKeyEnv/key is set',
+          '(`opencode auth login` - no API key is needed when signed in), and no apiKeyEnv/key is set. ' +
+          'To use Claude instead: node scripts/anti-slop/setup-decision.mjs',
   );
 }
 
-/** The direct key from the environment or the local override, never printed. */
+/** The direct key from the environment or the local override, never printed. OPENCODE_API_KEY is assumed only for OpenCode's own endpoint. */
 export function readKey(cfg = {}) {
-  const envName = cfg.apiKeyEnv ?? DEFAULT_KEY_ENV;
-  return process.env[envName] || cfg.apiKey || '';
+  const envName = keyEnvFor(cfg.endpoint ?? DEFAULT_ENDPOINT, cfg.apiKeyEnv);
+  return (envName && process.env[envName]) || cfg.apiKey || '';
 }

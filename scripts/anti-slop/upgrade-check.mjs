@@ -19,10 +19,12 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { isMainModule } from './cli.mjs';
+import { locateHooks } from './git-hooks.mjs';
 import { extraGates } from './run-gates.mjs';
 import { buildRegistry } from './reuse-registry.mjs';
-import { opencodeSessionKey, EMBEDDING_DEFAULTS } from './embeddings.mjs';
+import { credentialAdvice, opencodeSessionKey, EMBEDDING_DEFAULTS } from './embeddings.mjs';
+import { isLoopbackEndpoint, isOpencodeEndpoint, keyEnvFor } from './provider-credential.mjs';
 
 const MARKER = path.join('scripts', 'anti-slop', 'kit-version.json');
 
@@ -232,9 +234,7 @@ export function doctorState({ kit, formatted, formatter, hooks, workflows, reuse
     warnings.push('hooks are not installed in this checkout: node scripts/anti-slop/install-hooks.mjs');
   }
   if (reuse.configured && !reuse.credential) {
-    warnings.push(
-      'semantic reuse has no embedding credential: run `opencode auth login`, set OPENCODE_API_KEY, or reuse.embedding.apiKey in anti-slop.local.json',
-    );
+    warnings.push(`semantic reuse has no embedding credential. ${reuse.credentialAdvice ?? credentialAdvice()}`);
   }
   return { defects, warnings };
 }
@@ -258,8 +258,11 @@ function hookVersion(text) {
 /** The first embedding credential the client would use, or null. Never returns the value. */
 function credentialSource(embedding) {
   if (typeof embedding.apiKey === 'string' && embedding.apiKey.length > 0) return 'anti-slop.local.json';
-  const envName = embedding.apiKeyEnv ?? EMBEDDING_DEFAULTS.apiKeyEnv;
+  const endpoint = embedding.endpoint ?? EMBEDDING_DEFAULTS.endpoint;
+  const envName = keyEnvFor(endpoint, embedding.apiKeyEnv);
   if (envName && process.env[envName]) return 'env';
+  if (isLoopbackEndpoint(endpoint)) return 'local server';
+  if (embedding.useSession === false || !isOpencodeEndpoint(endpoint)) return null;
   return opencodeSessionKey() ? 'opencode session' : null;
 }
 
@@ -336,6 +339,7 @@ export function doctorFacts(root = process.cwd()) {
   const formatterScoped = Boolean(formatterConfig &&
     (formatterConfig.files || formatterConfig.include || formatterConfig.overrides));
 
+  const { dir: hooksDir } = locateHooks(root);
   return {
     kit: { manifest: hasManifest, total: files.length, missing: files.filter((rel) => !existsSync(at(rel))) },
     formatter: { configured: formatter, scoped: formatterScoped },
@@ -347,8 +351,8 @@ export function doctorFacts(root = process.cwd()) {
         })
       : [],
     hooks: {
-      preCommit: hookVersion(read(at(path.join('.git', 'hooks', 'pre-commit')))),
-      prePush: hookVersion(read(at(path.join('.git', 'hooks', 'pre-push')))),
+      preCommit: hookVersion(read(path.join(hooksDir, 'pre-commit'))),
+      prePush: hookVersion(read(path.join(hooksDir, 'pre-push'))),
     },
     workflows,
     reuse: {
@@ -357,6 +361,7 @@ export function doctorFacts(root = process.cwd()) {
       semantic: semantic.state,
       semanticReason: semantic.reason,
       credential: credentialSource(embedding),
+      credentialAdvice: credentialAdvice(embedding),
       src: reuseSrc,
       entries: reuseEntries,
     },
@@ -431,8 +436,9 @@ function main() {
   const installed = existsSync(marker) ? JSON.parse(read(marker) || '{}').version ?? null : null;
   const latest = cachedLatest({ offline, fresh });
   const agents = read(path.resolve('AGENTS.md'));
-  const preCommit = read(path.resolve('.git', 'hooks', 'pre-commit'));
-  const prePush = read(path.resolve('.git', 'hooks', 'pre-push'));
+  const { dir: hooksDir } = locateHooks();
+  const preCommit = read(path.join(hooksDir, 'pre-commit'));
+  const prePush = read(path.join(hooksDir, 'pre-push'));
 
   const state = upgradeState({
     installed,
@@ -473,6 +479,4 @@ function main() {
   process.exit(strict && verdict?.defects.length ? 1 : 0);
 }
 
-const isMain =
-  process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
-if (isMain) main();
+if (isMainModule(import.meta.url)) main();

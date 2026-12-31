@@ -15,6 +15,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const HOOKS = fileURLToPath(new URL('./install-hooks.mjs', import.meta.url));
+const ADVISOR = fileURLToPath(new URL('./upgrade-check.mjs', import.meta.url));
 const SIGNATURE = 'installed by scripts/anti-slop/install-hooks.mjs';
 
 /** A repo-shaped dir: install-hooks only needs a .git directory to exist. */
@@ -213,6 +214,62 @@ test('hooks: pre-push nudges for review only when review-scope says it is needed
     const quietOut = `${quiet.stdout}\n${quiet.stderr}`;
     assert.equal(quiet.status, 0, quietOut);
     assert.doesNotMatch(quietOut, /nudge: run \/review/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+/** A real repository with one commit, plus a git runner bound to it. */
+function gitRepo() {
+  const dir = mkdtempSync(path.join(tmpdir(), 'antislop-hooks-git-'));
+  const git = (...args) => {
+    const result = spawnSync('git', ['-c', 'user.email=t@example.com', '-c', 'user.name=T', ...args], {
+      cwd: dir,
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  };
+  git('init', '-q');
+  git('commit', '-q', '--allow-empty', '-m', 'base');
+  return { dir, git };
+}
+
+test('hooks: installing from a linked worktree writes the hooks git runs there', () => {
+  const { dir, git } = gitRepo();
+  const tree = `${dir}-topic`;
+  try {
+    git('worktree', 'add', '-q', tree, '-b', 'topic');
+    const result = run(tree);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(readFileSync(hook(dir, 'pre-commit'), 'utf8'), /run-gates\.mjs --staged/);
+    assert.match(result.stdout, /shared by every worktree/);
+
+    // The upgrade advisor must look in the same place, or it reports them missing.
+    const advisor = spawnSync(process.execPath, [ADVISOR, '--offline'], { cwd: tree, encoding: 'utf8' });
+    assert.match(advisor.stdout, /\[upgrade\] installed/);
+    assert.doesNotMatch(`${advisor.stdout}${advisor.stderr}`, /pre-(commit|push) hook/);
+  } finally {
+    rmSync(tree, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('hooks: core.hooksPath elsewhere fails loudly instead of writing hooks git ignores', () => {
+  const { dir, git } = gitRepo();
+  try {
+    git('config', 'core.hooksPath', '.husky/_');
+    for (const args of [[], ['--force']]) {
+      const result = run(dir, args);
+      assert.equal(result.status, 1, result.stdout);
+      assert.match(result.stderr, /core\.hooksPath/);
+      assert.match(result.stderr, /run-gates\.mjs --staged/, 'the message must name the line to add');
+      assert.equal(existsSync(hook(dir, 'pre-commit')), false);
+      assert.equal(existsSync(path.join(dir, '.husky', '_', 'pre-commit')), false);
+    }
+    // Pointing at the default directory is not a hook manager.
+    git('config', 'core.hooksPath', path.join(dir, '.git', 'hooks'));
+    assert.equal(run(dir).status, 0);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

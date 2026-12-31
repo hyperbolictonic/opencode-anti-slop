@@ -16,7 +16,7 @@ Collect what the reviewer needs and pass it in the prompt:
 
 1. The base ref, and `git diff --stat <base>...HEAD`.
 2. One or two sentences on what the change is meant to do.
-3. The gate output (`npm run gates` or the repo's equivalent).
+3. The gate output (`node scripts/anti-slop/run-gates.mjs`).
 4. The reuse trigger output (`node scripts/anti-slop/reuse-scope.mjs --base <base>`).
    If it says `[reuse] needed`, the reviewer must treat an unjustified second
    entry point as a finding, not a style note.

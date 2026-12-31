@@ -29,11 +29,10 @@
  * Config: anti-slop.config.json "surfaces" section (src, reportPath).
  */
 
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 
-import { gateArgs, outputMode } from './cli.mjs';
+import { gateArgs, outputMode, isMainModule, RATCHET_FLAGS } from './cli.mjs';
 import { loadConfig } from './config.mjs';
 import { baselineGate, validateBaselineArgs } from './baseline.mjs';
 import { capRows, printHidden } from './gate-report.mjs';
@@ -43,7 +42,7 @@ import { collectCandidates, printCandidates } from './surface-candidates.mjs';
 import { classifyCandidates } from './surface-classify.mjs';
 import { printGroups, suggestGroups } from './surface-groups.mjs';
 import { loadReuseConfig } from './reuse-decision.mjs';
-import { reportArming } from './arming.mjs';
+import { reportArming, scanRootOrInert } from './arming.mjs';
 import { checkCatalog, guardEmptyWrite } from './catalog-doc.mjs';
 
 /** Surface records and catalog collection, re-exported so the gate stays the entry point. */
@@ -213,19 +212,13 @@ function parseArgs(cfg) {
       '--write': 'flag',
       '--check': 'flag',
       '--find': 'string',
-      '--report-only': 'flag',
       '--quiet': 'flag',
       '--candidates': 'flag',
       '--classify': 'flag',
       '--same-job': 'flag',
       '--all': 'flag',
       '--refresh': 'flag',
-      '--baseline': 'string',
-      '--update-baseline': 'flag',
-  '--dry-run': 'flag',
-  '--force': 'flag',
-      '--summary': 'flag',
-      '--no-summary': 'flag',
+      ...RATCHET_FLAGS,
     },
     defaults: { src: cfg.src ?? 'src' },
   });
@@ -337,12 +330,10 @@ async function main() {
   // `--summary` changes rendering only: same scan, same exit code, same arming.
   const mode = outputMode(args, config);
 
-  const srcAbs = path.resolve(args.src);
-  if (!existsSync(srcAbs)) {
-    reportArming({ state: 'inert', reason: 'no-sources', scanned: 0 });
-    console.log(`[inert] no sources under ${args.src} - the surface gate cannot fail here.`);
-    process.exit(0);
-  }
+  const srcAbs = scanRootOrInert(
+    args.src,
+    `[inert] no sources under ${args.src} - the surface gate cannot fail here.`,
+  );
 
   const { surfaces, primitives, missing, scanned } = collectSurfaces(srcAbs);
 
@@ -393,6 +384,4 @@ async function main() {
   process.exit(args.reportOnly ? 0 : 1);
 }
 
-const isMain =
-  process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
-if (isMain) await main();
+if (isMainModule(import.meta.url)) await main();

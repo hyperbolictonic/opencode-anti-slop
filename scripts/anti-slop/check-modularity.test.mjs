@@ -193,3 +193,31 @@ test('modularity: a baseline-accepted run still reports arming (#94)', () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+/** One-file fixture; returns the gate result for `src/<name>`. */
+function gateOn(name, source) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'antislop-hole-'));
+  try {
+    mkdirSync(path.join(dir, 'src'), { recursive: true });
+    writeFileSync(path.join(dir, 'src', name), source);
+    return run(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('modularity: an oversized function is measured whatever its copy, regexes or brace style', () => {
+  const body = Array.from({ length: 100 }, (_, i) => `  const v${i} = ${i};`).join('\n');
+  const rows = Array.from({ length: 100 }, (_, i) => `      <Row id={${i}} />`).join('\n');
+  const cases = {
+    'apostrophe.tsx': `export function Page() {\n  return (\n    <div>\n      <p>You don't have any</p>\n${rows}\n    </div>\n  );\n}\n`,
+    'regex.ts': `const q = /['"]/;\nfunction f(a: number) {\n${body}\n}\n`,
+    'allman.ts': `function f(a: number)\n{\n${body}\n}\n`,
+    'object-return.ts': `function f(a: number): {\n  x: number;\n} {\n${body}\n}\n`,
+  };
+  for (const [name, source] of Object.entries(cases)) {
+    const r = gateOn(name, source);
+    assert.equal(r.status, 1, `${name} passed the gate:\n${r.stdout}`);
+    assert.match(r.stdout, /\[function\]/, name);
+  }
+});

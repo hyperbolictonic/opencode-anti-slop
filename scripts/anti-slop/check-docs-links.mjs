@@ -22,8 +22,7 @@ import {
   readdirSync, readFileSync, existsSync, statSync,
 } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { gateArgs, outputMode } from './cli.mjs';
+import { gateArgs, outputMode, isMainModule } from './cli.mjs';
 import { loadConfig } from './config.mjs';
 import { reportArming } from './arming.mjs';
 import { capRows, printHidden, firstPerKey } from './gate-report.mjs';
@@ -210,6 +209,4 @@ console.log(`[ok] Docs link check passed (${files.length} markdown file(s), no l
   process.exit(1);
 }
 
-const isMain =
-  process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
-if (isMain) main();
+if (isMainModule(import.meta.url)) main();

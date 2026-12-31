@@ -1,6 +1,6 @@
 {
   "repo": "hyperbolictonic/hypagon",
-  "commit": "4dbfd4a",
+  "commit": "4afb61f",
   "src": "src",
   "note": "46 jobs in user terms with the entry that should win. Batch 1 (10) was chosen from the live registry and is largely phrased from each entry's own summary or a commit subject. Batches 2 (12) and 3 (12) were written independently of the summaries. Batch 4 (12) applies the #63 rule: when the job names a user-facing screen or flow, the surface is an acceptable ALSO and the helper stays PRIMARY. Held-out results: strict batches 2+3 (24) lexical 5/24, semantic 8/24, embeddings 11/24, union 15/24; batch 4 alone (12, surface rule) lexical 0/12, semantic 3/12, embeddings 1/12, hybrid 3/12, union 6/12. Report batch 4 separately from the strict set; do not tune on either.",
   "jobs": [

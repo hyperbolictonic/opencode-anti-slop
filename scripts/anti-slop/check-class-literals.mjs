@@ -21,15 +21,13 @@
  *         allow globs).
  */
 
-import { existsSync, readFileSync } from 'node:fs';
-import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { readFileSync } from 'node:fs';
 
 import { walk } from './lib.mjs';
-import { gateArgs, applyIgnorePaths, outputMode } from './cli.mjs';
+import { gateArgs, applyIgnorePaths, outputMode, isMainModule, RATCHET_FLAGS } from './cli.mjs';
 import { loadConfig } from './config.mjs';
 import { baselineGate, validateBaselineArgs } from './baseline.mjs';
-import { reportArming } from './arming.mjs';
+import { judgedArming, reportArming, scanRootOrInert } from './arming.mjs';
 import { capRows, printHidden } from './gate-report.mjs';
 
 /** Extensions that can carry JSX className literals. */
@@ -67,89 +65,36 @@ export function extractClassLiterals(source) {
   return found;
 }
 
-function main() {
-  const config = loadConfig();
-  const cfg = config.classLiterals ?? {};
-  const { args } = gateArgs({
-    argv: process.argv.slice(2),
-    usage:
-      'Usage: node check-class-literals.mjs [--src src] [--min-occurrences 4] [--report-only] [--baseline file] [--update-baseline] [--summary] [--no-summary]\n' +
-      'Config: anti-slop.config.json "classLiterals" section (src, minOccurrences, allow globs).\n' +
-      'Flags normalised className literals repeated across components - the design-system drift the clone detector cannot see.\n' +
-      'With a baseline file (default anti-slop.baseline.json) the gate fails only on NEW repetition.',
-    spec: {
-      '--src': 'string',
-      '--min-occurrences': 'number',
-      '--report-only': 'flag',
-      '--baseline': 'string',
-      '--update-baseline': 'flag',
-  '--dry-run': 'flag',
-  '--force': 'flag',
-      '--summary': 'flag',
-      '--no-summary': 'flag',
-    },
-    defaults: {
-      src: cfg.src ?? 'src',
-      minOccurrences: cfg.minOccurrences ?? 4,
-    },
-  });
-  validateBaselineArgs(args);
-  // `--summary` changes rendering only: same scan, same exit code, same arming.
-  const mode = outputMode(args, config);
+const USAGE =
+  'Usage: node check-class-literals.mjs [--src src] [--min-occurrences 4] [--report-only] [--baseline file] [--update-baseline] [--summary] [--no-summary]\n' +
+  'Config: anti-slop.config.json "classLiterals" section (src, minOccurrences, allow globs).\n' +
+  'Flags normalised className literals repeated across components - the design-system drift the clone detector cannot see.\n' +
+  'With a baseline file (default anti-slop.baseline.json) the gate fails only on NEW repetition.';
 
-  const allow = Array.isArray(cfg.allow) ? cfg.allow : [];
-  const srcAbs = path.resolve(args.src);
-  if (!existsSync(srcAbs)) {
-    reportArming({ state: 'inert', reason: 'no-jsx', scanned: 0 });
-    console.log(
-      `[inert] no JSX sources under ${args.src} - the class-literal gate cannot fail here.\n` +
-      '    Point classLiterals.src at your components directory to enable it.',
-    );
-    process.exit(0);
-  }
-  const scanned = applyIgnorePaths(
-    walk(srcAbs, srcAbs, { extensions: JSX_EXT }),
-    allow,
-    { label: 'classLiterals.allow', src: args.src },
-  );
+const FLAGS = {
+  '--src': 'string',
+  '--min-occurrences': 'number',
+  ...RATCHET_FLAGS,
+};
 
+function collectOccurrences(files) {
   /** normalised literal -> occurrences [{ rel, line }] */
   const occurrences = new Map();
-  for (const file of scanned) {
+  for (const file of files) {
     for (const hit of extractClassLiterals(readFileSync(file.full, 'utf8'))) {
       if (!occurrences.has(hit.value)) occurrences.set(hit.value, []);
       occurrences.get(hit.value).push({ rel: file.rel, line: hit.line });
     }
   }
+  return occurrences;
+}
 
-  const flagged = [...occurrences.entries()]
-    .filter(([, hits]) => hits.length >= args.minOccurrences)
-    .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
-
-  // Reported once, before the findings branch and the baseline exit: findings
-  // that a baseline accepts still mean the gate scanned and judged (#96).
-  reportArming(
-    scanned.length === 0
-      ? { state: 'inert', reason: 'no-jsx-files', scanned: 0 }
-      : args.reportOnly
-        ? { state: 'report-only', reason: 'flag', scanned: scanned.length }
-        : { state: 'armed', scanned: scanned.length },
-  );
-
-  if (flagged.length === 0) {
-    console.log(
-      `[ok] No className literal repeats ${args.minOccurrences}+ times ` +
-      `(${scanned.length} file(s), ${occurrences.size} distinct literal(s)).`,
-    );
-    process.exit(0);
-  }
-
-  const current = Object.fromEntries(flagged.map(([value, hits]) => [value, hits.length]));
+function printFlagged(flagged, { minOccurrences, scannedCount, mode }) {
   const total = flagged.reduce((n, [, hits]) => n + hits.length, 0);
 
   console.log(
-    `${flagged.length} className literal(s) repeated ${args.minOccurrences}+ times ` +
-    `(${total} occurrence(s) across ${scanned.length} file(s)):\n`,
+    `${flagged.length} className literal(s) repeated ${minOccurrences}+ times ` +
+    `(${total} occurrence(s) across ${scannedCount} file(s)):\n`,
   );
   const { shown, hidden } = capRows(flagged, mode);
   for (const [value, hits] of shown) {
@@ -162,6 +107,60 @@ function main() {
     '\n  Hint: use the existing component/utility or extract one; a repeated literal is\n' +
     '  the layout skeleton re-spelled. See the layout-composition skill.',
   );
+}
+
+function main() {
+  const config = loadConfig();
+  const cfg = config.classLiterals ?? {};
+  const { args } = gateArgs({
+    argv: process.argv.slice(2),
+    usage: USAGE,
+    spec: FLAGS,
+    defaults: {
+      src: cfg.src ?? 'src',
+      minOccurrences: cfg.minOccurrences ?? 4,
+    },
+  });
+  validateBaselineArgs(args);
+  // `--summary` changes rendering only: same scan, same exit code, same arming.
+  const mode = outputMode(args, config);
+
+  const allow = Array.isArray(cfg.allow) ? cfg.allow : [];
+  const srcAbs = scanRootOrInert(
+    args.src,
+    `[inert] no JSX sources under ${args.src} - the class-literal gate cannot fail here.\n` +
+    '    Point classLiterals.src at your components directory to enable it.',
+    'no-jsx',
+  );
+  const scanned = applyIgnorePaths(
+    walk(srcAbs, srcAbs, { extensions: JSX_EXT }),
+    allow,
+    { label: 'classLiterals.allow', src: args.src },
+  );
+
+  const occurrences = collectOccurrences(scanned);
+  const flagged = [...occurrences.entries()]
+    .filter(([, hits]) => hits.length >= args.minOccurrences)
+    .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+
+  // Reported once, before the findings branch and the baseline exit: findings
+  // that a baseline accepts still mean the gate scanned and judged (#96).
+  reportArming(
+    scanned.length === 0
+      ? { state: 'inert', reason: 'no-jsx-files', scanned: 0 }
+      : judgedArming(args, scanned.length),
+  );
+
+  if (flagged.length === 0) {
+    console.log(
+      `[ok] No className literal repeats ${args.minOccurrences}+ times ` +
+      `(${scanned.length} file(s), ${occurrences.size} distinct literal(s)).`,
+    );
+    process.exit(0);
+  }
+
+  const current = Object.fromEntries(flagged.map(([value, hits]) => [value, hits.length]));
+  printFlagged(flagged, { minOccurrences: args.minOccurrences, scannedCount: scanned.length, mode });
 
   if (args.reportOnly) process.exit(0);
 
@@ -184,6 +183,4 @@ function main() {
   process.exit(1);
 }
 
-const isMain =
-  process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
-if (isMain) main();
+if (isMainModule(import.meta.url)) main();

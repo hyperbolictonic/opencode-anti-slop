@@ -25,7 +25,7 @@
  */
 
 import { RULES, detect } from './react-churn.mjs';
-import { isMainModule } from './rule-config.mjs';
+import { isMainModule } from './cli.mjs';
 import { runRuleGate } from './rule-gate.mjs';
 
 const RULE_WIDTH = Math.max(22, ...RULES.map((rule) => rule.id.length));

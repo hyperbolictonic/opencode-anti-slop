@@ -8,8 +8,10 @@
  * Zero dependencies. Never imports install.mjs; the caller owns the file writes.
  */
 
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+
+import { hashOf, writeManifest } from './install-kit-files.mjs';
 
 /** The on-call reviewer's file name. Never installed unless asked for. */
 export const GOAT_AGENT = 'goat-code-reviewer.md';
@@ -94,4 +96,53 @@ export function modelText(text, model) {
   return /^model:/m.test(text)
     ? text.replace(/^model:.*$/m, `model: ${model}`)
     : text.replace(/^---\r?\n/, (match) => `${match}model: ${model}\n`);
+}
+
+/** Pin the chosen models in the installed OpenCode reviewers, and say how to invoke them. */
+export function pinReviewers({ target, result, wantReviewer, chosenModel, goatModel }) {
+  // A pinned reviewer model is a local choice, not a kit edit: record the hash of
+  // the file as installed so the next upgrade does not report it as edited.
+  const reviewerEntry = result.entries.find((entry) => entry.rel === '.opencode/agents/code-reviewer.md');
+  const reviewerKept = reviewerEntry && (reviewerEntry.action === 'keep' || reviewerEntry.action === 'conflict');
+  if (reviewerKept) {
+    // The repo owns this file now; editing it here would undo the edit the
+    // upgrade just protected. Say so instead.
+    console.log('[note] code-reviewer.md kept your local edits; --review-model not applied — set "model:" yourself if needed.');
+  } else if (wantReviewer && chosenModel) {
+    const reviewerFile = path.join(target, '.opencode', 'agents', 'code-reviewer.md');
+    if (existsSync(reviewerFile)) {
+      const text = readFileSync(reviewerFile, 'utf8');
+      const withModel = modelText(text, chosenModel);
+      writeFileSync(reviewerFile, withModel);
+      result.manifest.files['.opencode/agents/code-reviewer.md'] = hashOf(reviewerFile);
+      writeManifest(target, result.manifest);
+      console.log(`[ok] code-reviewer installed (model: ${chosenModel})`);
+    }
+  } else if (wantReviewer) {
+    console.log('[ok] code-reviewer installed (model: inherited from the session)');
+    console.log('    Invoke it deliberately with /review — it costs tokens only when used.');
+  } else {
+    console.log('[skip] optional code reviewer — review.enabled will be false in the starter config');
+  }
+
+  // The on-call reviewer: installed only when asked for, and pinned to the model
+  // the user chose. It runs when invoked, never on a schedule.
+  const goatEntry = result.entries.find((entry) => entry.rel === '.opencode/agents/goat-code-reviewer.md');
+  if (goatModel && goatEntry) {
+    const goatFile = path.join(target, '.opencode', 'agents', 'goat-code-reviewer.md');
+    const kept = goatEntry.action === 'keep' || goatEntry.action === 'conflict';
+    if (kept) {
+      console.log('[note] goat-code-reviewer.md kept your local edits; the model was not changed.');
+    } else if (goatModel !== 'inherit' && existsSync(goatFile)) {
+      const text = readFileSync(goatFile, 'utf8');
+      const withModel = modelText(text, goatModel);
+      writeFileSync(goatFile, withModel);
+      result.manifest.files['.opencode/agents/goat-code-reviewer.md'] = hashOf(goatFile);
+      writeManifest(target, result.manifest);
+      console.log(`[ok] goat-code-reviewer installed (model: ${goatModel}) - on call, costs tokens only when invoked.`);
+    } else {
+      console.log('[ok] goat-code-reviewer installed (model: inherited from the session) - on call.');
+    }
+    console.log('    Invoke it deliberately: @goat-code-reviewer review the diff against <base>.');
+  }
 }

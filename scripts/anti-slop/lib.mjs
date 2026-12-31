@@ -8,6 +8,7 @@
 
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
+import { nonCodeSpans } from './source-lexer.mjs';
 
 /** Directories never scanned by the gates (deps, build output, tests, tooling). */
 export const EXCLUDE_DIRS = new Set([
@@ -64,6 +65,8 @@ export function walk(dir, base, opts = {}) {
   return files;
 }
 
+const newlinesIn = (text) => text.replace(/[^\n]/g, '');
+
 /**
  * Comment/string handling shared by both strippers below. Newlines (including
  * those inside strings) are preserved, so line numbers computed on the output
@@ -71,51 +74,18 @@ export function walk(dir, base, opts = {}) {
  */
 function stripSource(src, blankStrings) {
   let out = '';
-  let i = 0;
-  const n = src.length;
-  while (i < n) {
-    const c = src[i];
-    const next = src[i + 1];
-    if (c === '/' && next === '/') {
-      while (i < n && src[i] !== '\n') i++;
-    } else if (c === '/' && next === '*') {
-      i += 2;
-      while (i < n && !(src[i] === '*' && src[i + 1] === '/')) {
-        if (src[i] === '\n') out += '\n';
-        i++;
-      }
-      i += 2;
-    } else if (c === '"' || c === "'" || c === '`') {
-      const quote = c;
-      i++;
-      if (blankStrings) {
-        while (i < n && src[i] !== quote) {
-          if (src[i] === '\\') i++;
-          if (src[i] === '\n') out += '\n';
-          i++;
-        }
-        i++; // closing quote
-        out += '""';
-      } else {
-        out += quote;
-        while (i < n && src[i] !== quote) {
-          if (src[i] === '\\' && i + 1 < n) {
-            out += src[i] + src[i + 1];
-            i += 2;
-            continue;
-          }
-          out += src[i];
-          i++;
-        }
-        out += quote;
-        i++; // closing quote
-      }
-    } else {
-      out += c;
-      i++;
-    }
+  let at = 0;
+  for (const { kind, start, end } of nonCodeSpans(src)) {
+    const text = src.slice(start, end);
+    out += src.slice(at, start);
+    if (kind === 'comment') out += newlinesIn(text);
+    else if (!blankStrings) out += text;
+    // JSX copy keeps its words (they are tokens to the clone detector); only
+    // the quotes go, because a consumer would read them as string delimiters.
+    else out += kind === 'text' ? text.replace(/['"`]/g, ' ') : `${newlinesIn(text)}""`;
+    at = end;
   }
-  return out;
+  return out + src.slice(at);
 }
 
 /**
@@ -226,6 +196,30 @@ export function isControlFlow(stripped, openBraceIdx) {
   return CONTROL_KEYWORDS.has(stripped.slice(k + 1, end + 1));
 }
 
+/** How far back a signature may start; long object return types need the room. */
+const SIGNATURE_WINDOW = 4000;
+
+/**
+ * True when `text` ends in `): ReturnType`, reading bracketed groups as units so
+ * `): Promise<{ ... }>` counts at any length. Outside a group the type must stay
+ * on one line, or semicolon-free code above would leak in.
+ */
+function endsInReturnType(text) {
+  let depth = 0;
+  for (let i = text.length - 1; i >= 0; i--) {
+    const c = text[i];
+    if (c === '>' && text[i - 1] === '=') i--;
+    else if ('}])>'.includes(c)) depth++;
+    else if ('{[(<'.includes(c)) {
+      if (depth-- === 0) return false;
+    } else if (depth === 0) {
+      if (c === ':') return text.slice(0, i).trimEnd().endsWith(')');
+      if (!/[\w$.|&" \t]/.test(c)) return false;
+    }
+  }
+  return false;
+}
+
 /**
  * True when the `{` at openBraceIdx opens a function/method body rather than a
  * class, object literal, or control block. Covers:
@@ -240,18 +234,24 @@ export function isControlFlow(stripped, openBraceIdx) {
  *
  * The signature head is the text since the last newline: semicolon-free code
  * otherwise lets a previous statement's `)` leak into the window and turns
- * every `const x: Config = {` into a phantom 100-line "function".
+ * every `const x: Config = {` into a phantom 100-line "function". Two shapes
+ * need more than that line and get their own strict checks: a brace on its own
+ * line, and a return type that itself contains a multi-line `{ ... }`.
  */
 export function isFunctionBody(stripped, openBraceIdx) {
-  const window = stripped.slice(Math.max(0, openBraceIdx - 400), openBraceIdx);
-  const head = window.slice(window.lastIndexOf('\n') + 1).trimEnd();
+  const before = stripped.slice(Math.max(0, openBraceIdx - SIGNATURE_WINDOW), openBraceIdx);
+  const ownLine = /\n[^\S\n]*$/.test(before);
+  const signature = before.trimEnd();
+  const head = signature.slice(signature.lastIndexOf('\n') + 1);
   if (head.endsWith('=>')) return true;
 
   // A function body follows its parameter list (possibly via a return type);
   // it never follows an operator or an opening bracket.
   const lastChar = head[head.length - 1];
   if (lastChar && '=(:,[?!&|+-*/%'.includes(lastChar)) return false;
-  if (!head.includes(')')) return false;
+  // `class A extends Mixin(B) {` has parentheses but no parameter list.
+  if (/\bclass\b[^{}]*$/.test(head)) return false;
+  if (!head.includes(')') || (ownLine && lastChar !== ')')) return endsInReturnType(signature);
 
   return !isControlFlow(stripped, openBraceIdx);
 }

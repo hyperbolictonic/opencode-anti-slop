@@ -28,12 +28,11 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 
-import { gateArgs, matchesAnyGlob } from './cli.mjs';
+import { gateArgs, matchesAnyGlob, isMainModule } from './cli.mjs';
 import { loadConfig } from './config.mjs';
 import { lineOf, walk } from './lib.mjs';
-import { reportArming } from './arming.mjs';
+import { reportArming, scanRootOrInert } from './arming.mjs';
 
 const EXTENSIONS = ['.tsx', '.jsx', '.ts', '.js', '.mjs', '.cjs'];
 const SEVERITIES = new Set(['warn', 'error', 'off']);
@@ -271,12 +270,7 @@ function main() {
     process.exit(0);
   }
 
-  const srcAbs = path.resolve(args.src);
-  if (!existsSync(srcAbs)) {
-    reportArming({ state: 'inert', reason: 'no-sources', scanned: 0 });
-    console.log(`[inert] chrome: no sources under ${args.src}; nothing to check.`);
-    process.exit(0);
-  }
+  const srcAbs = scanRootOrInert(args.src, `[inert] chrome: no sources under ${args.src}; nothing to check.`);
 
   const ignore = Array.isArray(chrome.ignore) ? chrome.ignore : [];
   const requireGlobs = Array.isArray(chrome.require) ? chrome.require : null;
@@ -331,6 +325,4 @@ function main() {
   process.exit(args.reportOnly ? 0 : errors.length > 0 ? 1 : 0);
 }
 
-const isMain =
-  process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
-if (isMain) main();
+if (isMainModule(import.meta.url)) main();

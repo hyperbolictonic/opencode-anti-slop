@@ -146,11 +146,13 @@ const WORKFLOW_SECTION = `3. ESLint: enable eslint-plugin-react-hooks (and the R
    credential for embeddings and decision models. Only for CI, another machine
    or a custom endpoint, put a key in anti-slop.local.json (gitignored):
    { "reuse": { "apiKey": "..." } }
+   Without OpenCode: node scripts/anti-slop/setup-embeddings.mjs and
+   node scripts/anti-slop/setup-decision.mjs list what else this machine can use.
 
 5. Git gates (recommended):  git init && node scripts/anti-slop/install-hooks.mjs
    - pre-commit: modularity + docs on staged files (blocking), duplicate/import reports
    - pre-push: full duplicate + import gates + lint/typecheck/test via run-project-checks
-   - /audit-ui in OpenCode produces a prioritized refactor plan from the same checks
+   - /audit-ui produces a prioritized refactor plan from the same checks
 
 6. Layer direction (imports.deny): the import gate detects cycles out of the box;
    it enforces layer direction once you declare rules in anti-slop.config.json.
@@ -204,7 +206,7 @@ function reportMissingRoles(target) {
  * Say once when AGENTS.md exists but has no review trigger and the repo has not
  * turned the reviewer off (review.enabled: false = its own review protocol).
  */
-function reportMissingReview(target) {
+function reportMissingReview(target, named) {
   const file = path.join(target, 'AGENTS.md');
   if (!existsSync(file)) return;
   const text = readFileSync(file, 'utf8');
@@ -217,7 +219,7 @@ function reportMissingReview(target) {
   } catch {
     /* no or unreadable config: still report the missing trigger */
   }
-  console.log(
+  console.log(named(
     '[note] AGENTS.md has no review trigger, so sessions will not launch code-reviewer\n' +
       '       when review-scope says [review] needed. Add this line to your kit section:\n' +
       '       - Before marking a change complete: run `node scripts/anti-slop/review-scope.mjs --base <base>`.\n' +
@@ -225,14 +227,15 @@ function reportMissingReview(target) {
       '         when `review.autonomy` is `auto`, or propose `/review <base>` once and wait when it is\n' +
       '         `ask` (the default). Report its verdict unchanged. Skip when the repo has its own\n' +
       '         review protocol (`review.enabled: false`).',
-  );
+  ));
 }
 
 /**
  * Print the manual setup steps for `target`. `mode` only adds a note: lean
- * installs read the digest on demand instead of loading it every session.
+ * installs read the digest on demand instead of loading it every session. `named`
+ * rewrites command names for an agent that calls them something else.
  */
-export function printManualSteps(target, mode = 'standard') {
+export function printManualSteps(target, mode = 'standard', named = (text) => text) {
   const leanNote = mode === 'lean'
     ? '\nContext mode: lean. The digest is not loaded every session — read\n' +
       'docs/COMPONENT_INDEX.md when a job is genuinely new, and re-run the installer\n' +
@@ -241,7 +244,7 @@ export function printManualSteps(target, mode = 'standard') {
   console.log(`
 Manual setup in ${target} (one-time):
 
-${AGENTS_SECTION}${SCRIPTS_SECTION}${WORKFLOW_SECTION}${leanNote}`);
+${named(`${AGENTS_SECTION}${SCRIPTS_SECTION}${WORKFLOW_SECTION}`)}${leanNote}`);
   reportMissingRoles(target);
-  reportMissingReview(target);
+  reportMissingReview(target, named);
 }

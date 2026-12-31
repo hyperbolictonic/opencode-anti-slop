@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 62 files, 295 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 72 files, 342 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (295)
+## Modules (342)
 
 | File | Export | When to use |
 |---|---|---|
@@ -23,10 +23,12 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/affordance-policy.mjs` | `ownerViolations` | Files implementing a control kind that disagree with its configured canonical owner. |
 | `anti-slop/affordance-policy.mjs` | `SIGNATURES` | Interaction implementations worth owning once. Patterns match source, not |
 | `anti-slop/arming.mjs` | `reportArming` | Print the one line the batch reads. `reason` is a short slug for an inert or |
+| `anti-slop/arming.mjs` | `judgedArming` | The arming state of a gate that scanned and judged: `--report-only` is the one flag that stops it failing. |
+| `anti-slop/arming.mjs` | `scanRootOrInert` | Absolute scan root for a gate; when it does not exist, reports inert with `message` and exits 0. |
 | `anti-slop/arming.mjs` | `parseArming` | The last arming line in a gate's output, or null. Only the last one counts: |
 | `anti-slop/arming.mjs` | `classifyGate` | Classify one finished gate. The arming line is authoritative; a gate that |
 | `anti-slop/arming.mjs` | `armingSummary` | `12 gates: 8 armed, 4 inert (a, b), 0 report-only, 0 skipped, 0 unknown` |
-| `anti-slop/arming.mjs` | `ARMING_STATES` | arming.mjs — how a gate says whether it could fail. |
+| `anti-slop/arming.mjs` | `ARMING_STATES` | Every state a gate can report; check a parsed or printed state against it. |
 | `anti-slop/baseline.mjs` | `loadBaseline` | Load a baseline snapshot; null when the file is absent, warn+null when unparsable. |
 | `anti-slop/baseline.mjs` | `saveBaseline` | Write a baseline snapshot with sorted keys so diffs stay stable. Merges with |
 | `anti-slop/baseline.mjs` | `compareCounts` | Compare per-file counts against a baseline { rel: count }. New = file unseen or count grew. |
@@ -88,9 +90,19 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/claims.mjs` | `formatClaim` | One advisory line: who is working where, and what overlaps. |
 | `anti-slop/claims.mjs` | `CLAIMS_DIR` | Directory holding one claim file per owner, repo-relative. |
 | `anti-slop/claims.mjs` | `CLAIMS_VERSION` | The only schema this reader understands. |
+| `anti-slop/claude-decision.mjs` | `usesClaude` | True when `reuse.decision` hands the decision to Claude rather than the OpenCode cascade. |
+| `anti-slop/claude-decision.mjs` | `claudeModel` | The model a Claude decision uses: the configured one, else the provider's Haiku. |
+| `anti-slop/claude-decision.mjs` | `claudePrompt` | The question as one JSON document: the job and every candidate with its code. |
+| `anti-slop/claude-decision.mjs` | `checkClaudeAnswer` | Turn Claude's answer into a decision, trusting only what can be checked against the shortlist. |
+| `anti-slop/claude-decision.mjs` | `askClaudeJson` | Ask the configured provider `{ name, system, schema, prompt }`; resolves to the JSON answer. Throws with a printable message. |
+| `anti-slop/claude-decision.mjs` | `askClaude` | Ask which candidate does the job. Throws with a printable message; the caller falls back. |
+| `anti-slop/claude-decision.mjs` | `resolveClaude` | The local Claude Code, or null. CLAUDE_BIN names one that is not on PATH. |
+| `anti-slop/claude-decision.mjs` | `CLAUDE_PROVIDERS` | Who can run Claude Haiku for the reuse decision. |
 | `anti-slop/cli.mjs` | `parseFlags` | Parse CLI flags uniformly across gate scripts. |
+| `anti-slop/cli.mjs` | `isMainModule` | True when this module is the process entry point, not an imported library. |
 | `anti-slop/cli.mjs` | `bootstrapGate` | Common gate bootstrap: handle -h/--help with `usage`, parse flags per `spec`, |
 | `anti-slop/cli.mjs` | `collectPathFiles` | Resolve explicit path arguments (files or directories) into { full, rel } |
+| `anti-slop/cli.mjs` | `gateSource` | Text a gate must judge for a resolved file: its staged content when collected with `staged`, else the disk. |
 | `anti-slop/cli.mjs` | `toScanRelative` | Rewrite per-file `rel` to be relative to the scan root, matching what the |
 | `anti-slop/cli.mjs` | `resolveScanTarget` | Resolve the scan root given to a gate (--src): accepts a directory (walked) |
 | `anti-slop/cli.mjs` | `gateArgs` | bootstrapGate plus the standard positional validation most gates share. |
@@ -98,6 +110,8 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/cli.mjs` | `applyIgnorePaths` | Filter resolved files by a docs/duplicates-style ignore-path config: |
 | `anti-slop/cli.mjs` | `globToRegex` | Convert a glob (`**`, `*`, `?`) into a RegExp tested against '/'-separated |
 | `anti-slop/cli.mjs` | `matchesAnyGlob` | True when relPath matches any ignore glob. |
+| `anti-slop/cli.mjs` | `gateFiles` | Files a per-file gate judges: the given paths (staged content with |
+| `anti-slop/cli.mjs` | `RATCHET_FLAGS` | Flags every baseline-aware gate accepts; spread into `spec` beside the gate's own. `--force` comes from gateArgs. |
 | `anti-slop/config.mjs` | `scanExtensions` | The scan extension set for a gate run: `config.scan.extensions` (a preset |
 | `anti-slop/config.mjs` | `embeddingOptions` | Resolve `reuse.embedding`: `enabled` defaults to false, and `models` prefers |
 | `anti-slop/config.mjs` | `loadConfig` | Reads `anti-slop.config.json` from process.cwd() (repo root), returning the |
@@ -118,8 +132,14 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/doc-collisions.mjs` | `tokenWeights` | Inverse document frequency per token across every summary being compared. |
 | `anti-slop/doc-collisions.mjs` | `overlapScore` | IDF-weighted overlap of two token lists: shared weight / combined weight. |
 | `anti-slop/doc-collisions.mjs` | `findCollisions` | Pairs of entries in one file whose summaries overlap on distinctive words. |
+| `anti-slop/embedding-providers.mjs` | `pickLocalModel` | The embedding model to use from a local server's list, or null when it has none. |
+| `anti-slop/embedding-providers.mjs` | `usesPrompts` | Whether text sent to `model` is labelled as a query or a document. Gemma is |
+| `anti-slop/embedding-providers.mjs` | `promptedText` | `text` as `model` expects it for `role` ('query' \| 'document'); unknown models get it unchanged. |
+| `anti-slop/embedding-providers.mjs` | `embeddingBody` | Request body for one batch. Voyage names the role and the dimension its own way. |
+| `anti-slop/embedding-providers.mjs` | `EMBEDDING_PROVIDERS` | Provider presets, in the order setup lists them. `paid` providers are only |
 | `anti-slop/embeddings.mjs` | `modelList` | The ordered model list: `models`, else the back-compatible singular |
 | `anti-slop/embeddings.mjs` | `opencodeSessionKey` | Read the OpenCode session token from `opencode auth export`, when usable. |
+| `anti-slop/embeddings.mjs` | `credentialAdvice` | How to supply a missing embedding credential, for the endpoint actually configured. |
 | `anti-slop/embeddings.mjs` | `embedTexts` | Embed `texts`, trying each configured model in order. A model failure (HTTP, |
 | `anti-slop/embeddings.mjs` | `cosine` | Cosine similarity of two equal-length vectors. |
 | `anti-slop/embeddings.mjs` | `entryText` | The text a registry entry is embedded as: what it is, and what it is for. |
@@ -131,15 +151,13 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/embeddings.mjs` | `EMBEDDING_DEFAULTS` | Defaults chosen for cost: the cheapest Go embedding model. |
 | `anti-slop/eval-surfaces.mjs` | `scoreCandidates` | Score a candidate list against labels; pure, so it is unit-testable. |
 | `anti-slop/eval-surfaces.mjs` | `scoreGroups` | Score capability groupings against labelled groups; proposals are id-based. |
-| `anti-slop/find-reuse.mjs` | `advise` | Map a decision onto advice; thresholds are deliberately conservative. |
-| `anti-slop/find-reuse.mjs` | `lexicalVerdict` | The free pre-flight verdict from the lexical ranking alone. |
 | `anti-slop/find-reuse.mjs` | `embeddingFailureClass` | The reason class of an embedding failure, short enough for one warn line. |
 | `anti-slop/find-reuse.mjs` | `indexedCandidates` | Try the cached embedding index for one job. Never throws: success returns the |
-| `anti-slop/find-reuse.mjs` | `LEXICAL_DECISIVE` | Thresholds for the free first pass. Deliberately conservative: a wrong |
 | `anti-slop/gate-report.mjs` | `capRows` | Cap a row list for `summary` mode. `full` always returns every row and hides |
 | `anti-slop/gate-report.mjs` | `printHidden` | One line saying how many rows a summary hid; prints nothing when none were. |
 | `anti-slop/gate-report.mjs` | `firstPerKey` | Rows deduped by key, first occurrence kept, order preserved. For gates that |
 | `anti-slop/gate-report.mjs` | `HIDDEN_HINT` | The phrase every hidden tail ends with; one definition, so it cannot drift. |
+| `anti-slop/git-hooks.mjs` | `locateHooks` | Locate the hooks directory git uses for `root`: `{ dir, custom, shared }`. |
 | `anti-slop/lib.mjs` | `isGenerated` | True when relPath is a generated artifact (see GENERATED_FILE). |
 | `anti-slop/lib.mjs` | `walk` | Recursively list source files under `dir`, as { full, rel } with '/'-separated rel paths. |
 | `anti-slop/lib.mjs` | `stripNoise` | Remove comments and blank string contents so brace/regex analysis is |
@@ -163,6 +181,9 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/measure-context.mjs` | `renderBlock` | The generated markdown block, markers included. |
 | `anti-slop/measure-context.mjs` | `writeContextBlock` | Rewrite the generated block in `file`, leaving the prose around it alone. |
 | `anti-slop/measure-context.mjs` | `blockMatches` | True when the block in `file` already matches `report` (the CI check). |
+| `anti-slop/provider-credential.mjs` | `isOpencodeEndpoint` | True when a request to `endpoint` goes to OpenCode over HTTPS, so its session and default key may be sent. |
+| `anti-slop/provider-credential.mjs` | `isLoopbackEndpoint` | True for a server on this machine, which may need no key at all. |
+| `anti-slop/provider-credential.mjs` | `keyEnvFor` | The environment variable that holds the key for `endpoint`: the configured |
 | `anti-slop/react-churn-list.mjs` | `isComponentTagName` | True for JSX component convention names (uppercase or dotted member). |
 | `anti-slop/react-churn-list.mjs` | `mapCallbacks` | Inline `.map()` callbacks with their receiver and body interior range. |
 | `anti-slop/react-churn-list.mjs` | `componentBodies` | Same-file component declarations mapped to their body interior range. |
@@ -194,13 +215,17 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/release-review.mjs` | `releaseReviewDecision` | Pure release decision from the review scope, matching record and verdict rule. |
 | `anti-slop/release-review.mjs` | `writeReviewRecord` | Write one review record into `recordDir`; returns the absolute file path. |
 | `anti-slop/release-review.mjs` | `DEFAULT_RECORD_DIR` | Default directory holding untracked review records. |
+| `anti-slop/resolve-cli.mjs` | `shimTarget` | The program a Windows `.cmd` shim wraps, or null. The bundled `node.exe` a shim may name first is not it. |
+| `anti-slop/resolve-cli.mjs` | `resolveCli` | `{ cmd, prefix }` to spawn `name` with, or null when it is not installed. `override` is an explicit path, tried first. |
 | `anti-slop/reuse-arms.mjs` | `hybridOrdering` | The hybrid ordering: embeddings choose the pool (recall), the lexical + usage |
 | `anti-slop/reuse-arms.mjs` | `unionPool` | Merge two candidate lists, first occurrence first (lexical before embeddings). |
 | `anti-slop/reuse-arms.mjs` | `sourceExcerptReader` | A cached reader for source excerpts, used by the `code` and `both` embedding |
 | `anti-slop/reuse-arms.mjs` | `measureArms` | Run every requested arm for one labelled repo: lexical baseline first, then |
 | `anti-slop/reuse-arms.mjs` | `EMBEDDING_TEXT_MODES` | Embedding signal variants: purpose prose, source excerpt, or both. |
 | `anti-slop/reuse-decision.mjs` | `decisionKey` | Stable key for a decision: the job, every candidate's text and kind, the |
+| `anti-slop/reuse-decision.mjs` | `askReuse` | Which candidate does the job, from whichever provider `reuse.decision` names; the OpenCode cascade when it names none. |
 | `anti-slop/reuse-decision.mjs` | `cachedDecision` | Ask for a decision, reusing an on-disk answer when the key matches. A deep |
+| `anti-slop/reuse-decision.mjs` | `cachedAnswer` | A model's answer from disk when `key` matches, else a fresh one, kept for next time. |
 | `anti-slop/reuse-decision.mjs` | `loadReuseConfig` | Reuse config with the local override merged in. `anti-slop.local.json` is for |
 | `anti-slop/reuse-decision.mjs` | `resolveOpencode` | Resolve a runnable `opencode` (Node cannot spawn the Windows .cmd shims). |
 | `anti-slop/reuse-decision.mjs` | `buildDecisionBody` | One System One choice over the candidates, plus an explicit "none". |
@@ -209,7 +234,7 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/reuse-decision.mjs` | `parseDecision` | Normalise either response shape into { model, chosen, probability, probabilities }. |
 | `anti-slop/reuse-decision.mjs` | `askHttp` | Direct HTTP call to a System One endpoint (OpenCode Go or TypeSafe). |
 | `anti-slop/reuse-decision.mjs` | `askDecision` | Try each configured decision model in order, free first, falling through on |
-| `anti-slop/reuse-decision.mjs` | `readKey` | The direct key from the environment or the local override, never printed. |
+| `anti-slop/reuse-decision.mjs` | `readKey` | The direct key from the environment or the local override, never printed. OPENCODE_API_KEY is assumed only for OpenCode's own endpoint. |
 | `anti-slop/reuse-decision.mjs` | `DEFAULT_ENDPOINT` | System One endpoint used when the OpenCode CLI is not available. |
 | `anti-slop/reuse-registry.mjs` | `buildRegistry` | Every registry entry: surfaces, documented exports and installed dependencies. |
 | `anti-slop/reuse-registry.mjs` | `noSourceWarning` | A warning naming the scanned root when the registry holds no SOURCE entry, |
@@ -229,12 +254,20 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/reuse-usage.mjs` | `isWired` | Whether a local binding is referenced outside its own import clause. |
 | `anti-slop/reuse-usage.mjs` | `buildUsage` | Usage per `file#export`: `{ importers, wired }` where both are sets of |
 | `anti-slop/reuse-usage.mjs` | `usageFor` | Usage for one entry: shared (2+ importers), local (1), unused (0). |
+| `anti-slop/reuse-verdict.mjs` | `advise` | Map a decision onto advice; thresholds are deliberately conservative. |
+| `anti-slop/reuse-verdict.mjs` | `lexicalVerdict` | The free pre-flight verdict from the lexical ranking alone. |
+| `anti-slop/reuse-verdict.mjs` | `shownFor` | What the model saw, its choice first and then by probability where it gave any; `fallback` without a decision. |
+| `anti-slop/reuse-verdict.mjs` | `LEXICAL_DECISIVE` | Thresholds for the free first pass. Deliberately conservative: a wrong |
 | `anti-slop/review-scope.mjs` | `resolveBase` | The merge-base with the mainline, falling back to the parent commit. |
 | `anti-slop/review-scope.mjs` | `changedFiles` | Changed files and line counts between base and the working tree (so |
 | `anti-slop/review-scope.mjs` | `reviewDecision` | Decide whether a review is warranted. Pure: no printing, no exit. |
+| `anti-slop/reword-job.mjs` | `distinctWordings` | Usable other wordings: trimmed, distinct from each other and from the job. |
+| `anti-slop/reword-job.mjs` | `rewordJob` | Ask Claude Haiku for other wordings of `job`; cached, because a new wording would also re-ask the judge. |
+| `anti-slop/reword-job.mjs` | `widenPool` | `pool` followed by the best new entries from other rankings. An entry several rankings place high comes first. |
+| `anti-slop/reword-job.mjs` | `widenByWordings` | `pool` widened by searching `entries` for each wording: by words, and through `embedded(wording)` where there is an index. |
+| `anti-slop/reword-job.mjs` | `rankWordings` | Lexical ranking over several wordings of one job: each entry keeps the coverage of the wording that fits it best. |
 | `anti-slop/rule-config.mjs` | `ruleGateArgs` | Shared CLI bootstrap for the rule-table gates: flags + baseline validation. |
 | `anti-slop/rule-config.mjs` | `printRuleList` | Print one `id<TAB>summary` row per rule for `--list`. |
-| `anti-slop/rule-config.mjs` | `isMainModule` | True when this module is the process entry point, not an imported library. |
 | `anti-slop/rule-config.mjs` | `ruleSeverity` | Severity for one rule; anything unrecognised falls back to warn. |
 | `anti-slop/rule-config.mjs` | `validateRuleConfig` | Find unknown rule ids and bad severities before a gate runs. |
 | `anti-slop/rule-config.mjs` | `applyRuleSeverity` | Apply config severities; `off` rules are skipped, default is warn. |
@@ -255,6 +288,20 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/scan-untrusted.mjs` | `summarise` | Counts by severity, plus the highest severity present. |
 | `anti-slop/scan-untrusted.mjs` | `SEVERITY_ORDER` | Severity ranking; `--fail-on` compares against it. |
 | `anti-slop/scan-untrusted.mjs` | `RULES` | Line-oriented patterns. Severity is about consequence, not confidence: a |
+| `anti-slop/setup-decision.mjs` | `detectDeciders` | Who can judge on this machine: one row per provider with `available`, `model` and why. Offer the rows; do not choose from them. |
+| `anti-slop/setup-decision.mjs` | `decisionSection` | The `reuse.decision` section for a choice. |
+| `anti-slop/setup-decision.mjs` | `isDecisionChoice` | True for a provider name `--decisions` accepts. |
+| `anti-slop/setup-decision.mjs` | `offerDecision` | The installer's step: an explicit choice is applied; otherwise it asks once, at a terminal. Nothing is chosen from what it finds. |
+| `anti-slop/setup-embeddings.mjs` | `detectProviders` | What this machine can use for embeddings: one row per provider with |
+| `anti-slop/setup-embeddings.mjs` | `embeddingSection` | The complete `reuse.embedding` section for a choice; every field explicit, so no older endpoint or key shows through. |
+| `anti-slop/setup-embeddings.mjs` | `isEmbeddingChoice` | True for a value `--embeddings` and `--use` accept. |
+| `anti-slop/setup-embeddings.mjs` | `readReuse` | The `reuse` section saved in a repo, this machine's choices over the shared ones. |
+| `anti-slop/setup-embeddings.mjs` | `saveReuseChoice` | Replace one `reuse` section in a config file, leaving every other key as it was. Throws on unparsable JSON. |
+| `anti-slop/setup-embeddings.mjs` | `describeProvider` | One line of a provider list: number, name, whether it can be used, and what it costs. |
+| `anti-slop/setup-embeddings.mjs` | `askProvider` | Ask which detected provider to use; resolves to a provider id, or null when nothing was chosen. |
+| `anti-slop/setup-embeddings.mjs` | `askAtTerminal` | `askProvider` at a real terminal; null without one, so CI and piped runs never block. `detect` runs only when there is someone to ask. |
+| `anti-slop/setup-embeddings.mjs` | `offerEmbeddings` | The installer's step. An explicit choice is applied as given; otherwise it |
+| `anti-slop/source-lexer.mjs` | `nonCodeSpans` | Locate comments, string-like literals and JSX text in JS/TS/JSX source; use |
 | `anti-slop/surface-candidates.mjs` | `findCandidates` | Candidates in one file. `declarations` comes from `scanDeclarations`, so the |
 | `anti-slop/surface-candidates.mjs` | `collectCandidates` | Every candidate under a scan root, with the number of files read and the |
 | `anti-slop/surface-candidates.mjs` | `printCandidates` | Print the candidate list; high confidence, then shell-reachable, then path. |

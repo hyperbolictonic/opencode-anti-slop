@@ -20,9 +20,8 @@
 
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 
-import { matchesAnyGlob } from './cli.mjs';
+import { matchesAnyGlob, isMainModule } from './cli.mjs';
 
 /** Directory holding one claim file per owner, repo-relative. */
 export const CLAIMS_DIR = path.join('.anti-slop', 'claims');
@@ -179,6 +178,4 @@ function main() {
   process.exit(0);
 }
 
-const isMain =
-  process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
-if (isMain) main();
+if (isMainModule(import.meta.url)) main();

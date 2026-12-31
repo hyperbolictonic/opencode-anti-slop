@@ -425,3 +425,57 @@ test('CLI: an unreadable claim file does not fail --staged', () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('CLI: --staged judges the content being committed, not the file on disk', () => {
+  const body = Array.from({ length: 100 }, (_, i) => `  const v${i} = ${i};`).join('\n');
+  const big = `/** Big. */\nexport function big(a) {\n${body}\n}\n`;
+  const small = '/** Small. */\nexport const small = 1;\n';
+  const staged = (dir) =>
+    spawnSync(process.execPath, [path.join(HERE, 'run-gates.mjs'), '--staged'], { cwd: dir, encoding: 'utf8' });
+  const { dir, git } = tempRepo({ 'src/a.ts': small });
+  const file = path.join(dir, 'src/a.ts');
+  try {
+    // Oversized content staged, then shrunk on disk only: the commit is still oversized.
+    writeFileSync(file, big);
+    git(['add', 'src/a.ts']);
+    writeFileSync(file, small);
+    const hidden = staged(dir);
+    assert.equal(hidden.status, 1, hidden.stdout);
+    assert.match(hidden.stdout, /\[function\]/);
+
+    // Same for a file deleted from disk after staging.
+    rmSync(file);
+    assert.equal(staged(dir).status, 1, 'a staged file missing from disk is still committed');
+
+    // The reverse: a clean commit is not blocked by unstaged work in progress.
+    writeFileSync(file, `${small}/** Other. */\nexport const other = 2;\n`);
+    git(['add', 'src/a.ts']);
+    writeFileSync(file, `${big}export const undocumented = 1;\n`);
+    const clean = staged(dir);
+    assert.equal(clean.status, 0, `${clean.stdout}\n${clean.stderr}`);
+
+    // The docs gate reads the same content.
+    git(['add', 'src/a.ts']);
+    writeFileSync(file, `${small}export const undocumented = 1;\n`);
+    git(['add', 'src/a.ts']);
+    writeFileSync(file, small);
+    const docs = staged(dir);
+    assert.equal(docs.status, 1, docs.stdout);
+    assert.match(docs.stdout, /undocumented/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('CLI: --staged checks files whose names git would quote', () => {
+  const { dir, git } = tempRepo({ 'src/a.ts': '/** A. */\nexport const a = 1;\n' });
+  try {
+    writeFileSync(path.join(dir, 'src', 'café menu.ts'), 'export const undocumented = 1;\n');
+    git(['add', '.']);
+    const run = spawnSync(process.execPath, [path.join(HERE, 'run-gates.mjs'), '--staged'], { cwd: dir, encoding: 'utf8' });
+    assert.equal(run.status, 1, run.stdout);
+    assert.match(run.stdout, /café menu\.ts: undocumented/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

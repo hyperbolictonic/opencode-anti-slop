@@ -154,34 +154,39 @@ function recordingFetch(calls) {
   };
 }
 
+/** Write the labelled fixture repo into `root` and return its labels. */
+function labelledRepo(root) {
+  mkdirSync(path.join(root, 'src'), { recursive: true });
+  writeFileSync(
+    path.join(root, 'src', 'dialogs.tsx'),
+    [
+      '/**',
+      ' * Start a conversation with an agent.',
+      ' * @surface conversation.start - Start a conversation with an agent.',
+      ' */',
+      'export function NewSessionDialog() { return null }',
+      '',
+    ].join('\n'),
+  );
+  writeFileSync(
+    path.join(root, 'src', 'format.ts'),
+    '/** Format a date for display. */\nexport function formatDate(value) { return value; }\n',
+  );
+  writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'fixture' }));
+
+  return {
+    repo: 'fixture',
+    commit: 'test',
+    src: 'src',
+    jobs: [{ job: 'start a chat', expected: 'surface:conversation.start' }],
+  };
+}
+
 test('measureArms: the semantic-indexed row is produced and a repeat run is cached', async () => {
   const root = mkdtempSync(path.join(tmpdir(), 'antislop-eval-'));
   const cacheDir = mkdtempSync(path.join(tmpdir(), 'antislop-eval-cache-'));
   try {
-    mkdirSync(path.join(root, 'src'), { recursive: true });
-    writeFileSync(
-      path.join(root, 'src', 'dialogs.tsx'),
-      [
-        '/**',
-        ' * Start a conversation with an agent.',
-        ' * @surface conversation.start - Start a conversation with an agent.',
-        ' */',
-        'export function NewSessionDialog() { return null }',
-        '',
-      ].join('\n'),
-    );
-    writeFileSync(
-      path.join(root, 'src', 'format.ts'),
-      '/** Format a date for display. */\nexport function formatDate(value) { return value; }\n',
-    );
-    writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'fixture' }));
-
-    const fixture = {
-      repo: 'fixture',
-      commit: 'test',
-      src: 'src',
-      jobs: [{ job: 'start a chat', expected: 'surface:conversation.start' }],
-    };
+    const fixture = labelledRepo(root);
     const calls = [];
     const deps = { key: 'k', fetch: recordingFetch(calls) };
     const options = { repoPath: root, fixture, k: 1, embeddings: true, deps, cacheDir };
@@ -204,5 +209,62 @@ test('measureArms: the semantic-indexed row is produced and a repeat run is cach
   } finally {
     rmSync(root, { recursive: true, force: true });
     rmSync(cacheDir, { recursive: true, force: true });
+  }
+});
+
+test('measureArms: one row per named provider, and one that never answers is marked', async () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'antislop-eval-'));
+  try {
+    const fixture = labelledRepo(root);
+    fixture.jobs[0].job = 'start a conversation';
+    const answer = { match: 'surface:conversation.start', evidence: 'export function NewSessionDialog()', certain: true };
+    const deps = {
+      env: { ANTHROPIC_API_KEY: 'k' },
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(answer) }] }),
+      }),
+    };
+    const { scores } = await measureArms({ repoPath: root, fixture, k: 1, semantic: true, decisions: ['anthropic', 'openrouter'], deps });
+    assert.deepEqual(scores['semantic:anthropic'].models, ['anthropic/claude-haiku-5-5']);
+    assert.equal(scores['semantic:anthropic'].hits, 1);
+    assert.equal(scores['semantic:anthropic'].failed, 0);
+    assert.equal(scores['semantic:openrouter'].failed, 1, 'no key: scored as lexical, and marked');
+    assert.equal('semantic' in scores, false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('measureArms: --reword adds a row whose shortlist holds what the plain search missed', async () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'antislop-eval-'));
+  try {
+    const fixture = labelledRepo(root);
+    // Enough closer matches to push the right answer off the ten-entry shortlist.
+    writeFileSync(
+      path.join(root, 'src', 'noise.ts'),
+      Array.from({ length: 12 }, (_, i) => `/** Begin talking to somebody ${i}. */\nexport function noise${i}() {}\n`).join(''),
+    );
+    fixture.jobs[0].job = 'begin talking to somebody';
+    const deps = {
+      env: { ANTHROPIC_API_KEY: 'k' },
+      fetchImpl: async (url, { body }) => {
+        const rewording = body.includes('"wordings"');
+        const found = body.includes('NewSessionDialog');
+        const answer = rewording
+          ? { wordings: ['start a conversation with an agent'] }
+          : { match: found ? 'surface:conversation.start' : 'none', evidence: 'export function NewSessionDialog()', certain: found };
+        return { ok: true, status: 200, json: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(answer) }] }) };
+      },
+    };
+    const cacheDir = path.join(root, 'cache');
+    const { scores } = await measureArms({ repoPath: root, fixture, k: 1, semantic: true, decisions: ['anthropic'], reword: true, deps, cacheDir });
+    const [plain, reworded] = [scores['semantic:anthropic'], scores['semantic+reword:anthropic']];
+    assert.deepEqual([plain.shortlisted, plain.hits], [0, 0]);
+    assert.deepEqual([reworded.shortlisted, reworded.hits], [1, 1]);
+    assert.equal(combineScores([{ scores }, { scores }])['semantic+reword:anthropic'].shortlisted, 2);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });

@@ -27,9 +27,8 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 
-import { matchesAnyGlob } from './cli.mjs';
+import { matchesAnyGlob, isMainModule } from './cli.mjs';
 import { loadConfig } from './config.mjs';
 
 const isTest = (rel) => /(^|\/)(__tests__|__mocks__)\//.test(rel) ||
@@ -172,6 +171,4 @@ function main() {
   }
 }
 
-const isMain =
-  process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
-if (isMain) main();
+if (isMainModule(import.meta.url)) main();

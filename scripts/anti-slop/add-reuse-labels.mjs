@@ -18,12 +18,10 @@
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 import { buildRegistry } from './reuse-registry.mjs';
 import { unresolvedLabels } from './reuse-scoring.mjs';
-import { gateArgs } from './cli.mjs';
+import { gateArgs, isMainModule } from './cli.mjs';
 
 /** Parse JOB/PRIMARY/ALSO blocks into rows; other lines and blocks are ignored. */
 export function parseLabelBlocks(text) {
@@ -160,6 +158,4 @@ if (args.dryRun) {
 console.log(`batches: ${batches.map((batch) => `${batch}=${counts(batch)}`).join('  ')}`);
 }
 
-const isMain =
-  process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
-if (isMain) main();
+if (isMainModule(import.meta.url)) main();
