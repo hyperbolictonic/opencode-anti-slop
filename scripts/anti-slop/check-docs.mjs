@@ -20,7 +20,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { extractExports } from './lib.mjs';
-import { gateArgs, collectPathFiles, resolveScanTarget, applyIgnorePaths, toScanRelative, outputMode } from './cli.mjs';
+import { gateArgs, collectPathFiles, resolveScanTarget, applyIgnorePaths, toScanRelative, outputMode, RATCHET_FLAGS } from './cli.mjs';
 import { loadConfig, scanExtensions } from './config.mjs';
 import { baselineGate, validateBaselineArgs } from './baseline.mjs';
 import { reportArming } from './arming.mjs';
@@ -35,7 +35,7 @@ const { args, positionals } = gateArgs({
          'Config: anti-slop.config.json "docs" section (src, ignorePaths, ignoreExports).\n' +
          'With path arguments, checks exactly those files (git-hook staged mode).\n' +
          'With a baseline file (default anti-slop.baseline.json) the gate fails only on NEW undocumented exports.',
-  spec: { '--src': 'string', '--report-only': 'flag', '--baseline': 'string', '--update-baseline': 'flag', '--dry-run': 'flag', '--force': 'flag', '--summary': 'flag', '--no-summary': 'flag' },
+  spec: { '--src': 'string', ...RATCHET_FLAGS },
   defaults: { src: cfgDocs.src ?? 'src' },
   allowPositionals: true,
 });

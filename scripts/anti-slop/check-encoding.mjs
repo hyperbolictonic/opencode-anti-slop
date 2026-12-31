@@ -21,10 +21,9 @@
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { EXCLUDE_DIRS } from './lib.mjs';
 import { loadConfig } from './config.mjs';
-import { applyIgnorePaths, gateArgs, outputMode } from './cli.mjs';
+import { applyIgnorePaths, gateArgs, outputMode, isMainModule } from './cli.mjs';
 import { reportArming } from './arming.mjs';
 import { capRows, printHidden } from './gate-report.mjs';
 
@@ -218,6 +217,4 @@ console.log(`[ok] Encoding check passed (${files.length} text file(s), no BOM, n
   process.exit(1);
 }
 
-const isMain =
-  process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
-if (isMain) main();
+if (isMainModule(import.meta.url)) main();

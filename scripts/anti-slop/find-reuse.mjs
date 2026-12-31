@@ -20,10 +20,8 @@
  *         candidates, embedding) and anti-slop.local.json for keys.
  */
 
-import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 
-import { bootstrapGate } from './cli.mjs';
+import { bootstrapGate, isMainModule } from './cli.mjs';
 import { embeddingOptions } from './config.mjs';
 import { buildRegistry, noSourceWarning, rankReuse, shortlist } from './reuse-registry.mjs';
 import { cachedDecision, loadReuseConfig } from './reuse-decision.mjs';
@@ -444,11 +442,12 @@ async function main() {
   if (args.list) printList(filtered, args.kind, Boolean(args.brief));
   if (args.unused) printUnused(filtered);
 
+  const meta = { entries: registry.length, sources: registry.filter((e) => e.kind !== 'dependency').length, src: args.src ?? 'src' };
+
   if (args.preflight) {
     const results = [];
     for (const one of jobs) results.push(await preflight(one, filtered, cfg, args));
     if (args.json) {
-      const meta = { entries: registry.length, sources: registry.filter((e) => e.kind !== 'dependency').length, src: args.src ?? 'src' };
       const payload = results.map((result) => ({ ...result, registry: meta }));
       console.log(JSON.stringify(results.length === 1 ? payload[0] : payload, null, 2));
     } else {
@@ -461,7 +460,6 @@ async function main() {
   for (const one of jobs) results.push(await evaluate(one, filtered, cfg, args));
 
   if (args.json) {
-    const meta = { entries: registry.length, sources: registry.filter((e) => e.kind !== 'dependency').length, src: args.src ?? 'src' };
     const payload = results.map((result) => ({
       job: result.job, mode: result.mode, candidates: result.shown, decision: result.decision,
       advice: advise(result.decision, result.candidates, emptySrc), registry: meta,
@@ -494,6 +492,4 @@ async function evaluate(job, filtered, cfg, args) {
   return { job, mode, candidates, decision, shown };
 }
 
-const isMain =
-  process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
-if (isMain) await main();
+if (isMainModule(import.meta.url)) await main();

@@ -15,7 +15,8 @@
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { pathToFileURL } from 'node:url';
+
+import { isMainModule } from './cli.mjs';
 
 /** Detect the package manager from the lockfile present in `dir`. */
 export function detectPackageManager(dir = process.cwd()) {
@@ -115,6 +116,4 @@ function main() {
   console.log('[ok] project checks done.');
 }
 
-const isMain =
-  process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
-if (isMain) main();
+if (isMainModule(import.meta.url)) main();

@@ -19,7 +19,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { isMainModule } from './cli.mjs';
 import { extraGates } from './run-gates.mjs';
 import { buildRegistry } from './reuse-registry.mjs';
 import { opencodeSessionKey, EMBEDDING_DEFAULTS } from './embeddings.mjs';
@@ -473,6 +473,4 @@ function main() {
   process.exit(strict && verdict?.defects.length ? 1 : 0);
 }
 
-const isMain =
-  process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
-if (isMain) main();
+if (isMainModule(import.meta.url)) main();

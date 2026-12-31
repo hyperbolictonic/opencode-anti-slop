@@ -9,6 +9,7 @@
 
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { walk, SOURCE_EXT, IGNORE_FILE, isGenerated } from './lib.mjs';
 
 // --- CLI parsing ---------------------------------------------------------------
@@ -53,6 +54,11 @@ export function parseFlags(argv, spec) {
   return { values, positionals };
 }
 
+/** True when this module is the process entry point, not an imported library. */
+export function isMainModule(metaUrl) {
+  return Boolean(process.argv[1] && metaUrl === pathToFileURL(path.resolve(process.argv[1])).href);
+}
+
 /**
  * Common gate bootstrap: handle -h/--help with `usage`, parse flags per `spec`,
  * and merge flag values over `defaults` (config-supplied). Flag names are
@@ -83,6 +89,16 @@ export function bootstrapGate(argv, { usage, spec, defaults }) {
   }
   return { args, positionals: parsed.positionals };
 }
+
+/** Flags every baseline-aware gate accepts; spread into `spec` beside the gate's own. `--force` comes from gateArgs. */
+export const RATCHET_FLAGS = {
+  '--report-only': 'flag',
+  '--baseline': 'string',
+  '--update-baseline': 'flag',
+  '--dry-run': 'flag',
+  '--summary': 'flag',
+  '--no-summary': 'flag',
+};
 
 /**
  * Resolve explicit path arguments (files or directories) into { full, rel }

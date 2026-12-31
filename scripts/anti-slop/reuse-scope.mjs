@@ -19,8 +19,8 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 
+import { isMainModule } from './cli.mjs';
 import { loadConfig } from './config.mjs';
 import { extractSurfaces } from './surface-extract.mjs';
 import { SIGNATURES, newSignatures, vendoredUi } from './affordance-policy.mjs';
@@ -250,6 +250,4 @@ function readWorking(rel) {
   }
 }
 
-const isMain =
-  process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
-if (isMain) main();
+if (isMainModule(import.meta.url)) main();

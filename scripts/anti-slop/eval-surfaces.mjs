@@ -17,8 +17,9 @@
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
+import { isMainModule } from './cli.mjs';
 import { collectCandidates } from './surface-candidates.mjs';
 import { classifyCandidates } from './surface-classify.mjs';
 import { suggestGroups } from './surface-groups.mjs';
@@ -209,6 +210,4 @@ async function main() {
   process.exit(0);
 }
 
-const isMain =
-  process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
-if (isMain) await main();
+if (isMainModule(import.meta.url)) await main();

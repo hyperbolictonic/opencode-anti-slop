@@ -16,10 +16,8 @@
  */
 
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 
-import { gateArgs } from './cli.mjs';
+import { gateArgs, isMainModule } from './cli.mjs';
 
 /** Severity ranking; `--fail-on` compares against it. */
 export const SEVERITY_ORDER = { info: 1, medium: 2, high: 3 };
@@ -213,6 +211,4 @@ function main() {
   process.exit(0);
 }
 
-const isMain =
-  process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
-if (isMain) main();
+if (isMainModule(import.meta.url)) main();

@@ -19,9 +19,9 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
-import { gateArgs } from './cli.mjs';
+import { gateArgs, isMainModule } from './cli.mjs';
 import { claimsTouching, formatClaim, loadClaims } from './claims.mjs';
 import { armingSummary, classifyGate } from './arming.mjs';
 import { loadConfig } from './config.mjs';
@@ -425,6 +425,4 @@ function main() {
   process.exit(executeGates(selected, hash, required, args));
 }
 
-const isMain =
-  process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
-if (isMain) main();
+if (isMainModule(import.meta.url)) main();

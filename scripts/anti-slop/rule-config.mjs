@@ -8,21 +8,14 @@
  * Zero dependencies.
  */
 
-import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 
-import { gateArgs } from './cli.mjs';
+import { gateArgs, RATCHET_FLAGS } from './cli.mjs';
 import { validateBaselineArgs } from './baseline.mjs';
 
 const RULE_GATE_FLAGS = {
   '--src': 'string',
   '--list': 'flag',
-  '--report-only': 'flag',
-  '--baseline': 'string',
-  '--update-baseline': 'flag',
-  '--dry-run': 'flag',
-  '--summary': 'flag',
-  '--no-summary': 'flag',
+  ...RATCHET_FLAGS,
 };
 
 /** Shared CLI bootstrap for the rule-table gates: flags + baseline validation. */
@@ -40,11 +33,6 @@ export function ruleGateArgs({ argv, usage, cfg }) {
 /** Print one `id<TAB>summary` row per rule for `--list`. */
 export function printRuleList(rules) {
   for (const rule of rules) console.log(`${rule.id}\t${rule.summary}`);
-}
-
-/** True when this module is the process entry point, not an imported library. */
-export function isMainModule(metaUrl) {
-  return Boolean(process.argv[1] && metaUrl === pathToFileURL(path.resolve(process.argv[1])).href);
 }
 
 /** Valid per-rule severities. */

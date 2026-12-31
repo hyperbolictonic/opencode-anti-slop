@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 62 files, 295 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 62 files, 296 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (295)
+## Modules (296)
 
 | File | Export | When to use |
 |---|---|---|
@@ -89,6 +89,7 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/claims.mjs` | `CLAIMS_DIR` | Directory holding one claim file per owner, repo-relative. |
 | `anti-slop/claims.mjs` | `CLAIMS_VERSION` | The only schema this reader understands. |
 | `anti-slop/cli.mjs` | `parseFlags` | Parse CLI flags uniformly across gate scripts. |
+| `anti-slop/cli.mjs` | `isMainModule` | True when this module is the process entry point, not an imported library. |
 | `anti-slop/cli.mjs` | `bootstrapGate` | Common gate bootstrap: handle -h/--help with `usage`, parse flags per `spec`, |
 | `anti-slop/cli.mjs` | `collectPathFiles` | Resolve explicit path arguments (files or directories) into { full, rel } |
 | `anti-slop/cli.mjs` | `toScanRelative` | Rewrite per-file `rel` to be relative to the scan root, matching what the |
@@ -98,6 +99,7 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/cli.mjs` | `applyIgnorePaths` | Filter resolved files by a docs/duplicates-style ignore-path config: |
 | `anti-slop/cli.mjs` | `globToRegex` | Convert a glob (`**`, `*`, `?`) into a RegExp tested against '/'-separated |
 | `anti-slop/cli.mjs` | `matchesAnyGlob` | True when relPath matches any ignore glob. |
+| `anti-slop/cli.mjs` | `RATCHET_FLAGS` | Flags every baseline-aware gate accepts; spread into `spec` beside the gate's own. `--force` comes from gateArgs. |
 | `anti-slop/config.mjs` | `scanExtensions` | The scan extension set for a gate run: `config.scan.extensions` (a preset |
 | `anti-slop/config.mjs` | `embeddingOptions` | Resolve `reuse.embedding`: `enabled` defaults to false, and `models` prefers |
 | `anti-slop/config.mjs` | `loadConfig` | Reads `anti-slop.config.json` from process.cwd() (repo root), returning the |
@@ -234,7 +236,6 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/review-scope.mjs` | `reviewDecision` | Decide whether a review is warranted. Pure: no printing, no exit. |
 | `anti-slop/rule-config.mjs` | `ruleGateArgs` | Shared CLI bootstrap for the rule-table gates: flags + baseline validation. |
 | `anti-slop/rule-config.mjs` | `printRuleList` | Print one `id<TAB>summary` row per rule for `--list`. |
-| `anti-slop/rule-config.mjs` | `isMainModule` | True when this module is the process entry point, not an imported library. |
 | `anti-slop/rule-config.mjs` | `ruleSeverity` | Severity for one rule; anything unrecognised falls back to warn. |
 | `anti-slop/rule-config.mjs` | `validateRuleConfig` | Find unknown rule ids and bad severities before a gate runs. |
 | `anti-slop/rule-config.mjs` | `applyRuleSeverity` | Apply config severities; `off` rules are skipped, default is warn. |

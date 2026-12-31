@@ -2,7 +2,7 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-62 modules, 295 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
+62 modules, 296 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
 
 | Module | Exports |
 |---|---|
@@ -20,7 +20,7 @@
 | `anti-slop/check-surfaces.mjs` | 4: collectSurfaces, extractSurfaces, jobTokens, rankSurfaces |
 | `anti-slop/check-ui-guidelines.mjs` | 7: detect, validateRules, applySeverity, collectFindings, vendorIgnorePaths, RULES, ruleSeverity |
 | `anti-slop/claims.mjs` | 7: normaliseClaimPath, claimMatchesPath, loadClaims, claimsTouching, formatClaim, CLAIMS_DIR, CLAIMS_VERSION |
-| `anti-slop/cli.mjs` | 10: parseFlags, bootstrapGate, collectPathFiles, toScanRelative, resolveScanTarget, gateArgs, outputMode, applyIgnorePaths, … (10) |
+| `anti-slop/cli.mjs` | 12: parseFlags, isMainModule, bootstrapGate, collectPathFiles, toScanRelative, resolveScanTarget, gateArgs, outputMode, … (12) |
 | `anti-slop/config.mjs` | 4: scanExtensions, embeddingOptions, loadConfig, EMBEDDING_CONFIG_DEFAULTS |
 | `anti-slop/context-baseline.mjs` | 4: parseContextBlock, contextDrift, formatDrift, CONTEXT_GROUPS |
 | `anti-slop/context-mode.mjs` | 7: isContextMode, readContextMode, writeContextMode, CONTEXT_MODES, DEFAULT_CONTEXT_MODE, MARKER_REL, DIGEST_INSTRUCTION |
@@ -43,7 +43,7 @@
 | `anti-slop/reuse-scoring.mjs` | 4: acceptedIds, unresolvedLabels, scoreRanking, combineScores |
 | `anti-slop/reuse-usage.mjs` | 5: parseImports, parseReExports, isWired, buildUsage, usageFor |
 | `anti-slop/review-scope.mjs` | 3: resolveBase, changedFiles, reviewDecision |
-| `anti-slop/rule-config.mjs` | 9: ruleGateArgs, printRuleList, isMainModule, ruleSeverity, validateRuleConfig, applyRuleSeverity, reportRuleConfigWarnings, reportRuleFindings, … (9) |
+| `anti-slop/rule-config.mjs` | 8: ruleGateArgs, printRuleList, ruleSeverity, validateRuleConfig, applyRuleSeverity, reportRuleConfigWarnings, reportRuleFindings, SEVERITIES |
 | `anti-slop/rule-gate.mjs` | 2: collectRuleFindings, runRuleGate |
 | `anti-slop/run-gates.mjs` | 5: stagedFiles, extraGates, treeHash, gatesDecision, GATES |
 | `anti-slop/run-project-checks.mjs` | 3: detectPackageManager, typecheckCommand, cleanGitEnv |

@@ -26,9 +26,8 @@
 
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { walk } from './lib.mjs';
-import { gateArgs, resolveScanTarget, outputMode } from './cli.mjs';
+import { gateArgs, resolveScanTarget, outputMode, isMainModule } from './cli.mjs';
 import { loadConfig } from './config.mjs';
 import { reportArming } from './arming.mjs';
 import { capRows, printHidden } from './gate-report.mjs';
@@ -321,6 +320,4 @@ function main() {
   process.exit(0);
 }
 
-const isMain =
-  process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
-if (isMain) main();
+if (isMainModule(import.meta.url)) main();

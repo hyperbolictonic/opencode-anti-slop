@@ -22,10 +22,11 @@
 
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { stripComments } from './lib.mjs';
 import {
   gateArgs, resolveScanTarget, matchesAnyGlob, outputMode,
+  isMainModule,
+  RATCHET_FLAGS,
 } from './cli.mjs';
 import { loadConfig, scanExtensions } from './config.mjs';
 import { loadBaseline, saveBaseline, compareSets, guardBaselinePath, validateBaselineArgs, BASELINE_FILE } from './baseline.mjs';
@@ -254,8 +255,6 @@ export function findCycles(graph) {
 
 // --- CLI (only when run directly; exported functions are unit-testable) --------
 
-const isMain =
-  process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
 
 /** Evaluate cycles + deny rules against the graph, printing findings.
  * Returns the violation count. Deny-rule violations are never baselined:
@@ -364,7 +363,7 @@ function main() {
       'Config: anti-slop.config.json "imports" section (src, deny: [{from, forbid}], aliases).\n' +
       'Path aliases come from tsconfig*.json paths, or imports.aliases ({ "@/*": ["src/*"] }).\n' +
       'With a baseline file (default anti-slop.baseline.json) the gate fails only on NEW cycles.',
-    spec: { '--src': 'string', '--report-only': 'flag', '--quiet': 'flag', '--baseline': 'string', '--update-baseline': 'flag', '--dry-run': 'flag', '--force': 'flag', '--summary': 'flag', '--no-summary': 'flag' },
+    spec: { '--src': 'string', '--quiet': 'flag', ...RATCHET_FLAGS },
     defaults: { src: cfgImports.src ?? 'src' },
   });
   validateBaselineArgs(args);
@@ -421,4 +420,4 @@ function main() {
   process.exit(args.reportOnly ? 0 : 1);
 }
 
-if (isMain) main();
+if (isMainModule(import.meta.url)) main();

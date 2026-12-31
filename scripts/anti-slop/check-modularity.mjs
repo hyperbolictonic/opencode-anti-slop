@@ -28,6 +28,7 @@ import {
 } from './lib.mjs';
 import {
   gateArgs, collectPathFiles, resolveScanTarget, applyIgnorePaths, toScanRelative, outputMode,
+  RATCHET_FLAGS,
 } from './cli.mjs';
 import { loadConfig, scanExtensions } from './config.mjs';
 import { baselineGate, validateBaselineArgs } from './baseline.mjs';
@@ -46,10 +47,12 @@ const { args, positionals } = gateArgs({
          'With path arguments, checks exactly those files (git-hook staged mode).\n' +
          'With a baseline file (default anti-slop.baseline.json) the gate fails only on NEW violations.',
   spec: {
-    '--src': 'string', '--max-file-lines': 'number', '--max-function-lines': 'number',
-    '--max-class-methods': 'number', '--max-exports-per-file': 'number', '--report-only': 'flag',
-    '--baseline': 'string', '--update-baseline': 'flag', '--dry-run': 'flag', '--force': 'flag',
-    '--summary': 'flag', '--no-summary': 'flag',
+    '--src': 'string',
+    '--max-file-lines': 'number',
+    '--max-function-lines': 'number',
+    '--max-class-methods': 'number',
+    '--max-exports-per-file': 'number',
+    ...RATCHET_FLAGS,
   },
   defaults: {
     src: cfgMod.src ?? 'src',

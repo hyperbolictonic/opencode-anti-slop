@@ -23,10 +23,9 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 import { walk } from './lib.mjs';
-import { gateArgs, applyIgnorePaths, outputMode } from './cli.mjs';
+import { gateArgs, applyIgnorePaths, outputMode, isMainModule, RATCHET_FLAGS } from './cli.mjs';
 import { loadConfig } from './config.mjs';
 import { baselineGate, validateBaselineArgs } from './baseline.mjs';
 import { reportArming } from './arming.mjs';
@@ -76,13 +75,7 @@ const USAGE =
 const FLAGS = {
   '--src': 'string',
   '--min-occurrences': 'number',
-  '--report-only': 'flag',
-  '--baseline': 'string',
-  '--update-baseline': 'flag',
-  '--dry-run': 'flag',
-  '--force': 'flag',
-  '--summary': 'flag',
-  '--no-summary': 'flag',
+  ...RATCHET_FLAGS,
 };
 
 function collectOccurrences(files) {
@@ -196,6 +189,4 @@ function main() {
   process.exit(1);
 }
 
-const isMain =
-  process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
-if (isMain) main();
+if (isMainModule(import.meta.url)) main();
