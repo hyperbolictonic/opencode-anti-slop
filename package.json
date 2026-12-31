@@ -10,9 +10,11 @@
   "files": [
     "install.mjs",
     "install-agents.mjs",
+    "install-claude.mjs",
     "install-config.mjs",
     "install-hooks-step.mjs",
     "install-kit-files.mjs",
+    "install-target.mjs",
     "presets",
     "anti-slop.schema.json",
     "templates",

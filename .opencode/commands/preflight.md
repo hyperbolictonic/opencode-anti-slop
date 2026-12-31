@@ -13,8 +13,11 @@ already answers it.
 ## 1. The cheap pass
 
 ```sh
-node scripts/anti-slop/find-reuse.mjs --preflight --json "<job>"
+node scripts/anti-slop/find-reuse.mjs --preflight --json "<job>" --as "<same job, other words>"
 ```
+
+Repeat `--as` for two or three wordings: the user's term, the mechanism, the likely
+component name. They widen the search for free; `<job>` is what gets judged.
 
 - `tier: lexical` — no model was called. This is the common case.
 - `tier: decision` or `embeddings+decision` — the free pass was ambiguous, so one

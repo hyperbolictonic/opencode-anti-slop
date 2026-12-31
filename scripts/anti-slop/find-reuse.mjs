@@ -5,7 +5,7 @@
  * "Am I reinventing the wheel, and if so which wheel should I use?"
  * CLI over the reuse registry (reuse-registry.mjs) and the optional decision
  * model (reuse-decision.mjs): rank surfaces, documented exports and installed
- * dependencies, then optionally ask Jev/Gemini/GPT which is the same job.
+ * dependencies, then optionally ask Jev or Claude Haiku which is the same job.
  *
  * Lexical is always offline and free. `--semantic` is experimental and opt-in;
  * any failure falls back to the lexical answer with a printed note.
@@ -27,65 +27,38 @@ import { buildRegistry, noSourceWarning, rankReuse, shortlist } from './reuse-re
 import { cachedDecision, loadReuseConfig } from './reuse-decision.mjs';
 import { cachedCorpus, entryText, rankWithCorpus } from './embeddings.mjs';
 import { hybridOrdering, sourceExcerptReader, unionPool } from './reuse-arms.mjs';
+import { advise, lexicalVerdict, shownFor } from './reuse-verdict.mjs';
+import { distinctWordings, rankWordings, rewordJob, widenByWordings } from './reword-job.mjs';
 
-/** Map a decision onto advice; thresholds are deliberately conservative. */
-export function advise(decision, candidates, emptySrc = null) {
-  const chosen = decision?.chosen;
-  if (!chosen || chosen === 'none_of_these') {
-    // An empty registry ranks nothing, so "new" here is not evidence of
-    // absence - it is the tool telling you it looked at no components.
-    if (emptySrc) return { verdict: 'new', reason: `registry is empty (nothing under '${emptySrc}'); not evidence of absence` };
-    return { verdict: 'new', reason: 'no listed entry does this job' };
-  }
-  const entry = candidates.find((c) => c.id === chosen);
-  if (!entry) return { verdict: 'new', reason: `model chose unknown entry ${chosen}` };
-  if (decision.probability >= 0.7) {
-    return { verdict: 'reuse', entry, probability: decision.probability };
-  }
-  if (decision.probability >= 0.35) {
-    return { verdict: 'ambiguous', entry, probability: decision.probability };
-  }
-  return { verdict: 'new', entry, probability: decision.probability };
+/** One cached model decision over `pool`; Claude also reads each candidate's code. */
+function judge(job, pool, cfg, args, deps) {
+  const models = args.model ? [args.model] : undefined;
+  const excerpt = sourceExcerptReader(process.cwd(), args.src);
+  return cachedDecision(job, pool, cfg, { models, fresh: args.fresh, excerpt, ...deps });
 }
 
-/** Thresholds for the free first pass. Deliberately conservative: a wrong
- * "new" reimplements a wheel, so weak-but-present overlap is ambiguous. */
-export const LEXICAL_DECISIVE = { coverage: 0.66, gap: 0.25, weak: 0.2 };
-
-/**
- * The free pre-flight verdict from the lexical ranking alone.
- *
- * - a strong match that clearly leads: `reuse`, no network needed;
- * - no entry at all: `new` (an empty registry cannot hide a match);
- * - no shared vocabulary, or a close race: `ambiguous` — the caller may spend
- *   an embedding and/or decision-model pass, or read the closest entry.
- *
- * Never returns `new` merely because one phrasing did not match: that is the
- * error that costs a reimplementation.
- */
-export function lexicalVerdict(ranked) {
-  const [top, second] = ranked;
-  if (!top) return { verdict: 'new', reason: 'the registry has nothing to compare' };
-  if (
-    top.coverage >= LEXICAL_DECISIVE.coverage &&
-    (!second || top.coverage - second.coverage >= LEXICAL_DECISIVE.gap)
-  ) {
-    return { verdict: 'reuse', entry: top, reason: 'a strong lexical match leads clearly' };
+/** Other wordings to search with: the caller's own, plus Claude's when `--reword` asks. A failure keeps the search as it was. */
+async function wordingsFor(job, own, cfg, args, deps = {}) {
+  let asked = [];
+  if (args.reword) {
+    try {
+      asked = await rewordJob(job, cfg, { fresh: args.fresh, ...deps });
+      if (!args.json) console.log(`[reword] also searching: ${asked.join('; ')}`);
+    } catch (err) {
+      console.error(`[note] not reworded: ${err.message}`);
+    }
   }
-  if (top.coverage < LEXICAL_DECISIVE.weak) {
-    return {
-      verdict: 'ambiguous',
-      weak: true,
-      entry: top,
-      reason: 'no entry shares the job vocabulary; a paraphrase could still exist',
-    };
-  }
-  return { verdict: 'ambiguous', entry: top, reason: 'the closest match is not clearly the same job' };
+  return distinctWordings(job, [...own, ...asked]);
 }
 
 /** One short line describing where an entry lives. */
 function location(entry) {
   return entry.file ? `${entry.file}${entry.line ? `:${entry.line}` : ''}` : '-';
+}
+
+/** Why a reuse verdict holds: the model's probability, or the line it quoted. */
+function grounds({ probability, evidence }) {
+  return probability === null ? `quotes "${evidence}"` : `${(probability * 100).toFixed(0)}%`;
 }
 
 /** Human-readable result for one job. */
@@ -114,7 +87,7 @@ function printResult(job, shown, decision, mode, adviceCandidates = shown, empty
   const recommendation = advise(decision, adviceCandidates);
   if (recommendation.verdict === 'reuse') {
     console.log(
-      `\n  decision: reuse ${recommendation.entry.name} (${(recommendation.probability * 100).toFixed(0)}%) at ${location(recommendation.entry)}.`,
+      `\n  decision: reuse ${recommendation.entry.name} (${grounds(recommendation)}) at ${location(recommendation.entry)}.`,
     );
   } else if (recommendation.verdict === 'ambiguous') {
     console.log(
@@ -153,49 +126,36 @@ export async function indexedCandidates(job, entries, cfg, { limit, text, cacheD
   }
 }
 
+/** What the judge reads: the indexed ranking where there is one, else `lexical`, plus what the other wordings find. */
+async function judgePool(job, wordings, entries, lexical, cfg, args, deps) {
+  const search = (text, limit) => indexedCandidates(text, entries, cfg, { limit, cacheDir: deps.cacheDir, deps });
+  const index = await search(job, args.candidates);
+  if (!index.candidates && index.reason !== 'disabled') {
+    console.error(`[warn] embeddings ${index.reason}; using the lexical shortlist`);
+  }
+  const embedded = index.candidates ? async (wording) => (await search(wording, 10)).candidates ?? [] : undefined;
+  return { pool: await widenByWordings(index.candidates ?? lexical, entries, wordings, embedded), index };
+}
+
 /** Run the experimental semantic pass; any failure returns the lexical mode. */
-async function decide(job, entries, candidates, cfg, args, deps = {}) {
+async function decide(job, wordings, entries, candidates, cfg, args, deps = {}) {
   if (!args.semantic || entries.length === 0) return { decision: null, mode: 'lexical', candidates };
   if (cfg.apiKey) {
     console.error('[warn] reuse.apiKey is in anti-slop.config.json; move it to anti-slop.local.json or an env var.');
   }
-  const models = args.model ? [args.model] : undefined;
-  let pool = candidates;
-  let indexMode = '';
-  if (embeddingOptions(cfg).enabled) {
-    const index = await indexedCandidates(job, entries, cfg, {
-      limit: args.candidates,
-      cacheDir: deps.cacheDir,
-      deps,
-    });
-    if (index.candidates) {
-      pool = index.candidates;
-      indexMode = index.cached ? ' (cached index)' : ' (index)';
-    } else {
-      console.error(`[warn] embeddings ${index.reason}; using the lexical shortlist`);
-    }
-  }
+  const { pool, index } = await judgePool(job, wordings, entries, candidates, cfg, args, deps);
+  const indexMode = index.cached ? ' (cached index)' : index.candidates ? ' (index)' : '';
   try {
-    const decision = await cachedDecision(job, pool, cfg, { models, fresh: args.fresh, ...deps });
+    const decision = await judge(job, pool, cfg, args, deps);
     return {
       decision,
       candidates: pool,
-      mode: `semantic: ${decision.model ?? models?.[0] ?? 'decision model'}${indexMode}`,
+      mode: `semantic: ${decision.model ?? (args.model || 'decision model')}${indexMode}`,
     };
   } catch (err) {
     console.error(`[note] semantic pass skipped: ${err.message}`);
     return { decision: null, candidates, mode: 'lexical (semantic unavailable)' };
   }
-}
-
-/** What the model saw, ordered by its probabilities; `fallback` otherwise. */
-function shownFor(decision, candidates, fallback) {
-  if (!decision) return fallback;
-  return Object.entries(decision.probabilities)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 6)
-    .map(([id]) => candidates.find((entry) => entry.id === id))
-    .filter(Boolean);
 }
 
 /**
@@ -206,12 +166,13 @@ function shownFor(decision, candidates, fallback) {
  * no decision model -> lexical + usage ordering inside the pool. Advisory like
  * the rest of the tool: it ranks, the agent working in the file decides.
  */
-async function deepPass(job, entries, cfg, args, deps = {}) {
+async function deepPass(job, wordings, entries, cfg, args, deps = {}) {
   if (entries.length === 0) return { decision: null, pool: [], mode: 'deep: empty registry' };
   const lexical = rankReuse(entries, job, 10);
   const embedding = embeddingOptions(cfg);
   let pool = lexical;
   let mode = 'deep: lexical (embeddings disabled)';
+  let embeddedFor;
   if (!embedding.enabled) {
     console.error('[warn] embeddings disabled; using the lexical ranking (set reuse.embedding.enabled: true)');
   } else {
@@ -222,18 +183,18 @@ async function deepPass(job, entries, cfg, args, deps = {}) {
         cacheDir: deps.cacheDir,
         deps,
       });
-      const embedded = await rankWithCorpus(corpus, job, embedding, deps);
-      pool = unionPool(lexical, embedded, 10);
+      pool = unionPool(lexical, await rankWithCorpus(corpus, job, embedding, deps), 10);
+      embeddedFor = (wording) => rankWithCorpus(corpus, wording, embedding, deps).catch(() => []);
       mode = `deep: lexical ∪ embeddings${cached ? ' (cached)' : ''}`;
     } catch (err) {
       console.error(`[warn] embeddings ${embeddingFailureClass(err)}; using the lexical ranking`);
     }
   }
 
-  const models = args.model ? [args.model] : undefined;
+  pool = await widenByWordings(pool, entries, wordings, embeddedFor);
   try {
-    const decision = await cachedDecision(job, pool, cfg, { models, fresh: args.fresh, ...deps });
-    return { decision, pool, mode: `${mode} → ${decision.model ?? models?.[0] ?? 'decision model'}` };
+    const decision = await judge(job, pool, cfg, args, deps);
+    return { decision, pool, mode: `${mode} → ${decision.model ?? (args.model || 'decision model')}` };
   } catch (err) {
     console.error(`[note] deep judgment skipped: ${err.message}`);
     return { decision: null, pool: hybridOrdering(pool, job), mode: `${mode} (lexical + usage order)` };
@@ -309,36 +270,22 @@ function preflightResult(job, verdict, best, also, tier, why, probability = null
  * model is never used: it is the expensive layer and adds nothing to a decision
  * the small model already makes.
  */
-async function preflight(job, entries, cfg, args, deps = {}) {
+async function preflight(job, own, entries, cfg, args, deps = {}) {
   const ranked = rankReuse(entries, job, Math.max(3, args.candidates));
   const free = lexicalVerdict(ranked);
   if (!free.entry) return preflightResult(job, 'new', null, [], 'lexical', free.reason);
   if (free.verdict === 'reuse') {
     return preflightResult(job, 'reuse', free.entry, ranked.slice(1, 3), 'lexical', free.reason);
   }
-  if (free.weak && !embeddingOptions(cfg).enabled) {
+  const wordings = await wordingsFor(job, own, cfg, args, deps);
+  if (free.weak && wordings.length === 0 && !embeddingOptions(cfg).enabled) {
     return preflightResult(job, 'new', null, ranked.slice(0, 2), 'lexical', free.reason);
   }
 
-  let pool = shortlist(entries, job, args.candidates);
-  let tier = 'decision';
-  if (embeddingOptions(cfg).enabled) {
-    const index = await indexedCandidates(job, entries, cfg, {
-      limit: args.candidates,
-      cacheDir: deps.cacheDir,
-      deps,
-    });
-    if (index.candidates) {
-      pool = index.candidates;
-      tier = 'embeddings+decision';
-    } else {
-      console.error(`[warn] embeddings ${index.reason}; using the lexical shortlist`);
-    }
-  }
-
+  const { pool, index } = await judgePool(job, wordings, entries, shortlist(entries, job, args.candidates), cfg, args, deps);
+  const tier = index.candidates ? 'embeddings+decision' : 'decision';
   try {
-    const models = args.model ? [args.model] : undefined;
-    const decision = await cachedDecision(job, pool, cfg, { models, fresh: args.fresh, ...deps });
+    const decision = await judge(job, pool, cfg, args, deps);
     const ordered = shownFor(decision, pool, pool);
     const recommendation = advise(decision, pool);
     if (recommendation.verdict === 'new') {
@@ -357,8 +304,9 @@ async function preflight(job, entries, cfg, args, deps = {}) {
     );
   } catch (err) {
     console.error(`[note] decision model unavailable (${err.message}); answering from the lexical rank`);
+    const [closest, ...others] = rankWordings(entries, [job, ...wordings], 3);
     return preflightResult(
-      job, 'ambiguous', free.entry, ranked.slice(1, 3), 'lexical',
+      job, 'ambiguous', closest, others, 'lexical',
       'the decision model is unavailable; read the closest entry',
     );
   }
@@ -376,17 +324,21 @@ function printPreflight(result) {
   }
 }
 
-const USAGE = `Usage: node find-reuse.mjs "<job>" [--also "<job>" ...] [--deep | --semantic | --preflight] [--json] [--kind surface|export|dependency|class]
+const USAGE = `Usage: node find-reuse.mjs "<job>" [--as "<same job, other words>" ...] [--reword] [--also "<job>" ...] [--deep | --semantic | --preflight] [--json] [--kind surface|export|dependency|class]
        node find-reuse.mjs --list [--brief] [--kind ...]
        node find-reuse.mjs --unused
-Config: anti-slop.config.json "reuse" (decisionModels, endpoint, apiKeyEnv) and
+Config: anti-slop.config.json "reuse" (decision, decisionModels, endpoint, apiKeyEnv) and
         anti-slop.local.json for keys (gitignored); env beats local config.
 Ranks surfaces, shared exports and installed dependencies against a plain-language job.
 Usage tiers: shared (2+ importing modules), local (1), unused (0). --unused lists
 documented exports nothing imports.
 --semantic is EXPERIMENTAL: it tries decisionModels in order (free first, e.g.
 jev-1.13-free -> jev-1.16), via the local opencode CLI, then the direct endpoint
-when a key is configured. Any failure falls back to the lexical answer. Advisory only: exit 0.
+when a key is configured. With reuse.decision set (setup-decision.mjs), Claude Haiku
+judges instead. Any failure falls back to the lexical answer. Advisory only: exit 0.
+--as searches for the same job in your own other words too; repeat it. Free.
+--reword asks Claude Haiku for those words (needs setup-decision.mjs; one more call).
+Both only add candidates; the job as you gave it is what gets judged.
 --deep is the measured design: lexical top-10 union embedding(prose+code) top-10,
 judged by the decision model. The corpus is cached under .anti-slop/embeddings
 keyed by content and model list. Requires reuse.embedding.enabled: true; without
@@ -395,6 +347,24 @@ a credential it falls back to the lexical ranking with one [warn] line.
 enabled, then one decision-model call only if the free pass was not decisive.
 It never uses the default model, and answers reuse/ambiguous/new with the best
 entry plus up to two alternatives. Exit 0 always; a coordinator decides.`;
+
+/** Results as JSON, each with what the registry was built from; one job prints one object. */
+function printJson(results, registry, args) {
+  const meta = { entries: registry.length, sources: registry.filter((e) => e.kind !== 'dependency').length, src: args.src ?? 'src' };
+  const payload = results.map((result) => ({ ...result, registry: meta }));
+  console.log(JSON.stringify(payload.length === 1 ? payload[0] : payload, null, 2));
+}
+
+/** Answer every job with a pre-flight verdict, as JSON or one block each. */
+async function runPreflight(jobs, ownWordings, registry, filtered, cfg, args) {
+  const results = [];
+  for (const one of jobs) results.push(await preflight(one, ownWordings(one), filtered, cfg, args));
+  if (args.json) {
+    printJson(results, registry, args);
+  } else {
+    for (const result of results) printPreflight(result);
+  }
+}
 
 async function main() {
   const cfg = loadReuseConfig();
@@ -413,6 +383,8 @@ async function main() {
       '--candidates': 'number',
       '--model': 'string',
       '--also': 'strings',
+      '--as': 'strings',
+      '--reword': 'flag',
       '--brief': 'flag',
     },
     defaults: {
@@ -420,6 +392,7 @@ async function main() {
       candidates: Number(cfg.candidates ?? 12),
       model: '',
       also: [],
+      as: [],
     },
   });
 
@@ -432,6 +405,9 @@ async function main() {
     process.exit(1);
   }
 
+  // `--as` rewords the main job; the `--also` jobs are other jobs.
+  const ownWordings = (one) => (one === job ? args.as ?? [] : []);
+
   const registry = buildRegistry(process.cwd(), { src: args.src });
   const filtered = args.kind ? registry.filter((e) => e.kind === args.kind) : registry;
 
@@ -442,29 +418,19 @@ async function main() {
   if (args.list) printList(filtered, args.kind, Boolean(args.brief));
   if (args.unused) printUnused(filtered);
 
-  const meta = { entries: registry.length, sources: registry.filter((e) => e.kind !== 'dependency').length, src: args.src ?? 'src' };
-
   if (args.preflight) {
-    const results = [];
-    for (const one of jobs) results.push(await preflight(one, filtered, cfg, args));
-    if (args.json) {
-      const payload = results.map((result) => ({ ...result, registry: meta }));
-      console.log(JSON.stringify(results.length === 1 ? payload[0] : payload, null, 2));
-    } else {
-      for (const result of results) printPreflight(result);
-    }
+    await runPreflight(jobs, ownWordings, registry, filtered, cfg, args);
     process.exit(0);
   }
 
   const results = [];
-  for (const one of jobs) results.push(await evaluate(one, filtered, cfg, args));
+  for (const one of jobs) results.push(await evaluate(one, ownWordings(one), filtered, cfg, args));
 
   if (args.json) {
-    const payload = results.map((result) => ({
+    printJson(results.map((result) => ({
       job: result.job, mode: result.mode, candidates: result.shown, decision: result.decision,
-      advice: advise(result.decision, result.candidates, emptySrc), registry: meta,
-    }));
-    console.log(JSON.stringify(payload.length === 1 ? payload[0] : payload, null, 2));
+      advice: advise(result.decision, result.candidates, emptySrc),
+    })), registry, args);
     process.exit(0);
   }
 
@@ -475,18 +441,19 @@ async function main() {
 }
 
 /** Rank one job and, when asked, run the semantic/deep pass over it. */
-async function evaluate(job, filtered, cfg, args) {
-  const ranked = rankReuse(filtered, job, args.candidates);
+async function evaluate(job, own, filtered, cfg, args) {
+  const wordings = await wordingsFor(job, own, cfg, args);
+  const ranked = rankWordings(filtered, [job, ...wordings], args.candidates);
   let candidates = args.semantic ? shortlist(filtered, job, args.candidates) : ranked;
   let decision = null;
   let mode = 'lexical';
   if (args.deep) {
-    const deep = await deepPass(job, filtered, cfg, args);
+    const deep = await deepPass(job, wordings, filtered, cfg, args);
     decision = deep.decision;
     candidates = deep.pool;
     mode = deep.mode;
   } else if (args.semantic) {
-    ({ decision, candidates, mode } = await decide(job, filtered, candidates, cfg, args));
+    ({ decision, candidates, mode } = await decide(job, wordings, filtered, candidates, cfg, args));
   }
   const shown = shownFor(decision, candidates, args.deep ? candidates : ranked);
   return { job, mode, candidates, decision, shown };

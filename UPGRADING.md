@@ -314,6 +314,19 @@ and used against the default OpenCode Go endpoint. A key is only for CI, another
 machine, a different endpoint, or `useSession: false`. Any OpenAI-compatible
 embeddings endpoint works.
 
+> **If you set a custom `endpoint`:** up to 0.7.21 a missing key fell back to
+> `OPENCODE_API_KEY` or your OpenCode session, and sent it to that endpoint. The
+> fallback now applies to `https://opencode.ai` only, for `reuse.endpoint` as well.
+> If you ran `--semantic`, `--deep` or `--embeddings` against another provider
+> without naming a key for it, rotate your OpenCode key and sign in again. A
+> custom endpoint that relied on the fallback now needs `apiKeyEnv` or `apiKey`. A
+> server on `localhost` needs none.
+
+To use another provider, run `node scripts/anti-slop/setup-embeddings.mjs`: it lists
+what this machine has (OpenCode Go, OpenRouter, Voyage, Ollama, LM Studio), and
+`--use <provider>` saves your pick in `anti-slop.local.json`. Existing configs keep
+working unchanged, and their cached index stays valid.
+
 `npm run docs:collisions` lists same-file surfaces/exports whose summaries share
 their distinctive words, so only the names separate them. It is advisory (exit
 0) unless `--fail-over N` is set. The fix is to state the behaviour in the words
@@ -1449,6 +1462,60 @@ baseline-growth gate will name it: that is the owner decision it exists for.
   nothing, exits 1 and prints the lines to add to your hook manager. `--force` does
   not override this. `upgrade-check` looks in the same place, so it may start
   reporting hooks as missing: they were not running before either.
+
+### 48. Claude Haiku can judge reuse candidates, without OpenCode
+
+`--semantic`, `--deep` and `--preflight` needed OpenCode or a System One key for
+their final decision. `reuse.decision` can now name Claude Haiku 5.5 instead,
+through a Claude Code sign-in, the Anthropic API or OpenRouter:
+
+```sh
+node scripts/anti-slop/setup-decision.mjs
+node scripts/anti-slop/setup-decision.mjs --use claude-code
+node scripts/anti-slop/setup-decision.mjs --test
+```
+
+What to do: nothing, unless you want it. Without `reuse.decision` the
+`decisionModels` cascade runs as before and its cached answers stay valid.
+
+- With a Claude provider set, OpenCode is not tried as a fallback: a failure gives
+  the lexical answer and a note. Set `opencode` to go back.
+- Claude is sent an excerpt of each candidate's code; JEV gets summaries only.
+- `--json` output for a Claude decision has `verdict` and `evidence`, an empty
+  `probabilities` map and a `null` `probability`.
+- `check-surfaces --classify` and `--same-job` still use OpenCode.
+
+### 49. Search for a job in other words
+
+`find-reuse.mjs` takes `--as "<same job, other words>"`, repeatable, and
+`--reword`, which asks Claude Haiku for the wordings. Both add at most ten
+candidates to the shortlist.
+
+What to do: nothing. Without the flags, results and cached answers are unchanged.
+
+- `--as` rewords one job. `--also` is still for different jobs.
+- `--reword` needs `reuse.decision` set to a Claude provider; otherwise it prints a
+  note and searches as before.
+- `eval-reuse.mjs --reword` adds a reworded row for each provider, and decision rows
+  now say how often a right answer was on the shortlist.
+
+### 50. Install for Claude Code
+
+```sh
+npx opencode-anti-slop . --target both     # keep OpenCode, add Claude Code
+npx opencode-anti-slop . --target claude   # Claude Code only
+```
+
+What to do: nothing, unless you want it. Without `--target`, an existing install
+stays OpenCode only and gets the same files as before.
+
+- Claude Code files go in `.claude/` and are tracked in `kit-files.json`, so local
+  edits survive upgrades like any other kit file.
+- If you copied `.opencode/skills` into `.claude/skills` by hand, the first run keeps
+  your copies. Add `--force` to replace them.
+- `--target claude` in an OpenCode repo leaves the `.opencode/` files where they are.
+  Delete them yourself if you no longer want them.
+- `--decisions <provider>` saves who judges reuse candidates, on this machine only.
 
 ## If something goes wrong
 

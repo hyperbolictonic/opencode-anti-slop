@@ -23,9 +23,8 @@ time, commit time, and push time.
 </div>
 
 Built for **React and Node** projects. The gates run on **any JS/TS codebase**;
-the skills use the standard Agent Skills format, so they also work with Claude
-Code by copying them into `.claude/skills/`. The scripts and git hooks are
-agent-agnostic.
+the skills, commands and reviewers install for OpenCode, Claude Code or both. The
+scripts and git hooks are agent-agnostic.
 
 > **Not affiliated with OpenCode.** This is an independent, third-party
 > companion — an addition built on the open Agent Skills format, not an official
@@ -43,6 +42,7 @@ the code never uses. See [What it catches](#what-it-catches).
 - [The problem](#the-problem)
 - [What it catches](#what-it-catches)
 - [Deep reuse search](#deep-reuse-search)
+- [Using it with Claude Code](#using-it-with-claude-code)
 - [What a session looks like](#what-a-session-looks-like)
 - [What's inside](#whats-inside)
 - [How enforcement works](#how-enforcement-works)
@@ -68,6 +68,14 @@ workflow, and (with `--hooks`) the git gates into the current directory:
 ```sh
 npx opencode-anti-slop --hooks
 ```
+
+For Claude Code, or for both agents in one repo:
+
+```sh
+npx opencode-anti-slop --hooks --target claude   # or: --target both
+```
+
+See [Using it with Claude Code](#using-it-with-claude-code).
 
 > **npm >= 11 and installing from GitHub instead of npm?** Use
 > `npx --allow-git=all github:hyperbolictonic/opencode-anti-slop --hooks`.
@@ -234,11 +242,37 @@ It costs one embedding pass per registry state — about 0.1–0.3¢ at
 cached under `.anti-slop/embeddings`, keyed by the entry text, the model list and
 the endpoint, so documentation edits re-embed and nothing else does.
 
-Embeddings are opt-in. **If you are signed in to OpenCode, you do not need a
+Embeddings are opt-in, and you can use a provider you already have. The installer
+asks at a terminal, an agent can ask through the `anti-slop-setup` skill, or run it
+yourself:
+
+```sh
+node scripts/anti-slop/setup-embeddings.mjs                  # what this machine has
+node scripts/anti-slop/setup-embeddings.mjs --use openrouter # save a choice
+node scripts/anti-slop/setup-embeddings.mjs --test           # one real call
+```
+
+| Provider | Model | Needs |
+|---|---|---|
+| `opencode-go` | `qwen3-embedding-8b` | OpenCode sign-in or `OPENCODE_API_KEY` |
+| `openrouter` | `qwen/qwen3-embedding-8b` | `OPENROUTER_API_KEY` |
+| `voyage` | `voyage-code-4` | `VOYAGE_API_KEY` |
+| `ollama` | EmbeddingGemma 2, or what you have | `ollama pull embeddinggemma-2:270m`; free and local |
+| `lmstudio` | EmbeddingGemma 2, or what you have | its server running; free and local |
+
+A detected key is never taken as consent: nothing is used until someone picks it.
+The choice is saved in `anti-slop.local.json` (gitignored), so teammates can differ.
+The precision figures above were measured on OpenCode Go only.
+
+**If you are signed in to OpenCode, you do not need a
 key**: the client reads the existing session (`opencode auth export`) and calls
 the default OpenCode Go endpoint. A key is only for CI, another machine, a
 different endpoint, or `useSession: false`. Auth order: injected key (tests),
 `apiKey` in the gitignored local file, `apiKeyEnv`, then the session.
+
+**OpenCode credentials go to OpenCode only.** The session and `OPENCODE_API_KEY`
+are fallbacks for `https://opencode.ai` endpoints. Any other endpoint gets the key
+you name for it in `apiKeyEnv` or `apiKey`, or the request is not made.
 
 ```jsonc
 "reuse": {
@@ -246,9 +280,10 @@ different endpoint, or `useSession: false`. Auth order: injected key (tests),
     "enabled": true,                       // false by default: lexical only
     "models": ["qwen3-embedding-8b"],      // tried in order, falls through on failure
     "endpoint": "https://…/v1/embeddings", // any OpenAI-compatible endpoint, local included
-    "useSession": true,                    // default; false requires an explicit key
-    "apiKeyEnv": "OPENCODE_API_KEY",       // used only when that env var exists
-    "dim": 1536
+    "apiKeyEnv": "MY_PROVIDER_KEY",        // that endpoint's own key; OpenCode needs none
+    "useSession": true,                    // default; OpenCode endpoints only
+    "dim": 1536,
+    "prompts": true                        // label queries and documents; on by default for Gemma only
   }
 }
 ```
@@ -259,6 +294,98 @@ makes no network call at all. Without a decision model it falls back to lexical 
 usage ordering. The default path never calls anything.
 
 Details: `UPGRADING.md` §13.
+
+### Who makes the final decision
+
+By default the OpenCode JEV models judge the shortlist. Without OpenCode, Claude
+Haiku 5.5 can do it, on whatever you already have:
+
+```sh
+node scripts/anti-slop/setup-decision.mjs                   # who can judge on this machine
+node scripts/anti-slop/setup-decision.mjs --use claude-code # save a choice
+node scripts/anti-slop/setup-decision.mjs --test            # one real decision
+```
+
+| Provider | Needs |
+|---|---|
+| `opencode` (default) | OpenCode sign-in or `OPENCODE_API_KEY` |
+| `claude-code` | Claude Code installed and signed in; no key |
+| `anthropic` | `ANTHROPIC_API_KEY` |
+| `openrouter` | `OPENROUTER_API_KEY` |
+
+- **Claude gives a verdict, not a percentage.** `reuse` needs Claude to be certain
+  and to quote a line that is really in that component; otherwise it is
+  `ambiguous`. A component that was not on the shortlist is rejected.
+- **Claude sees code.** Up to 28 lines per candidate go to the provider you pick.
+  JEV gets names and summaries only.
+- **`claude-code` runs with no tools**, outside your project, so its hooks and
+  `CLAUDE.md` do not load. If `ANTHROPIC_API_KEY` is set, Claude Code bills that
+  key instead of your sign-in.
+- **The precision figures above are for JEV.** On 46 labelled jobs in one repo,
+  with the same shortlists (one pass each, top pick only):
+
+| | JEV 1.13 free | Claude Haiku 5.5 |
+|---|---|---|
+| right entry chosen (33 possible) | 19 | 25 |
+| said `reuse`: right / wrong | 7 / 4 | 20 / 5 |
+| median time per decision | 0.6s | 3.7s, through Claude Code |
+
+That is a good sign for Haiku, not proof. To compare them on your own jobs:
+
+```sh
+node scripts/anti-slop/eval-reuse.mjs --suite eval-suite.json --k 1 --semantic-union --decisions opencode,claude-code
+```
+
+Use `--k 1` for this: Claude names one match and does not rank the rest.
+
+### When the search uses the wrong words
+
+The judge can only pick from the shortlist. In that comparison 13 of the 46 right
+answers never reached it, which can happen when the job and the code use different
+words. Search with other wordings of the same job too:
+
+```sh
+node scripts/anti-slop/find-reuse.mjs "hide the window but keep running" --as "close to tray" --as "background mode"
+node scripts/anti-slop/find-reuse.mjs "hide the window but keep running" --deep --reword
+```
+
+- `--as` is free, and repeatable. The kit's skills tell the agent to use it.
+- `--reword` asks Claude Haiku for up to three wordings, once per job. It needs
+  one of the Claude providers above, and is off unless you pass it.
+- Both only add candidates, ten at most, and the job as you wrote it is still what
+  gets judged.
+
+`--reword` on the same 46 jobs (one pass, scored on the top of the list, so not
+comparable with the table above):
+
+| | as written | reworded |
+|---|---|---|
+| a right answer was on the shortlist | 33 | 38 |
+| JEV 1.13 free put it first | 22 | 24 |
+| Claude Haiku 5.5 put it first | 26 | 28 |
+
+The shortlist gain is clear. The gain in final picks is small: JEV gained five jobs
+and lost three, Haiku gained four and lost two, so another run could differ. `--as`
+wordings from an agent have not been measured. To try your own jobs, add `--reword`
+to the `eval-reuse.mjs` command above.
+
+## Using it with Claude Code
+
+`--target claude` installs into `.claude/`. `--target both` adds that beside
+`.opencode/`. The choice is recorded, so later upgrades keep it.
+
+- **Set up by asking.** At a terminal the installer asks which agent, embeddings and
+  judge to use, and lists only what this machine already has. Or start Claude Code
+  and say "load anti-slop-setup and set this repo up": it asks the same things.
+- **Commands are `/anti-slop:review`, `/anti-slop:reuse` and so on.** Claude Code has
+  its own `/review` and `/upgrade`.
+- **Reviewers cannot change anything.** They get `Read`, `Grep` and `Glob`, and no
+  shell. The command that launches one saves the diff to a file for it.
+- **The component digest loads through `.claude/rules/anti-slop.md`.** Your
+  `CLAUDE.md` is never edited. If you have one, add `@AGENTS.md` to it: Claude Code
+  otherwise reads `CLAUDE.md` in place of `AGENTS.md`.
+- `--review-model` takes `opus`, `sonnet`, `haiku` or a Claude model id.
+- `--decisions claude-code` lets Claude Haiku judge reuse matches without a question.
 
 ## What a session looks like
 
@@ -372,8 +499,8 @@ JSDoc to every export). Everything above was verified by the project's
 ## FAQ
 
 **Do I need OpenCode?** No. The scripts, git hooks, CI template and schema
-work in any repo with any (or no) AI agent. The skills need OpenCode
-natively, or Claude Code by copying them to `.claude/skills/`.
+work in any repo with any (or no) AI agent. The skills, commands
+and reviewers need OpenCode, or Claude Code with `--target claude`.
 
 **Monorepos?** Point each package's config at its own `src` (`"src":
 "packages/app/src"`), and put an `AGENTS.md` in the package — OpenCode
@@ -646,6 +773,19 @@ scripts/anti-slop/
   reuse-decision.mjs            The decision-model client: question, candidate
                                 shortlist, model cascade (free first), CLI then
                                 HTTP, decision cache keyed by job and models.
+  reuse-verdict.mjs             What a ranking or an answer means: reuse, ambiguous
+                                or new, and which entries to show with it.
+  claude-decision.mjs           Claude Haiku as the judge, through Claude Code, the
+                                Anthropic API or OpenRouter; checks its quotes.
+  resolve-cli.mjs               Finds a CLI Node can spawn, Windows shims included.
+  setup-decision.mjs            Finds who can judge on this machine and saves the
+                                one a person picks (--use, --test).
+  setup-embeddings.mjs          Finds the embedding providers this machine has and
+                                saves the one a person picks (--use, --test).
+  embedding-providers.mjs       Provider presets, model labels and request dialects.
+  provider-credential.mjs       Which credential may go to which endpoint, so the
+                                OpenCode session and key never reach another
+                                provider. Shared by both clients and the doctor.
   reuse-arms.mjs                The retrieval arms eval-reuse measures: lexical,
                                 embedding, hybrid ordering and the union pool.
   embeddings.mjs                OpenAI-compatible embedding client: model list,
@@ -660,7 +800,8 @@ scripts/anti-slop/
                                 and prints the combined table; `--embedding-text`
                                 picks summary prose, a source excerpt, or both;
                                 `--semantic-union` has the decision model judge
-                                the union of both retrievers' candidates.
+                                the union of both retrievers' candidates;
+                                `--decisions a,b` compares providers on them.
                                 See eval-suite.example.json.
   add-reuse-labels.mjs          Append a batch of labelled jobs to a fixture,
                                 resolving symbol names against the live registry
@@ -1331,8 +1472,8 @@ strangers. Both are treated as attack surfaces.
   findings as strong signals, and `anti-slop.config.json` as the way to live
   with rare false positives.
 - **Agent support:** skills follow the Agent Skills format — native for
-  OpenCode, copyable to `.claude/skills/` for Claude Code. The scripts and
-  hooks work with any agent plus git. `/audit-ui` is OpenCode-specific.
+  OpenCode, or `.claude/` for Claude Code with `--target`. The scripts and
+  hooks work with any agent plus git.
 
 ## Framework presets (experimental mechanism)
 

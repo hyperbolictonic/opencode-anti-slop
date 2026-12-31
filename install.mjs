@@ -16,6 +16,7 @@
  * Copies:
  *   .opencode/skills/<selected skills>   -> <target>/.opencode/skills/
  *   .opencode/commands/*.md           -> <target>/.opencode/commands/
+ *   (--target claude|both: the same files, converted -> <target>/.claude/)
  *   scripts/anti-slop/*.mjs              -> <target>/scripts/anti-slop/
  *   templates/anti-slop-ci.yml           -> <target>/.github/workflows/
  *
@@ -36,7 +37,7 @@
  *   node install.mjs [target-repo-dir] [--for <preset>] [--force] [--hooks]
  */
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { availablePresetNames, resolvePreset, mergeStarterConfig } from './presets/resolve.mjs';
@@ -44,8 +45,12 @@ import { ensureGitignore } from './install-gitignore.mjs';
 import { printManualSteps } from './install-manual.mjs';
 import { printExtraGatesNote, writeStarterConfig } from './install-config.mjs';
 import { refreshHooks } from './install-hooks-step.mjs';
-import { agentFiles, chooseReviewers, modelText } from './install-agents.mjs';
-import { hashOf, installKitFiles, reportDirtyKit, writeManifest } from './install-kit-files.mjs';
+import { isEmbeddingChoice, offerEmbeddings } from './scripts/anti-slop/setup-embeddings.mjs';
+import { isDecisionChoice, offerDecision } from './scripts/anti-slop/setup-decision.mjs';
+import { agentFiles, chooseReviewers, pinReviewers } from './install-agents.mjs';
+import { ensureClaudeSettings, printClaudeSteps, stageClaude } from './install-claude.mjs';
+import { TARGET_NAMES, chooseTargets, ensureOpencodeInstructions } from './install-target.mjs';
+import { installKitFiles, reportDirtyKit } from './install-kit-files.mjs';
 import {
   CONTEXT_MODES, DIGEST_INSTRUCTION, isContextMode, readContextMode,
 } from './scripts/anti-slop/context-mode.mjs';
@@ -57,9 +62,10 @@ function printHelp() {
   const names = ['default', ...availablePresetNames(presetsDir)]
     .filter((v, i, a) => a.indexOf(v) === i);
   console.log([
-    'Usage: npx github:hyperbolictonic/opencode-anti-slop [target-dir] [--for <preset>] [--force] [--hooks] [--keep-local] [--dry-run] [--context <mode>] [--review-model <provider/model>] [--no-reviewer] [--goat-reviewer <provider/model>] [--no-goat-reviewer]',
+    'Usage: npx github:hyperbolictonic/opencode-anti-slop [target-dir] [--target <agent>] [--for <preset>] [--force] [--hooks] [--keep-local] [--dry-run] [--context <mode>] [--review-model <provider/model>] [--no-reviewer] [--goat-reviewer <provider/model>] [--no-goat-reviewer] [--embeddings <provider|none>]',
     '',
     '  target-dir      defaults to the current directory',
+    `  --target        coding agent to set up: ${TARGET_NAMES.join(' | ')} (default: keep the recorded one, or ask at a terminal, else opencode)`,
     `  --for           install a framework preset (available: ${names.join(', ')})`,
     '  --force         overwrite existing files, including local edits to kit files',
     '  --keep-local    on upgrade, keep local edits without writing .kit-new copies',
@@ -69,6 +75,8 @@ function printHelp() {
     '  --review-model  model for the optional deslop-reviewer subagent (default: inherit the session model)',
   '  --goat-reviewer model for the on-call reviewer (installed only when asked; costs tokens only when invoked)',
   '  --no-goat-reviewer  never install the on-call reviewer',
+    '  --embeddings    provider for reuse search, saved for this machine only (default: ask at a terminal, else off)',
+    '  --decisions     who judges reuse candidates: opencode, claude-code, anthropic or openrouter (default: ask at a terminal when set up for Claude)',
     '  --no-reviewer   skip the reviewer agent entirely',
   ].join('\n'));
 }
@@ -88,6 +96,9 @@ let targetArg = null;
 let reviewModel = null;
 let goatModel = null; // on-call reviewer: never installed unless asked for
 let contextArg = null;
+let embeddings = null;
+let decisions = null;
+let targetChoice = null;
 
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
@@ -106,6 +117,15 @@ for (let i = 0; i < argv.length; i++) {
     if (!goatModel || goatModel.startsWith('--')) {
       fail('--goat-reviewer requires a provider/model value (e.g. opencode/gpt-6.2-astra).');
     }
+  } else if (a === '--embeddings') {
+    embeddings = argv[++i];
+    if (!isEmbeddingChoice(embeddings)) fail('--embeddings requires opencode-go, openrouter, voyage, ollama, lmstudio or none.');
+  } else if (a === '--decisions') {
+    decisions = argv[++i];
+    if (!isDecisionChoice(decisions)) fail('--decisions requires opencode, claude-code, anthropic or openrouter.');
+  } else if (a === '--target') {
+    targetChoice = argv[++i];
+    if (!TARGET_NAMES.includes(targetChoice)) fail(`--target must be one of: ${TARGET_NAMES.join(', ')}`);
   } else if (a === '--no-goat-reviewer') {
     flags.add(a);
   } else if (a === '--review-model') {
@@ -162,16 +182,17 @@ if (kitTarget === target) {
 const kitPackage = JSON.parse(readFileSync(path.join(kitRoot, 'package.json'), 'utf8'));
 const markerPath = path.join(target, 'scripts', 'anti-slop', 'kit-version.json');
 
-/** Version recorded by a completed install, or null when there is no marker. */
-function installedVersion() {
+/** What a completed install recorded, or null when there is no marker. */
+function readMarker() {
   try {
-    return JSON.parse(readFileSync(markerPath, 'utf8').replace(/^\uFEFF/, '')).version ?? null;
+    return JSON.parse(readFileSync(markerPath, 'utf8').replace(/^\uFEFF/, ''));
   } catch {
     return null;
   }
 }
 
-const installed = installedVersion();
+const marker = readMarker();
+const installed = marker?.version ?? null;
 const upgrading = installed !== null;
 // The marker alone does not mean edits are tracked: an install from before the
 // manifest has no hashes, so this run cannot tell an edit from an old version.
@@ -239,6 +260,9 @@ if (preset) {
   }
   console.log(`Preset: ${preset.name} (${preset.status}) — ${preset.description}`);
 }
+const targets = await chooseTargets({ target, choice: targetChoice, marker, dryRun });
+const forOpencode = targets.includes('opencode');
+const forClaude = targets.includes('claude');
 // --- optional reviewers (decided before copying, so the plan is one pass) ------
 const reviewers = await chooseReviewers({ reviewModel, goatModel, dryRun, flags });
 const wantReviewer = reviewers.wantReviewer;
@@ -287,11 +311,15 @@ if (preset?.skillsDir && existsSync(preset.skillsDir)) {
   }
 }
 
+// Claude Code gets the same skills, converted; a preset skill still wins over a kit skill.
+const skillDirs = [...new Map(trees.map((tree) => [tree.destRel, tree.srcDir])).values()];
+if (!forOpencode) trees.length = 0;
+
 trees.push({ label: 'scripts/anti-slop', srcDir: path.join(kitRoot, 'scripts', 'anti-slop'), destRel: 'scripts/anti-slop' });
 
 const files = [];
 for (const entry of readdirSync(commandsSrc, { withFileTypes: true })) {
-  if (!entry.isFile() || !entry.name.endsWith('.md')) continue;
+  if (!forOpencode || !entry.isFile() || !entry.name.endsWith('.md')) continue;
   files.push({
     label: `.opencode/commands/${entry.name}`,
     rel: `.opencode/commands/${entry.name}`,
@@ -314,9 +342,12 @@ for (const retired of ['deslop-reviewer.md']) {
   }
 }
 
-files.push(...agentFiles(agentsSrc, { wantReviewer, goatModel }));
+if (forOpencode) files.push(...agentFiles(agentsSrc, { wantReviewer, goatModel }));
+const claude = forClaude
+  ? stageClaude({ kitRoot, skillDirs, mode: contextMode, wantReviewer, reviewModel: chosenModel, goatModel })
+  : { files: [], stage: null };
+files.push(...claude.files);
 
-mkdirSync(path.join(target, '.opencode'), { recursive: true });
 const result = installKitFiles({
   target,
   version: kitPackage.version,
@@ -324,64 +355,25 @@ const result = installKitFiles({
   files,
   flags: { force, keepLocal, dryRun, upgrading },
 });
+if (claude.stage) {
+  rmSync(claude.stage, { recursive: true, force: true });
+  if (!dryRun) console.log(`[ok] .claude (${claude.files.length} files: skills, commands, reviewers, rule)`);
+}
 
 if (dryRun) {
   console.log('[plan] dry run: nothing was written. Re-run without --dry-run to apply.');
   process.exit(0);
 }
 
-// A pinned reviewer model is a local choice, not a kit edit: record the hash of
-// the file as installed so the next upgrade does not report it as edited.
-const reviewerEntry = result.entries.find((entry) => entry.rel === '.opencode/agents/code-reviewer.md');
-const reviewerKept = reviewerEntry && (reviewerEntry.action === 'keep' || reviewerEntry.action === 'conflict');
-if (reviewerKept) {
-  // The repo owns this file now; editing it here would undo the edit the
-  // upgrade just protected. Say so instead.
-  console.log('[note] code-reviewer.md kept your local edits; --review-model not applied — set "model:" yourself if needed.');
-} else if (wantReviewer && chosenModel) {
-  const reviewerFile = path.join(agentsDest, 'code-reviewer.md');
-  if (existsSync(reviewerFile)) {
-    const text = readFileSync(reviewerFile, 'utf8');
-    const withModel = modelText(text, chosenModel);
-    writeFileSync(reviewerFile, withModel);
-    result.manifest.files['.opencode/agents/code-reviewer.md'] = hashOf(reviewerFile);
-    writeManifest(target, result.manifest);
-    console.log(`[ok] code-reviewer installed (model: ${chosenModel})`);
-  }
-} else if (wantReviewer) {
-  console.log('[ok] code-reviewer installed (model: inherited from the session)');
-  console.log('    Invoke it deliberately with /review — it costs tokens only when used.');
-} else {
-  console.log('[skip] optional code reviewer — review.enabled will be false in the starter config');
-}
-
-// The on-call reviewer: installed only when asked for, and pinned to the model
-// the user chose. It runs when invoked, never on a schedule.
-const goatEntry = result.entries.find((entry) => entry.rel === '.opencode/agents/goat-code-reviewer.md');
-if (goatModel && goatEntry) {
-  const goatFile = path.join(agentsDest, 'goat-code-reviewer.md');
-  const kept = goatEntry.action === 'keep' || goatEntry.action === 'conflict';
-  if (kept) {
-    console.log('[note] goat-code-reviewer.md kept your local edits; the model was not changed.');
-  } else if (goatModel !== 'inherit' && existsSync(goatFile)) {
-    const text = readFileSync(goatFile, 'utf8');
-    const withModel = modelText(text, goatModel);
-    writeFileSync(goatFile, withModel);
-    result.manifest.files['.opencode/agents/goat-code-reviewer.md'] = hashOf(goatFile);
-    writeManifest(target, result.manifest);
-    console.log(`[ok] goat-code-reviewer installed (model: ${goatModel}) - on call, costs tokens only when invoked.`);
-  } else {
-    console.log('[ok] goat-code-reviewer installed (model: inherited from the session) - on call.');
-  }
-  console.log('    Invoke it deliberately: @goat-code-reviewer review the diff against <base>.');
-}
+if (forOpencode) pinReviewers({ target, result, wantReviewer, chosenModel, goatModel });
+else if (!wantReviewer) console.log('[skip] optional code reviewer — review.enabled will be false in the starter config');
 
 // --- install marker ------------------------------------------------------------
 // Record what was installed so /upgrade can tell whether the repo is behind.
 // Written LAST, after every kit-owned copy: the marker is the completion stamp,
 // not an aspiration. Stamping it before the copies is how 0.6.0 could leave a
 // repo marked 0.6.1 whose gate scripts were still 0.5.0.
-writeFileSync(markerPath, `${JSON.stringify({ version: kitPackage.version, context: contextMode }, null, 2)}\n`);
+writeFileSync(markerPath, `${JSON.stringify({ version: kitPackage.version, context: contextMode, ...(forClaude ? { targets } : {}) }, null, 2)}\n`);
 console.log(`[ok] kit ${kitPackage.version} installed (scripts/anti-slop/kit-version.json)`);
 
 // --- starter config -----------------------------------------------------------
@@ -411,77 +403,23 @@ if (!wantReviewer) {
   }
 }
 
-// --- manual steps -----------------------------------------------------------
-/**
- * Register the generated inventory as an OpenCode instruction so every session
- * starts with it: "what already exists" must be in context, not a file the
- * agent has to remember to open. Creates opencode.json when absent; otherwise
- * merges the entry into an existing `instructions` array without touching any
- * other key. An unparsable config is left alone (manual step below).
- */
-function ensureOpencodeInstructions(target, mode) {
-  const file = path.join(target, 'opencode.json');
-  const entry = DIGEST_INSTRUCTION;
-  if (!existsSync(file)) {
-    writeFileSync(
-      file,
-      `${JSON.stringify({
-        $schema: 'https://opencode.ai/config.json',
-        ...(mode === 'lean' ? {} : { instructions: [entry] }),
-        // Filing a public issue is a human decision: the harness asks before
-        // any issue is created or commented on, so an agent cannot do it alone.
-        permissions: [
-          { action: 'shell', resource: 'gh issue create*', effect: 'ask' },
-          { action: 'shell', resource: 'gh issue comment*', effect: 'ask' },
-        ],
-      }, null, 2)}\n`,
-    );
-    console.log(
-      mode === 'lean'
-        ? `[ok] ${file} (lean: no always-on digest; gh issue create/comment require approval)`
-        : `[ok] ${file} (registers ${entry}; gh issue create/comment require approval)`,
-    );
-    return;
-  }
-  let config;
-  try {
-    config = JSON.parse(readFileSync(file, 'utf8'));
-  } catch (err) {
-    console.warn(`[warn] ${file} is not valid JSON (${err.message}); add "${entry}" to "instructions" manually.`);
-    return;
-  }
-  if (!config || typeof config !== 'object' || Array.isArray(config)) {
-    console.warn(`[warn] ${file} is not a JSON object; add "${entry}" to "instructions" manually.`);
-    return;
-  }
-  const instructions = Array.isArray(config.instructions) ? config.instructions : [];
-  if (mode === 'lean') {
-    if (!instructions.includes(entry)) {
-      console.log(`[ok] ${file} (lean: ${entry} is not registered)`);
-      return;
-    }
-    config.instructions = instructions.filter((item) => item !== entry);
-    writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`);
-    console.log(`[ok] ${file} (lean: removed ${entry} from instructions — it is read on demand)`);
-    return;
-  }
-  if (instructions.includes(entry)) {
-    console.log(`[ok] ${file} already registers ${entry}`);
-    return;
-  }
-  config.instructions = [...instructions, entry];
-  writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`);
-  console.log(`[ok] ${file} (added ${entry} to instructions)`);
-}
-
-ensureOpencodeInstructions(target, contextMode);
+// --- agent config -------------------------------------------------------------
+if (forOpencode) ensureOpencodeInstructions(target, contextMode);
+if (forClaude) ensureClaudeSettings(target);
 
 // --- .gitignore ---------------------------------------------------------------
 ensureGitignore(target);
 
+// --- embeddings (after .gitignore: the choice is written to an ignored file) ----
+await offerEmbeddings({ target, choice: embeddings }).catch((err) => console.warn(`[warn] embeddings not set up: ${err.message}`));
+if (forClaude || decisions) {
+  await offerDecision({ target, choice: decisions }).catch((err) => console.warn(`[warn] judge not set up: ${err.message}`));
+}
+
 // --- manual steps -------------------------------------------------------------
 reportDirtyKit(target, result.manifest.files, kitPackage.version, { dryRun, upgrading });
 printManualSteps(target, contextMode);
+if (forClaude) printClaudeSteps(target);
 
 // --- optional hooks ------------------------------------------------------------
 refreshHooks({ wantHooks, target, kitRoot });

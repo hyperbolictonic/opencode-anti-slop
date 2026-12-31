@@ -6,16 +6,22 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-import { advise, indexedCandidates, lexicalVerdict } from './find-reuse.mjs';
+import { indexedCandidates } from './find-reuse.mjs';
+import { advise, lexicalVerdict, shownFor } from './reuse-verdict.mjs';
+import { checkClaudeAnswer } from './claude-decision.mjs';
+import { shimTarget } from './resolve-cli.mjs';
+import { distinctWordings, rankWordings, rewordJob, widenPool } from './reword-job.mjs';
+import { decisionSection, detectDeciders } from './setup-decision.mjs';
 import { buildRegistry, rankReuse, shortlist } from './reuse-registry.mjs';
 import {
   askDecision,
+  askReuse,
   cachedDecision,
   decisionKey,
   askOpencode,
@@ -23,6 +29,7 @@ import {
   buildHttpBody,
   loadReuseConfig,
   parseDecision,
+  readKey,
 } from './reuse-decision.mjs';
 
 const GATE = fileURLToPath(new URL('./find-reuse.mjs', import.meta.url));
@@ -564,6 +571,245 @@ test('buildRegistry: a missing src root still returns dependencies, not a crash'
     const entries = buildRegistry(root);
     assert.ok(entries.some((entry) => entry.kind === 'dependency' && entry.id === 'dependency:zod'));
     assert.equal(entries.some((entry) => entry.kind === 'surface'), false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('readKey: OPENCODE_API_KEY is the default only for OpenCode endpoints', () => {
+  const saved = process.env.OPENCODE_API_KEY;
+  process.env.OPENCODE_API_KEY = 'opencode-key';
+  try {
+    const endpoint = 'https://vendor.example/v1/systemone';
+    assert.equal(readKey({}), 'opencode-key');
+    assert.equal(readKey({ endpoint }), '', 'an unnamed key must not go to another provider');
+    assert.equal(readKey({ endpoint, apiKey: 'local-key' }), 'local-key');
+    assert.equal(readKey({ endpoint, apiKeyEnv: 'OPENCODE_API_KEY' }), 'opencode-key', 'explicitly named');
+  } finally {
+    if (saved === undefined) delete process.env.OPENCODE_API_KEY;
+    else process.env.OPENCODE_API_KEY = saved;
+  }
+});
+
+// --- Claude Haiku as the judge ----------------------------------------------------
+
+const ESCAPE = { id: 'export:keys.ts#useEscape', kind: 'export', name: 'useEscape', summary: 'Call a handler on Escape.', file: 'keys.ts' };
+const DATE = { id: 'export:format.ts#formatDate', kind: 'export', name: 'formatDate', summary: 'Format a date.', file: 'format.ts' };
+const CODE = { [ESCAPE.id]: "export function useEscape(onClose) {\n  useKey('Escape', onClose);\n}", [DATE.id]: 'export function formatDate(value) {}' };
+const excerpt = (entry) => CODE[entry.id] ?? '';
+const SURE = { match: ESCAPE.id, evidence: "useKey('Escape',   onClose);", certain: true };
+
+test('checkClaudeAnswer: reuse needs certainty and a line that is really in that entry', () => {
+  const verdict = (answer) => checkClaudeAnswer({ ...SURE, ...answer }, [ESCAPE, DATE], excerpt).verdict;
+  assert.equal(verdict({}), 'reuse');
+  assert.equal(verdict({ certain: false }), 'ambiguous');
+  assert.equal(verdict({ certain: 'true' }), 'ambiguous');
+  assert.equal(verdict({ evidence: 'window.addEventListener("keydown")' }), 'ambiguous', 'an invented line');
+  assert.equal(verdict({ evidence: CODE[DATE.id] }), 'ambiguous', "another entry's line");
+  assert.equal(verdict({ evidence: '}' }), 'ambiguous', 'a fragment proves nothing');
+  assert.equal(verdict({ match: 'none_of_these' }), 'new');
+  assert.throws(() => verdict({ match: 'export:made-up.ts#x' }), /not on the shortlist/);
+  assert.throws(() => checkClaudeAnswer(null, [ESCAPE]), /names no match/);
+  const dependency = { id: 'dependency:zod', kind: 'dependency', name: 'zod', summary: 'installed schema validation' };
+  const quoted = checkClaudeAnswer({ match: dependency.id, evidence: 'installed schema validation', certain: true }, [dependency], excerpt);
+  assert.equal(quoted.verdict, 'reuse', 'an entry without code is quoted from its summary');
+});
+
+test('advise and shownFor: a checked verdict stands in for a probability', () => {
+  const decision = checkClaudeAnswer(SURE, [DATE, ESCAPE], excerpt);
+  assert.deepEqual(advise(decision, [DATE, ESCAPE]), { verdict: 'reuse', entry: ESCAPE, probability: null, evidence: "useKey('Escape', onClose);" });
+  assert.deepEqual(shownFor(decision, [DATE, ESCAPE], []).map((entry) => entry.name), ['useEscape', 'formatDate']);
+});
+
+/** Ask one HTTP provider against a stand-in response; returns the decision and what was sent. */
+async function askVia(provider, response, { env, status = 200, model } = {}) {
+  const sent = [];
+  const fetchImpl = async (url, init) => {
+    sent.push({ url, headers: init.headers, body: JSON.parse(init.body) });
+    return { ok: status < 400, status, json: async () => response };
+  };
+  const keys = env ?? { ANTHROPIC_API_KEY: 'anthropic-key', OPENROUTER_API_KEY: 'openrouter-key', OPENCODE_API_KEY: 'opencode-key' };
+  const asked = askReuse('close on escape', [ESCAPE, DATE], { decision: { provider, model } }, { env: keys, fetchImpl, excerpt });
+  return { decision: await asked.catch((err) => err), sent };
+}
+
+const anthropicSays = (answer, stop_reason = 'end_turn') => ({
+  stop_reason,
+  content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: JSON.stringify(answer) }],
+});
+
+test('askReuse: Anthropic gets its own key and the code; the answer is read past the thinking block', async () => {
+  const { decision, sent } = await askVia('anthropic', anthropicSays(SURE));
+  assert.equal(decision.verdict, 'reuse');
+  assert.equal(decision.model, 'anthropic/claude-haiku-5-5');
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].url, 'https://api.anthropic.com/v1/messages');
+  assert.equal(sent[0].headers['x-api-key'], 'anthropic-key');
+  assert.doesNotMatch(JSON.stringify(sent), /openrouter-key|opencode-key/);
+  assert.match(sent[0].body.messages[0].content, /useKey\('Escape'/);
+  assert.equal(sent[0].body.output_config.format.type, 'json_schema');
+  for (const rejected of ['temperature', 'top_p', 'fallbacks']) assert.equal(rejected in sent[0].body, false, rejected);
+});
+
+test('askReuse: OpenRouter gets its own key, slug and answer shape', async () => {
+  const says = (finish_reason) => ({ choices: [{ finish_reason, message: { content: JSON.stringify(SURE) } }] });
+  const { decision, sent } = await askVia('openrouter', says('stop'));
+  assert.equal(decision.verdict, 'reuse');
+  assert.equal(sent[0].url, 'https://openrouter.ai/api/v1/chat/completions');
+  assert.equal(sent[0].headers.Authorization, 'Bearer openrouter-key');
+  assert.equal(sent[0].body.model, 'anthropic/claude-haiku-5.5');
+  assert.match((await askVia('openrouter', says('length'))).decision.message, /stopped: length/);
+});
+
+test('askReuse: a refusal, a cut-off answer, an HTTP error and a missing key are errors, not verdicts', async () => {
+  for (const reason of ['refusal', 'max_tokens']) {
+    const { decision } = await askVia('anthropic', anthropicSays(SURE, reason));
+    assert.match(decision.message, new RegExp(`stopped: ${reason}`));
+  }
+  const limited = await askVia('anthropic', { error: { message: 'slow down' } }, { status: 429 });
+  assert.match(limited.decision.message, /HTTP 429: slow down/);
+  const keyless = await askVia('anthropic', anthropicSays(SURE), { env: { OPENCODE_API_KEY: 'opencode-key' } });
+  assert.match(keyless.decision.message, /needs ANTHROPIC_API_KEY/);
+  assert.equal(keyless.sent.length, 0, 'no key, no request');
+  assert.match((await askVia('constructor', {})).decision.message, /unknown reuse.decision.provider/);
+});
+
+/** A stand-in `claude` that records how it was called and prints `reply`. */
+function fakeClaude(dir, reply) {
+  const script = path.join(dir, 'claude.mjs');
+  const log = path.join(dir, 'called.json');
+  writeFileSync(
+    script,
+    `import { readFileSync, writeFileSync } from 'node:fs';
+writeFileSync(${JSON.stringify(log)}, JSON.stringify({ args: process.argv.slice(2), cwd: process.cwd(), input: readFileSync(0, 'utf8') }));
+console.log(${JSON.stringify(JSON.stringify(reply))});`,
+  );
+  return { runner: { cmd: process.execPath, prefix: [script] }, called: () => JSON.parse(readFileSync(log, 'utf8')) };
+}
+
+test('askReuse: Claude Code runs without tools, project hooks or the project folder', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'antislop-claude-'));
+  const ask = (reply) => {
+    const { runner, called } = fakeClaude(dir, reply);
+    return askReuse('close on escape', [ESCAPE], { decision: { provider: 'claude-code' } }, { claude: runner, excerpt }).then((decision) => ({ decision, ...called() }));
+  };
+  try {
+    const { decision, args, cwd, input } = await ask({ is_error: false, structured_output: SURE });
+    assert.equal(decision.verdict, 'reuse');
+    assert.equal(decision.model, 'claude-code/claude-haiku-5-5');
+    assert.equal(args[args.indexOf('--tools') + 1], '');
+    assert.ok(args.includes('--safe-mode'));
+    assert.equal(args.includes('--bare'), false, 'bare mode would ignore the subscription sign-in');
+    assert.notEqual(cwd, process.cwd());
+    assert.match(input, /useKey\('Escape'/);
+    await assert.rejects(ask({ is_error: true, result: 'not signed in' }), /not signed in/);
+    await assert.rejects(ask({ is_error: false, result: '' }), /no structured answer/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  await assert.rejects(askReuse('x', [ESCAPE], { decision: { provider: 'claude-code' } }, { claude: null }), /not found/);
+});
+
+test('askReuse: without a Claude provider the OpenCode cascade is asked, as before', async () => {
+  for (const cfg of [{}, { decision: { provider: 'opencode' } }]) {
+    const asked = [];
+    const cli = (body) => {
+      asked.push(body.model.id);
+      return { answers: [{ name: 'match', type: 'choice', choice: ESCAPE.id, probabilities: [{ value: ESCAPE.id, probability: 0.9 }] }] };
+    };
+    const decision = await askReuse('x', [ESCAPE], cfg, { runner: { cmd: 'opencode', prefix: [] }, cli, key: '' });
+    assert.deepEqual(asked, ['jev-1.13-free']);
+    assert.equal(decision.probability, 0.9);
+  }
+});
+
+test('decisionKey: a code edit asks Claude again, and leaves the OpenCode cache alone', () => {
+  const claude = { decision: { provider: 'anthropic' } };
+  const key = (cfg, read) => decisionKey('x', [ESCAPE], cfg, ['m'], read);
+  assert.notEqual(key(claude, excerpt), key(claude, () => 'edited'));
+  assert.notEqual(key(claude, excerpt), key({ decision: { provider: 'claude-code' } }, excerpt));
+  assert.equal(key({}, excerpt), key({}, () => 'edited'));
+});
+
+test('detectDeciders: says what each needs, who pays, and never a key', () => {
+  const detect = (env, signedIn) => {
+    const rows = detectDeciders({ env, session: () => null, claude: () => ({ loggedIn: signedIn }) });
+    assert.doesNotMatch(JSON.stringify(rows), /secret/);
+    return Object.fromEntries(rows.map((row) => [row.id, row]));
+  };
+  assert.equal(Object.values(detect({}, false)).some((row) => row.available), false);
+  assert.match(detect({}, true)['claude-code'].cost, /uses your Claude Code sign-in/);
+  const keyed = detect({ ANTHROPIC_API_KEY: 'secret' }, true);
+  assert.match(keyed['claude-code'].cost, /billed to ANTHROPIC_API_KEY/);
+  assert.deepEqual([keyed.anthropic.available, keyed.openrouter.available, keyed.opencode.available], [true, false, false]);
+  assert.deepEqual(decisionSection('openrouter'), { provider: 'openrouter' });
+  assert.throws(() => decisionSection('constructor'), /unknown provider/);
+});
+
+test('shimTarget: reads npm and pnpm shims, and is not fooled by the bundled node.exe', () => {
+  const npm = '@IF EXIST "%dp0%\\node.exe" (\r\n  SET "_prog=%dp0%\\node.exe"\r\n)\r\n"%_prog%"  "%dp0%\\node_modules\\x\\cli.js" %*';
+  assert.match(shimTarget(npm, 'C:\\npm'), /^C:\\npm[\\/]+node_modules\\x\\cli\.js$/);
+  assert.match(shimTarget('"%~dp0\\..\\claude.exe" %*', 'C:\\p'), /^C:\\p[\\/]+\.\.\\claude\.exe$/);
+  assert.equal(shimTarget('@echo off', 'C:\\p'), null);
+});
+
+// --- other wordings of a job ------------------------------------------------------
+
+test('widenPool: keeps the pool whole, adds a bounded number, and prefers what several rankings agree on', () => {
+  const [a, b, c, d, e] = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id }));
+  const ids = (pool) => pool.map((entry) => entry.id).join('');
+  assert.equal(ids(widenPool([a, b], [[c, d], [a, d], [e]], 2)), 'abdc');
+  assert.equal(ids(widenPool([a, b], [])), 'ab');
+});
+
+test('rankWordings: an entry is ranked by the wording that fits it best', () => {
+  const entries = [
+    { id: 'x', kind: 'export', capability: 'closeToTray', name: 'closeToTray', summary: 'Keep running in the system tray.' },
+    { id: 'y', kind: 'export', capability: 'formatDate', name: 'formatDate', summary: 'Format a date.' },
+  ];
+  assert.equal(rankWordings(entries, ['format a date'], 5)[0].id, 'y');
+  const [best] = rankWordings(entries, ['hide the window', 'keep running in the tray'], 5);
+  assert.equal(best.id, 'x');
+});
+
+test('rewordJob: asks once, keeps the answer, and drops repeats, blanks and extras', async () => {
+  const cacheDir = mkdtempSync(path.join(tmpdir(), 'antislop-reword-'));
+  try {
+    let calls = 0;
+    const wordings = ['Hide the window', ' close to tray ', '', 'Close to tray', 'minimise', 'background mode', 'extra'];
+    const deps = {
+      cacheDir,
+      env: { ANTHROPIC_API_KEY: 'k' },
+      fetchImpl: async (url, { body }) => {
+        calls += 1;
+        assert.deepEqual(JSON.parse(body).output_config.format.schema.required, ['wordings']);
+        return { ok: true, status: 200, json: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ wordings }) }] }) };
+      },
+    };
+    const cfg = { decision: { provider: 'anthropic' } };
+    const expected = ['close to tray', 'minimise', 'background mode'];
+    assert.deepEqual(await rewordJob('hide the window', cfg, deps), expected);
+    assert.deepEqual(await rewordJob('hide the window', cfg, deps), expected);
+    assert.equal(calls, 1);
+    await assert.rejects(rewordJob('x', {}, deps), /--as/);
+    assert.deepEqual(distinctWordings('x', ['X', 3, 'y']), ['y']);
+  } finally {
+    rmSync(cacheDir, { recursive: true, force: true });
+  }
+});
+
+test('CLI: --as finds an entry the job shares no words with; --reword without Claude says why and carries on', () => {
+  const root = fixture();
+  try {
+    const run = (...args) => spawnSync(process.execPath, [GATE, ...args, '--json'], { cwd: root, encoding: 'utf8' });
+    const coverage = (result) => JSON.parse(result.stdout).candidates[0]?.coverage ?? 0;
+    assert.equal(coverage(run('begin talking')), 0);
+    const widened = run('begin talking', '--as', 'open a conversation');
+    assert.ok(coverage(widened) > 0);
+    assert.equal(JSON.parse(widened.stdout).job, 'begin talking');
+    const refused = run('begin talking', '--reword');
+    assert.equal(refused.status, 0);
+    assert.match(refused.stderr, /not reworded/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

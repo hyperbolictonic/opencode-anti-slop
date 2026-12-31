@@ -25,7 +25,10 @@ In order:
    a plain-language description of the job. If one covers it, extend that entry;
    if nothing does, name the new capability and say why nothing existing covers
    it. Two entry points for one job is the failure this catches.
-   Add `--semantic` when the local OpenCode decision model is available: it
+   The search matches words, so add `--as "<same job, other words>"` two or three
+   times: the user's term, the mechanism, the likely component name. It is free.
+   Add `--semantic` when a decision model is set up (OpenCode, or Claude Haiku
+   through `setup-decision.mjs`): it
    settles "is this the same job?" and prints reuse / ambiguous / new. Lexical
    always works offline; a missing model or server falls back with a note.
    If the verdict is ambiguous, run `/reuse` (experimental): the reuse guru reads

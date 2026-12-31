@@ -31,6 +31,8 @@ const pkg = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const RUNTIME_FILES = [
   'install.mjs',
   'install-kit-files.mjs',
+  'install-claude.mjs',
+  'install-target.mjs',
   'presets/resolve.mjs',
   'presets/default/manifest.json',
   'templates/anti-slop-ci.yml',

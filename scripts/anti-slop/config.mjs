@@ -48,14 +48,14 @@ const KNOWN_SECTION_KEYS = {
   uiGuidelines: new Set(['src', 'rules', 'ignorePaths', 'bulkClassTokens']),
   reactChurn: new Set(['src', 'rules', 'ignorePaths', 'heavyComponents']),
   chrome: new Set(['src', 'primitive', 'roles', 'require', 'ignore', 'rules', 'shellStructure']),
-  reuse: new Set(['src', 'candidates', 'decisionModels', 'guruModels', 'endpoint', 'apiKeyEnv', 'apiKey', 'enabled', 'autonomy', 'embedding']),
+  reuse: new Set(['src', 'candidates', 'decisionModels', 'guruModels', 'endpoint', 'apiKeyEnv', 'apiKey', 'enabled', 'autonomy', 'embedding', 'decision']),
   gates: new Set(['extra', 'allowSkips']),
 };
 
 /** Keys `reuse.embedding` accepts; `model` is the back-compatible singular
  * alias of `models`, so an existing one-model config keeps working. */
 const EMBEDDING_KEYS = new Set([
-  'enabled', 'models', 'model', 'endpoint', 'apiKey', 'apiKeyEnv', 'dim', 'batch', 'useSession',
+  'enabled', 'models', 'model', 'endpoint', 'apiKey', 'apiKeyEnv', 'dim', 'batch', 'useSession', 'prompts',
 ]);
 
 /** Defaults for `reuse.embedding`: off unless a repo opts in. Endpoint and
@@ -102,7 +102,7 @@ function validateEmbedding(embedding, warns) {
   for (const key of Object.keys(embedding)) {
     if (!EMBEDDING_KEYS.has(key)) warns.push(`unknown key "reuse.embedding.${key}" (ignored)`);
   }
-  for (const key of ['enabled', 'useSession']) {
+  for (const key of ['enabled', 'useSession', 'prompts']) {
     if (embedding[key] !== undefined && typeof embedding[key] !== 'boolean') {
       warns.push(`reuse.embedding.${key} must be a boolean`);
     }
@@ -122,6 +122,19 @@ function validateEmbedding(embedding, warns) {
     if (embedding[key] !== undefined && (!Number.isInteger(embedding[key]) || embedding[key] <= 0)) {
       warns.push(`reuse.embedding.${key} must be a positive integer`);
     }
+  }
+}
+
+/** `reuse.decision` is `{ provider, model }`; the client rejects a provider it does not know. */
+function validateDecision(decision, warns) {
+  if (decision === undefined) return;
+  if (!decision || typeof decision !== 'object' || Array.isArray(decision)) {
+    warns.push('reuse.decision must be an object');
+    return;
+  }
+  for (const [key, value] of Object.entries(decision)) {
+    if (key !== 'provider' && key !== 'model') warns.push(`unknown key "reuse.decision.${key}" (ignored)`);
+    else if (typeof value !== 'string' || !value) warns.push(`reuse.decision.${key} must be a non-empty string`);
   }
 }
 
@@ -218,6 +231,7 @@ function validateKeyTypes(parsed, warns) {
   arr('reuse', 'guruModels');
   bool('reuse', 'enabled');
   validateEmbedding(parsed.reuse?.embedding, warns);
+  validateDecision(parsed.reuse?.decision, warns);
   validateGates(parsed.gates, warns);
   const reuseAutonomy = parsed.reuse?.autonomy;
   if (reuseAutonomy !== undefined && !['ask', 'auto'].includes(reuseAutonomy)) {
