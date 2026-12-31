@@ -21,14 +21,13 @@
  *         allow globs).
  */
 
-import { existsSync, readFileSync } from 'node:fs';
-import path from 'node:path';
+import { readFileSync } from 'node:fs';
 
 import { walk } from './lib.mjs';
 import { gateArgs, applyIgnorePaths, outputMode, isMainModule, RATCHET_FLAGS } from './cli.mjs';
 import { loadConfig } from './config.mjs';
 import { baselineGate, validateBaselineArgs } from './baseline.mjs';
-import { reportArming } from './arming.mjs';
+import { judgedArming, reportArming, scanRootOrInert } from './arming.mjs';
 import { capRows, printHidden } from './gate-report.mjs';
 
 /** Extensions that can carry JSX className literals. */
@@ -127,15 +126,12 @@ function main() {
   const mode = outputMode(args, config);
 
   const allow = Array.isArray(cfg.allow) ? cfg.allow : [];
-  const srcAbs = path.resolve(args.src);
-  if (!existsSync(srcAbs)) {
-    reportArming({ state: 'inert', reason: 'no-jsx', scanned: 0 });
-    console.log(
-      `[inert] no JSX sources under ${args.src} - the class-literal gate cannot fail here.\n` +
-      '    Point classLiterals.src at your components directory to enable it.',
-    );
-    process.exit(0);
-  }
+  const srcAbs = scanRootOrInert(
+    args.src,
+    `[inert] no JSX sources under ${args.src} - the class-literal gate cannot fail here.\n` +
+    '    Point classLiterals.src at your components directory to enable it.',
+    'no-jsx',
+  );
   const scanned = applyIgnorePaths(
     walk(srcAbs, srcAbs, { extensions: JSX_EXT }),
     allow,
@@ -152,9 +148,7 @@ function main() {
   reportArming(
     scanned.length === 0
       ? { state: 'inert', reason: 'no-jsx-files', scanned: 0 }
-      : args.reportOnly
-        ? { state: 'report-only', reason: 'flag', scanned: scanned.length }
-        : { state: 'armed', scanned: scanned.length },
+      : judgedArming(args, scanned.length),
   );
 
   if (flagged.length === 0) {

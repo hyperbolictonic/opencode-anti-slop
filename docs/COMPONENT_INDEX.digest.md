@@ -2,13 +2,13 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-63 modules, 297 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
+63 modules, 299 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
 
 | Module | Exports |
 |---|---|
 | `anti-slop/add-reuse-labels.mjs` | 3: parseLabelBlocks, resolveLabel, mergeLabels |
 | `anti-slop/affordance-policy.mjs` | 9: vendoredUi, configuredPrimitiveImports, signaturesIn, newSignatures, controlOwnerRules, validateControlOwners, untagged, ownerViolations, … (9) |
-| `anti-slop/arming.mjs` | 5: reportArming, parseArming, classifyGate, armingSummary, ARMING_STATES |
+| `anti-slop/arming.mjs` | 7: reportArming, judgedArming, scanRootOrInert, parseArming, classifyGate, armingSummary, ARMING_STATES |
 | `anti-slop/baseline.mjs` | 11: loadBaseline, saveBaseline, compareCounts, compareKindCounts, compareSets, baselineTotals, baselineDelta, validateBaselineArgs, … (11) |
 | `anti-slop/catalog-doc.mjs` | 4: sameCatalog, catalogRowCount, checkCatalog, guardEmptyWrite |
 | `anti-slop/check-affordances.mjs` | 8: extractAffordances, collectAffordances, findCollisions, SIGNATURES, signaturesIn, newSignatures, untagged, ownerViolations |

@@ -24,12 +24,12 @@
  * Config: anti-slop.config.json "affordances" section (src, reportPath, allow).
  */
 
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { walk } from './lib.mjs';
 import { gateArgs, resolveScanTarget, outputMode, isMainModule } from './cli.mjs';
 import { loadConfig } from './config.mjs';
-import { reportArming } from './arming.mjs';
+import { judgedArming, reportArming, scanRootOrInert } from './arming.mjs';
 import { capRows, printHidden } from './gate-report.mjs';
 import { checkCatalog, guardEmptyWrite } from './catalog-doc.mjs';
 import {
@@ -281,13 +281,11 @@ function main() {
   // `--summary` changes rendering only: same scan, same exit code, same arming.
   const mode = outputMode(args, config);
 
-  const srcAbs = path.resolve(args.src);
-  if (!existsSync(srcAbs)) {
-    reportArming({ state: 'inert', reason: 'no-sources', scanned: 0 });
-    console.log(`[inert] no sources under ${args.src} - the affordance gate cannot fail here.`);
-    console.log('    Point affordances.src at your components directory to enable it.');
-    process.exit(0);
-  }
+  const srcAbs = scanRootOrInert(
+    args.src,
+    `[inert] no sources under ${args.src} - the affordance gate cannot fail here.\n` +
+    '    Point affordances.src at your components directory to enable it.',
+  );
   for (const warning of validateControlOwners(cfg)) console.error(`[warn] ${warning}`);
   const allow = Array.isArray(cfg.allow) ? cfg.allow : [];
   const found = collectAffordances(srcAbs, cfg);
@@ -310,11 +308,7 @@ function main() {
 
   // Reported once, before the verdict: the findings path can exit 0 under
   // --report-only, and that run still scanned and judged.
-  reportArming(
-    args.reportOnly
-      ? { state: 'report-only', reason: 'flag', scanned: found.scanned }
-      : { state: 'armed', scanned: found.scanned },
-  );
+  reportArming(judgedArming(args, found.scanned));
   const failures = report(found, allow, mode, cfg);
   if (failures > 0) process.exit(args.reportOnly ? 0 : 1);
   process.exit(0);

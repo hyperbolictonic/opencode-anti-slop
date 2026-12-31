@@ -32,7 +32,7 @@ import {
 } from './cli.mjs';
 import { loadConfig, scanExtensions } from './config.mjs';
 import { baselineGate, validateBaselineArgs } from './baseline.mjs';
-import { reportArming } from './arming.mjs';
+import { judgedArming, reportArming } from './arming.mjs';
 import { capRows, printHidden } from './gate-report.mjs';
 
 // Defaults < anti-slop.config.json < CLI flags.
@@ -314,9 +314,7 @@ console.log(`[ok] Modularity check passed (${files.length} files within budgets)
 // The arming line comes before the baseline exit: a baseline-accepted run
 // scanned and passed, so silence here would report a working gate as `unknown`
 // (#94).
-const arming = args.reportOnly
-  ? { state: 'report-only', reason: 'flag', scanned: files.length }
-  : { state: 'armed', scanned: files.length };
+const arming = judgedArming(args, files.length);
 
 // --- baseline (ratchet) mode ---------------------------------------------------
 const decision = baselineGate({

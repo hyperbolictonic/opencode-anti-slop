@@ -29,7 +29,7 @@
  * Config: anti-slop.config.json "surfaces" section (src, reportPath).
  */
 
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { gateArgs, outputMode, isMainModule, RATCHET_FLAGS } from './cli.mjs';
@@ -42,7 +42,7 @@ import { collectCandidates, printCandidates } from './surface-candidates.mjs';
 import { classifyCandidates } from './surface-classify.mjs';
 import { printGroups, suggestGroups } from './surface-groups.mjs';
 import { loadReuseConfig } from './reuse-decision.mjs';
-import { reportArming } from './arming.mjs';
+import { reportArming, scanRootOrInert } from './arming.mjs';
 import { checkCatalog, guardEmptyWrite } from './catalog-doc.mjs';
 
 /** Surface records and catalog collection, re-exported so the gate stays the entry point. */
@@ -330,12 +330,10 @@ async function main() {
   // `--summary` changes rendering only: same scan, same exit code, same arming.
   const mode = outputMode(args, config);
 
-  const srcAbs = path.resolve(args.src);
-  if (!existsSync(srcAbs)) {
-    reportArming({ state: 'inert', reason: 'no-sources', scanned: 0 });
-    console.log(`[inert] no sources under ${args.src} - the surface gate cannot fail here.`);
-    process.exit(0);
-  }
+  const srcAbs = scanRootOrInert(
+    args.src,
+    `[inert] no sources under ${args.src} - the surface gate cannot fail here.`,
+  );
 
   const { surfaces, primitives, missing, scanned } = collectSurfaces(srcAbs);
 

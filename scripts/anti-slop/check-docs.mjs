@@ -23,7 +23,7 @@ import { extractExports } from './lib.mjs';
 import { gateArgs, collectPathFiles, resolveScanTarget, applyIgnorePaths, toScanRelative, outputMode, RATCHET_FLAGS } from './cli.mjs';
 import { loadConfig, scanExtensions } from './config.mjs';
 import { baselineGate, validateBaselineArgs } from './baseline.mjs';
-import { reportArming } from './arming.mjs';
+import { judgedArming, reportArming } from './arming.mjs';
 import { capRows, printHidden } from './gate-report.mjs';
 
 // Defaults < anti-slop.config.json < CLI flags.
@@ -106,9 +106,7 @@ if (files.length > 0 && filesWithExports === 0) {
 // The arming line is printed on every exit that judges the tree, including the
 // two baseline exits below: a baseline-accepted run scanned and passed, so
 // saying nothing would make the batch report a working gate as `unknown` (#93).
-const arming = args.reportOnly
-  ? { state: 'report-only', reason: 'flag', scanned: files.length }
-  : { state: 'armed', scanned: files.length };
+const arming = judgedArming(args, files.length);
 
 // --- baseline (ratchet) mode ---------------------------------------------------
 const decision = baselineGate({

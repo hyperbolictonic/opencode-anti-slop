@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 63 files, 297 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 63 files, 299 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (297)
+## Modules (299)
 
 | File | Export | When to use |
 |---|---|---|
@@ -23,10 +23,12 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/affordance-policy.mjs` | `ownerViolations` | Files implementing a control kind that disagree with its configured canonical owner. |
 | `anti-slop/affordance-policy.mjs` | `SIGNATURES` | Interaction implementations worth owning once. Patterns match source, not |
 | `anti-slop/arming.mjs` | `reportArming` | Print the one line the batch reads. `reason` is a short slug for an inert or |
+| `anti-slop/arming.mjs` | `judgedArming` | The arming state of a gate that scanned and judged: `--report-only` is the one flag that stops it failing. |
+| `anti-slop/arming.mjs` | `scanRootOrInert` | Absolute scan root for a gate; when it does not exist, reports inert with `message` and exits 0. |
 | `anti-slop/arming.mjs` | `parseArming` | The last arming line in a gate's output, or null. Only the last one counts: |
 | `anti-slop/arming.mjs` | `classifyGate` | Classify one finished gate. The arming line is authoritative; a gate that |
 | `anti-slop/arming.mjs` | `armingSummary` | `12 gates: 8 armed, 4 inert (a, b), 0 report-only, 0 skipped, 0 unknown` |
-| `anti-slop/arming.mjs` | `ARMING_STATES` | arming.mjs — how a gate says whether it could fail. |
+| `anti-slop/arming.mjs` | `ARMING_STATES` | Every state a gate can report; check a parsed or printed state against it. |
 | `anti-slop/baseline.mjs` | `loadBaseline` | Load a baseline snapshot; null when the file is absent, warn+null when unparsable. |
 | `anti-slop/baseline.mjs` | `saveBaseline` | Write a baseline snapshot with sorted keys so diffs stay stable. Merges with |
 | `anti-slop/baseline.mjs` | `compareCounts` | Compare per-file counts against a baseline { rel: count }. New = file unseen or count grew. |

@@ -32,7 +32,7 @@ import path from 'node:path';
 import { gateArgs, matchesAnyGlob, isMainModule } from './cli.mjs';
 import { loadConfig } from './config.mjs';
 import { lineOf, walk } from './lib.mjs';
-import { reportArming } from './arming.mjs';
+import { reportArming, scanRootOrInert } from './arming.mjs';
 
 const EXTENSIONS = ['.tsx', '.jsx', '.ts', '.js', '.mjs', '.cjs'];
 const SEVERITIES = new Set(['warn', 'error', 'off']);
@@ -270,12 +270,7 @@ function main() {
     process.exit(0);
   }
 
-  const srcAbs = path.resolve(args.src);
-  if (!existsSync(srcAbs)) {
-    reportArming({ state: 'inert', reason: 'no-sources', scanned: 0 });
-    console.log(`[inert] chrome: no sources under ${args.src}; nothing to check.`);
-    process.exit(0);
-  }
+  const srcAbs = scanRootOrInert(args.src, `[inert] chrome: no sources under ${args.src}; nothing to check.`);
 
   const ignore = Array.isArray(chrome.ignore) ? chrome.ignore : [];
   const requireGlobs = Array.isArray(chrome.require) ? chrome.require : null;
