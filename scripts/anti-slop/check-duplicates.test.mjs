@@ -139,3 +139,17 @@ test('duplicates: a counted-set change (minTokens) still warns', () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('duplicates: an apostrophe in JSX copy does not hide the clone below it', () => {
+  const dir = fixture({ maxDuplicatedLines: 5 });
+  try {
+    const clone = readFileSync(path.join(dir, 'src', 'a.ts'), 'utf8');
+    rmSync(path.join(dir, 'src', 'a.ts'));
+    writeFileSync(path.join(dir, 'src', 'a.tsx'), `export const Empty = () => <p>You don't have any</p>;\n${clone}`);
+    const r = run(dir);
+    assert.equal(r.status, 1, r.stdout);
+    assert.match(r.stderr, /absolute budget/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

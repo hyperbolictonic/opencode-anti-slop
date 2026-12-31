@@ -20,6 +20,7 @@ import {
   jsdocBefore,
   lineOf,
   parseLimitExceptions,
+  stripComments,
   stripNoise,
   tokenize,
   walk,
@@ -271,4 +272,75 @@ test('parseLimitExceptions: values and reasons; malformed directives are reporte
   assert.equal(invalid.length, 1);
   assert.equal(invalid[0].line, 3);
   assert.match(invalid[0].why, /reason/);
+});
+
+// --- quotes that are not strings ----------------------------------------------
+// Regression: an unpaired apostrophe in JSX copy (or a quote in a regex) opened
+// a "string" that swallowed the rest of the file, so every gate built on
+// stripNoise judged an almost empty file and passed.
+
+const QUOTE_CASES = [
+  ['JSX text', "const a = <p>You don't</p>;\nfunction after() {}"],
+  ['nested JSX text', "const a = (\n  <div className=\"x\">\n    <b>it's {n} o'clock</b> isn't\n  </div>\n);\nfunction after() {}"],
+  ['JSX in an expression container', "const a = <ul>{xs.map((x) => <li key={x}>don't</li>)}</ul>;\nfunction after() {}"],
+  ['JSX fragment and self-closing child', "const a = <>can't <br /> won't stop, don't</>;\nfunction after() {}"],
+  ['JSX attribute string with a newline', "const a = <p title=\"it's\n  two lines\">x</p>;\nfunction after() {}"],
+  ['JSX with type arguments', "const a = <List<Item> ref={r}>don't</List>;\nfunction after() {}"],
+  ['URL in JSX text', "const a = <p>https://x.test don't</p>;\nfunction after() {}"],
+  ['regex with a quote', "const q = /['\"]/g;\nfunction after() {}"],
+  ['regex with a backtick', "const q = s.replace(/`/, '');\nfunction after() {}"],
+  ['regex class holding a slash', "const q = /[/']/;\nfunction after() {}"],
+  ['nested template literal', "const s = `a ${b ? `it's` : ``} c`;\nfunction after() {}"],
+  ['division is not a regex', "const r = a / b; const t = 'x' / c;\nfunction after() {}"],
+  ['division after a non-null assertion', "const r = a! / 2; // don't {\nfunction after() {}"],
+  ['generic arrow is not JSX', "const id = <T>(x: T) => { return x; }; const s = \"it's\";\nfunction after() {}"],
+  ['type assertion is not JSX', "const a = <Foo>bar; const s = 'x';\nfunction after() {}"],
+];
+
+test('stripNoise: a quote inside JSX text, a regex or a template never hides later code', () => {
+  for (const [name, src] of QUOTE_CASES) {
+    const out = stripNoise(src);
+    assert.ok(out.includes('function after() {}'), `${name}: later code was swallowed\n${out}`);
+    assert.doesNotMatch(out.replaceAll('""', ''), /['"`]/, `${name}: a stray quote survived`);
+    assert.equal(out.split('\n').length, src.split('\n').length, `${name}: line count changed`);
+  }
+});
+
+test('stripComments: keeps JSX text, regex and strings verbatim while dropping comments', () => {
+  const src = "const a = <p>don't // stay</p>; // go\nconst q = /['\"]/; /* go */ const s = '// stay';";
+  assert.equal(
+    stripComments(src),
+    "const a = <p>don't // stay</p>; \nconst q = /['\"]/;  const s = '// stay';",
+  );
+});
+
+test('stripNoise: an unterminated quote costs one line, not the rest of the file', () => {
+  assert.match(stripNoise("const a = 'oops\nfunction after() {}"), /function after\(\) \{\}/);
+});
+
+test('stripNoise: many generic arrows in nested braces stay fast', () => {
+  const src = 'const f = <T>(x: T) => { g(<A>b); '.repeat(400) + '}'.repeat(400);
+  const started = Date.now();
+  stripNoise(src);
+  assert.ok(Date.now() - started < 2000, 'JSX backtracking must not be exponential');
+});
+
+test('isFunctionBody: a brace on its own line and multi-line return types', () => {
+  const last = (src) => isFunctionBody(src, src.lastIndexOf('{'));
+  for (const src of [
+    'function f(a: number)\n{',
+    'function f(a: number): Promise<void>\n{',
+    'const f = (a) =>\n{',
+    'function f(a: number): {\n  x: number;\n} {',
+    'async function f(): Promise<{\n  x: number;\n}> {',
+  ]) assert.ok(last(src), `should be a function body: ${src}`);
+  for (const src of [
+    'if (x)\n{',
+    'while (x)\n{',
+    'class A extends B(C)\n{',
+    'class A extends B(C) {',
+    'const x: Config =\n{',
+    'const y = a ? b(c) : d\ntry {',
+    'type T = {\n  x: number;\n}\nclass X {',
+  ]) assert.ok(!last(src), `should not be a function body: ${src}`);
 });

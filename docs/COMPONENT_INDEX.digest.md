@@ -2,7 +2,7 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-62 modules, 296 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
+63 modules, 297 exports under `scripts/`. Full "When to use" descriptions live in [docs/COMPONENT_INDEX.md](COMPONENT_INDEX.md) — grep it by concept before creating a component, hook, or utility (see `reuse-before-create`).
 
 | Module | Exports |
 |---|---|
@@ -48,6 +48,7 @@
 | `anti-slop/run-gates.mjs` | 5: stagedFiles, extraGates, treeHash, gatesDecision, GATES |
 | `anti-slop/run-project-checks.mjs` | 3: detectPackageManager, typecheckCommand, cleanGitEnv |
 | `anti-slop/scan-untrusted.mjs` | 4: scanText, summarise, SEVERITY_ORDER, RULES |
+| `anti-slop/source-lexer.mjs` | 1: nonCodeSpans |
 | `anti-slop/surface-candidates.mjs` | 4: findCandidates, collectCandidates, printCandidates, CANDIDATE_EXT |
 | `anti-slop/surface-classify.mjs` | 11: buildClassifyItems, parseDecisions, verifyDecisions, askChat, buildClassifyHttpBody, parseHttpDecisions, loadCache, saveCache, … (11) |
 | `anti-slop/surface-extract.mjs` | 2: extractSurfaces, collectSurfaces |

@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 62 files, 296 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 63 files, 297 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (296)
+## Modules (297)
 
 | File | Export | When to use |
 |---|---|---|
@@ -256,6 +256,7 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/scan-untrusted.mjs` | `summarise` | Counts by severity, plus the highest severity present. |
 | `anti-slop/scan-untrusted.mjs` | `SEVERITY_ORDER` | Severity ranking; `--fail-on` compares against it. |
 | `anti-slop/scan-untrusted.mjs` | `RULES` | Line-oriented patterns. Severity is about consequence, not confidence: a |
+| `anti-slop/source-lexer.mjs` | `nonCodeSpans` | Locate comments, string-like literals and JSX text in JS/TS/JSX source; use |
 | `anti-slop/surface-candidates.mjs` | `findCandidates` | Candidates in one file. `declarations` comes from `scanDeclarations`, so the |
 | `anti-slop/surface-candidates.mjs` | `collectCandidates` | Every candidate under a scan root, with the number of files read and the |
 | `anti-slop/surface-candidates.mjs` | `printCandidates` | Print the candidate list; high confidence, then shell-reachable, then path. |
