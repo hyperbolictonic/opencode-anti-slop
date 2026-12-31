@@ -313,8 +313,16 @@ node scripts/anti-slop/setup-decision.mjs --test            # one real decision
 - **`claude-code` runs with no tools**, outside your project, so its hooks and
   `CLAUDE.md` do not load. If `ANTHROPIC_API_KEY` is set, Claude Code bills that
   key instead of your sign-in.
-- **The precision figures above are for JEV.** Claude has not been measured on
-  those jobs yet. To compare them on yours:
+- **The precision figures above are for JEV.** On 46 labelled jobs in one repo,
+  with the same shortlists (one pass each, top pick only):
+
+| | JEV 1.13 free | Claude Haiku 5.5 |
+|---|---|---|
+| right entry chosen (33 possible) | 19 | 25 |
+| said `reuse`: right / wrong | 7 / 4 | 20 / 5 |
+| median time per decision | 0.6s | 3.7s, through Claude Code |
+
+That is a good sign for Haiku, not proof. To compare them on your own jobs:
 
 ```sh
 node scripts/anti-slop/eval-reuse.mjs --suite eval-suite.json --k 1 --semantic-union --decisions opencode,claude-code
