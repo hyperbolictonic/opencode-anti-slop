@@ -59,33 +59,34 @@ export function askReuse(job, candidates, cfg = {}, deps = {}) {
  */
 export async function cachedDecision(job, candidates, cfg = {}, deps = {}) {
   const models = modelsFor(cfg, deps);
-  const cacheDir = deps.cacheDir ?? path.join('.anti-slop', 'decisions');
   const key = decisionKey(job, candidates, cfg, models, deps.excerpt);
-  const file = path.join(cacheDir, `${key}.json`);
+  const ask = deps.ask ?? askReuse;
+  const { answer, cached } = await cachedAnswer(key, () => ask(job, candidates, cfg, { ...deps, models }), deps);
+  return { ...answer, cached };
+}
 
-  if (!deps.fresh && existsSync(file)) {
+/** A model's answer from disk when `key` matches, else a fresh one, kept for next time. */
+export async function cachedAnswer(key, ask, { cacheDir = path.join('.anti-slop', 'decisions'), fresh = false } = {}) {
+  const file = path.join(cacheDir, `${key}.json`);
+  if (!fresh && existsSync(file)) {
     try {
       const data = JSON.parse(readFileSync(file, 'utf8'));
       if (data.key === key && data.decision && typeof data.decision === 'object') {
-        return { ...data.decision, cached: true };
+        return { answer: data.decision, cached: true };
       }
     } catch {
       /* fall through to a fresh ask */
     }
   }
-
-  const ask = deps.ask ?? askReuse;
-  const decision = await ask(job, candidates, cfg, { ...deps, models });
+  const answer = await ask();
   try {
     mkdirSync(cacheDir, { recursive: true });
-    writeFileSync(file, JSON.stringify({ key, decision, at: new Date().toISOString() }));
+    writeFileSync(file, JSON.stringify({ key, decision: answer, at: new Date().toISOString() }));
   } catch {
     /* read-only checkout: the answer still stands */
   }
-  return { ...decision, cached: false };
+  return { answer, cached: false };
 }
-
-
 
 /**
  * Reuse config with the local override merged in. `anti-slop.local.json` is for

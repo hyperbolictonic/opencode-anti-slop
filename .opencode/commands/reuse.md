@@ -11,8 +11,11 @@ edit; `reuse.autonomy` (`ask` | `auto`) governs proposals from `reuse-scope`.
 ## 1. Get candidates
 
 ```sh
-node scripts/anti-slop/find-reuse.mjs --json --semantic "<job>"
+node scripts/anti-slop/find-reuse.mjs --json --semantic "<job>" --as "<same job, other words>"
 ```
+
+Repeat `--as` for two or three wordings: the user's term, the mechanism, the likely
+component name. They widen the shortlist for free.
 
 `--semantic` tries `reuse.decisionModels` in order (free first), or asks Claude
 Haiku when `reuse.decision` names a Claude provider, and falls back to lexical with a printed note. Continue with whatever it returns; never fail the

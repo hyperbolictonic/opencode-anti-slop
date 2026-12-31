@@ -13,7 +13,7 @@
  *                            [--json] [--semantic] [--embeddings]
  *                            [--hybrid [--hybrid-sizes 10,20,50]]
  *                            [--embedding-text summary|code|both]
- *                            [--decisions opencode,claude-code,anthropic,openrouter]
+ *                            [--decisions opencode,claude-code,anthropic,openrouter] [--reword]
  *        node eval-reuse.mjs --suite eval-suite.json [same arms]
  */
 
@@ -78,6 +78,7 @@ function parseArgs(argv) {
     hybrid: false,
     hybridSizes: [],
     decisions: [],
+    reword: false,
     embeddingText: 'summary',
   };
   for (let i = 0; i < argv.length; i += 1) {
@@ -97,6 +98,10 @@ function parseArgs(argv) {
       args.semantic = true;
       args.decisions = parseDecisions(argv[++i]);
     }
+    else if (flag === '--reword') {
+      args.semantic = true;
+      args.reword = true;
+    }
     else if (flag === '--embeddings') args.embeddings = true;
     else if (flag === '--hybrid') args.hybrid = true;
     else if (flag === '--embedding-text') {
@@ -113,11 +118,12 @@ function parseArgs(argv) {
         .map(Number)
         .filter((size) => Number.isInteger(size) && size > 0);
     } else if (flag === '-h' || flag === '--help') {
-      console.log('Usage: node eval-reuse.mjs [--repo path] [--labels file] [--src src] [--k 3] [--json] [--semantic] [--embeddings] [--hybrid [--hybrid-sizes 10,20,50]] [--embedding-text summary|code|both] [--decisions a,b]');
+      console.log('Usage: node eval-reuse.mjs [--repo path] [--labels file] [--src src] [--k 3] [--json] [--semantic] [--embeddings] [--hybrid [--hybrid-sizes 10,20,50]] [--embedding-text summary|code|both] [--decisions a,b] [--reword]');
       console.log('       node eval-reuse.mjs --suite eval-suite.json [same arms]');
       console.log('  --semantic: decision model picks among the top-10 candidates (one model call per job)');
       console.log('  --semantic-union: decision model picks among the union of lexical and embedding top-10 (implies --embeddings)');
       console.log('  --decisions a,b: one decision-model row per provider over the same candidates (implies --semantic; add --semantic-union for the --deep pool)');
+      console.log('  --reword: a second row per provider, with each job also searched in Claude\'s other wordings (one more call per job)');
       console.log('  --embeddings: cosine over embedded entries and jobs (one batched pass + one call per job)');
       console.log('  --hybrid: embeddings choose a pool, lexical + usage order it (default pools 10,20,50)');
       console.log('  --embedding-text: what an entry is embedded as - purpose prose (default), source excerpt, or both');
@@ -136,9 +142,10 @@ function armTitle(arm) {
   if (arm === 'withUsage') return 'lexical + usage';
   if (arm === 'semantic') return 'semantic';
   if (arm === 'semantic@union') return 'semantic (union)';
+  if (arm.endsWith('+reword')) return `${armTitle(arm.slice(0, -'+reword'.length))} reworded`;
   if (arm === 'semantic-indexed') return 'semantic (indexed)';
   if (arm === 'embeddings') return 'embeddings';
-  const judged = /^(semantic(?:@union)?):(.+)$/.exec(arm);
+  const judged = /^(semantic(?:@union)?(?:\+reword)?):(.+)$/.exec(arm);
   if (judged) return `${armTitle(judged[1])} ${judged[2]}`;
   const hybrid = /^hybrid@(\d+)$/.exec(arm);
   if (hybrid) return `hybrid (pool ${hybrid[1]})`;
@@ -165,6 +172,7 @@ function printRepo(result, k) {
       `  precision@${k} ${armTitle(arm).padEnd(20)} ${pct(score.precisionAtK)}  (${score.hits}/${score.jobs})${armModel(score)}${cached}${failed}`,
     );
     console.log(`  recall@10 ${''.padEnd(22)} ${score.recalledAt10}/${score.jobs}`);
+    if (score.shortlisted !== undefined) console.log(`  a right answer was on the shortlist: ${score.shortlisted}/${score.jobs}`);
   }
   console.log('');
   for (const row of scores.withUsage.rows) {
@@ -186,9 +194,10 @@ function printCombined(results, combined, k) {
       continue;
     }
     const precision = `${pct(score.precisionAtK)} (${score.hits}/${score.jobs})`;
+    const possible = score.shortlisted === undefined ? '' : `   shortlisted ${score.shortlisted}/${score.jobs}`;
     console.log(
       `  ${armTitle(arm).padEnd(20)} precision@${k} ${precision.padEnd(16)}` +
-        `   recall@10 ${score.recalledAt10}/${score.jobs} (${pct(score.recalledAt10 / score.jobs)})`,
+        `   recall@10 ${score.recalledAt10}/${score.jobs} (${pct(score.recalledAt10 / score.jobs)})${possible}`,
     );
   }
 }
@@ -216,6 +225,7 @@ async function runSuite(args, hybridSizes) {
         embeddings: args.embeddings,
         hybridSizes,
         decisions: args.decisions,
+        reword: args.reword,
         embeddingText: args.embeddingText,
       }),
     );
@@ -241,6 +251,7 @@ async function runSingle(args, hybridSizes) {
     embeddings: args.embeddings,
     hybridSizes,
     decisions: args.decisions,
+    reword: args.reword,
     embeddingText: args.embeddingText,
   });
   const { without, withUsage, semantic, embeddings } = result.scores;

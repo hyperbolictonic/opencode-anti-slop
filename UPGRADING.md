@@ -1451,6 +1451,20 @@ What to do: nothing, unless you want it. Without `reuse.decision` the
   `probabilities` map and a `null` `probability`.
 - `check-surfaces --classify` and `--same-job` still use OpenCode.
 
+### 49. Search for a job in other words
+
+`find-reuse.mjs` takes `--as "<same job, other words>"`, repeatable, and
+`--reword`, which asks Claude Haiku for the wordings. Both add at most ten
+candidates to the shortlist.
+
+What to do: nothing. Without the flags, results and cached answers are unchanged.
+
+- `--as` rewords one job. `--also` is still for different jobs.
+- `--reword` needs `reuse.decision` set to a Claude provider; otherwise it prints a
+  note and searches as before.
+- `eval-reuse.mjs --reword` adds a reworded row for each provider, and decision rows
+  now say how often a right answer was on the shortlist.
+
 ## If something goes wrong
 
 - **“Model is unavailable”** — expected for a free model; the chain should fall

@@ -97,6 +97,9 @@ export function combineScores(results) {
       ...totals,
       precisionAtK: totals.jobs ? totals.hits / totals.jobs : null,
     };
+    if (present.every((result) => result.scores[arm].shortlisted !== undefined)) {
+      combined[arm].shortlisted = present.reduce((sum, result) => sum + result.scores[arm].shortlisted, 0);
+    }
   }
   return combined;
 }

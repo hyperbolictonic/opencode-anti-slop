@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 69 files, 324 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 70 files, 331 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (324)
+## Modules (331)
 
 | File | Export | When to use |
 |---|---|---|
@@ -92,7 +92,8 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/claude-decision.mjs` | `claudeModel` | The model a Claude decision uses: the configured one, else the provider's Haiku. |
 | `anti-slop/claude-decision.mjs` | `claudePrompt` | The question as one JSON document: the job and every candidate with its code. |
 | `anti-slop/claude-decision.mjs` | `checkClaudeAnswer` | Turn Claude's answer into a decision, trusting only what can be checked against the shortlist. |
-| `anti-slop/claude-decision.mjs` | `askClaude` | Ask the configured provider which candidate does the job. Throws with a printable message; the caller falls back. |
+| `anti-slop/claude-decision.mjs` | `askClaudeJson` | Ask the configured provider `{ name, system, schema, prompt }`; resolves to the JSON answer. Throws with a printable message. |
+| `anti-slop/claude-decision.mjs` | `askClaude` | Ask which candidate does the job. Throws with a printable message; the caller falls back. |
 | `anti-slop/claude-decision.mjs` | `resolveClaude` | The local Claude Code, or null. CLAUDE_BIN names one that is not on PATH. |
 | `anti-slop/claude-decision.mjs` | `CLAUDE_PROVIDERS` | Who can run Claude Haiku for the reuse decision. |
 | `anti-slop/cli.mjs` | `parseFlags` | Parse CLI flags uniformly across gate scripts. |
@@ -217,6 +218,7 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/reuse-decision.mjs` | `decisionKey` | Stable key for a decision: the job, every candidate's text and kind, the |
 | `anti-slop/reuse-decision.mjs` | `askReuse` | Which candidate does the job, from whichever provider `reuse.decision` names; the OpenCode cascade when it names none. |
 | `anti-slop/reuse-decision.mjs` | `cachedDecision` | Ask for a decision, reusing an on-disk answer when the key matches. A deep |
+| `anti-slop/reuse-decision.mjs` | `cachedAnswer` | A model's answer from disk when `key` matches, else a fresh one, kept for next time. |
 | `anti-slop/reuse-decision.mjs` | `loadReuseConfig` | Reuse config with the local override merged in. `anti-slop.local.json` is for |
 | `anti-slop/reuse-decision.mjs` | `resolveOpencode` | Resolve a runnable `opencode` (Node cannot spawn the Windows .cmd shims). |
 | `anti-slop/reuse-decision.mjs` | `buildDecisionBody` | One System One choice over the candidates, plus an explicit "none". |
@@ -252,6 +254,11 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/review-scope.mjs` | `resolveBase` | The merge-base with the mainline, falling back to the parent commit. |
 | `anti-slop/review-scope.mjs` | `changedFiles` | Changed files and line counts between base and the working tree (so |
 | `anti-slop/review-scope.mjs` | `reviewDecision` | Decide whether a review is warranted. Pure: no printing, no exit. |
+| `anti-slop/reword-job.mjs` | `distinctWordings` | Usable other wordings: trimmed, distinct from each other and from the job. |
+| `anti-slop/reword-job.mjs` | `rewordJob` | Ask Claude Haiku for other wordings of `job`; cached, because a new wording would also re-ask the judge. |
+| `anti-slop/reword-job.mjs` | `widenPool` | `pool` followed by the best new entries from other rankings. An entry several rankings place high comes first. |
+| `anti-slop/reword-job.mjs` | `widenByWordings` | `pool` widened by searching `entries` for each wording: by words, and through `embedded(wording)` where there is an index. |
+| `anti-slop/reword-job.mjs` | `rankWordings` | Lexical ranking over several wordings of one job: each entry keeps the coverage of the wording that fits it best. |
 | `anti-slop/rule-config.mjs` | `ruleGateArgs` | Shared CLI bootstrap for the rule-table gates: flags + baseline validation. |
 | `anti-slop/rule-config.mjs` | `printRuleList` | Print one `id<TAB>summary` row per rule for `--list`. |
 | `anti-slop/rule-config.mjs` | `isMainModule` | True when this module is the process entry point, not an imported library. |

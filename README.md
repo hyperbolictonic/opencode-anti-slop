@@ -330,6 +330,25 @@ node scripts/anti-slop/eval-reuse.mjs --suite eval-suite.json --k 1 --semantic-u
 
 Use `--k 1` for this: Claude names one match and does not rank the rest.
 
+### When the search uses the wrong words
+
+The judge can only pick from the shortlist. In that comparison 13 of the 46 right
+answers never reached it, which can happen when the job and the code use different
+words. Search with other wordings of the same job too:
+
+```sh
+node scripts/anti-slop/find-reuse.mjs "hide the window but keep running" --as "close to tray" --as "background mode"
+node scripts/anti-slop/find-reuse.mjs "hide the window but keep running" --deep --reword
+```
+
+- `--as` is free, and repeatable. The kit's skills tell the agent to use it.
+- `--reword` asks Claude Haiku for up to three wordings, once per job. It needs
+  one of the Claude providers above, and is off unless you pass it.
+- Both only add candidates, ten at most, and the job as you wrote it is still what
+  gets judged.
+- **Not measured yet.** `eval-reuse.mjs --decisions claude-code --reword` prints
+  results with and without rewording, and how often a right answer was on the shortlist.
+
 ## What a session looks like
 
 You ask for a feature: *"add a booking history page for clients."* With the

@@ -11,10 +11,12 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { buildRegistry, rankReuse } from './reuse-registry.mjs';
+import { usesClaude } from './claude-decision.mjs';
 import { askReuse, loadReuseConfig } from './reuse-decision.mjs';
+import { rewordJob, widenByWordings } from './reword-job.mjs';
 import { cachedCorpus, entryText, modelList, rankWithCorpus } from './embeddings.mjs';
 import { rankSurfaces } from './surface-rank.mjs';
-import { scoreRanking, unresolvedLabels } from './reuse-scoring.mjs';
+import { acceptedIds, scoreRanking, unresolvedLabels } from './reuse-scoring.mjs';
 
 /** Embedding signal variants: purpose prose, source excerpt, or both. */
 export const EMBEDDING_TEXT_MODES = ['summary', 'code', 'both'];
@@ -86,9 +88,13 @@ function rankWithoutUsage(entries, job, limit) {
 async function semanticOrderings(labels, cfg, baseFor, deps) {
   const orderings = new Map();
   let failed = 0;
+  let shortlisted = 0;
   const models = new Set();
-  for (const { job } of labels) {
+  for (const label of labels) {
+    const { job } = label;
     const base = baseFor(job);
+    const accepted = new Set(acceptedIds(label));
+    if (base.some((entry) => accepted.has(entry.id))) shortlisted += 1;
     if (base.length === 0) {
       orderings.set(job, []);
       continue;
@@ -109,7 +115,38 @@ async function semanticOrderings(labels, cfg, baseFor, deps) {
       orderings.set(job, base);
     }
   }
-  return { orderings, models: [...models], failed };
+  return { orderings, models: [...models], failed, shortlisted };
+}
+
+/** One row per provider over the candidates `baseFor` gives; `null` is the configured provider. */
+async function decisionScores({ arm, decisions, fixture, entries, k, cfg, baseFor, deps }) {
+  const scores = {};
+  for (const provider of decisions.length > 0 ? decisions : [null]) {
+    const judgeCfg = provider ? { ...cfg, decision: { provider } } : cfg;
+    const { orderings, ...run } = await semanticOrderings(fixture.jobs, judgeCfg, baseFor, deps);
+    scores[provider ? `${arm}:${provider}` : arm] = {
+      ...scoreRanking(fixture.jobs, (all, job) => orderings.get(job) ?? rankReuse(all, job, 10), entries, k),
+      ...run,
+    };
+  }
+  return scores;
+}
+
+/** `baseFor` with each job also searched in Claude's other wordings, asked of the first Claude provider being compared. */
+async function rewordedBase({ fixture, entries, cfg, decisions, baseFor, embedded, deps }) {
+  const provider = decisions.find((name) => name !== 'opencode');
+  const rewordCfg = provider && !usesClaude(cfg) ? { ...cfg, decision: { provider } } : cfg;
+  const pools = new Map();
+  for (const { job } of fixture.jobs) {
+    let wordings = [];
+    try {
+      wordings = await rewordJob(job, rewordCfg, deps);
+    } catch (err) {
+      console.error(`[warn] "${job}" not reworded: ${err.message}`);
+    }
+    pools.set(job, await widenByWordings(baseFor(job), entries, wordings, embedded));
+  }
+  return (job) => pools.get(job);
 }
 
 /**
@@ -123,7 +160,7 @@ async function indexedOrderings(labels, entries, cfg, text, { cacheDir, deps } =
   for (const { job } of labels) {
     orderings.set(job, await rankWithCorpus(corpus, job, cfg, deps));
   }
-  return { orderings, cached, model: modelList(cfg)[0] };
+  return { orderings, cached, model: modelList(cfg)[0], search: (wording) => rankWithCorpus(corpus, wording, cfg, deps) };
 }
 
 /** Model label for a score row, with the entry-text mode when it is not prose. */
@@ -143,14 +180,14 @@ async function embeddingArms({
     const excerpt =
       embeddingText === 'summary' ? () => '' : sourceExcerptReader(repoPath, fixture.src ?? 'src');
     const cfg = loadReuseConfig().embedding ?? {};
-    const { orderings, cached, model } = await indexedOrderings(
+    const { orderings, cached, model, search } = await indexedOrderings(
       fixture.jobs,
       entries,
       cfg,
       (entry) => entryText(entry, embeddingText, excerpt(entry)),
       { cacheDir, deps },
     );
-    const embedded = { orderings, cached, model, embeddings, hybridSizes };
+    const embedded = { orderings, cached, model, search, embeddings, hybridSizes };
     const scores = await embeddingScores({ entries, jobs: fixture.jobs, k, embeddingText, embedded });
     scores['semantic-indexed'] = scoreRanking(
       fixture.jobs,
@@ -214,6 +251,7 @@ export async function measureArms({
   embeddings = false,
   hybridSizes = [],
   decisions = [],
+  reword = false,
   embeddingText = 'summary',
   deps = {},
   cacheDir,
@@ -261,19 +299,12 @@ export async function measureArms({
     const arm = semanticUnion && embedded ? 'semantic@union' : 'semantic';
     const cfg = loadReuseConfig();
     const judgeDeps = { ...deps, excerpt: sourceExcerptReader(repoPath, fixture.src ?? 'src') };
-    // One row per named provider over the same candidates, else the configured one.
-    for (const provider of decisions.length > 0 ? decisions : [null]) {
-      const judgeCfg = provider ? { ...cfg, decision: { provider } } : cfg;
-      const { orderings, models, failed } = await semanticOrderings(fixture.jobs, judgeCfg, baseFor, judgeDeps);
-      const key = provider ? `${arm}:${provider}` : arm;
-      scores[key] = scoreRanking(
-        fixture.jobs,
-        (all, job) => orderings.get(job) ?? rankReuse(all, job, 10),
-        entries,
-        k,
-      );
-      scores[key].models = models;
-      scores[key].failed = failed;
+    const run = { decisions, fixture, entries, k, cfg, deps: judgeDeps };
+    Object.assign(scores, await decisionScores({ ...run, arm, baseFor }));
+    if (reword) {
+      const search = semanticUnion && embedded ? embedded.search : undefined;
+      const widened = await rewordedBase({ ...run, baseFor, embedded: search, deps: { ...judgeDeps, cacheDir } });
+      Object.assign(scores, await decisionScores({ ...run, arm: `${arm}+reword`, baseFor: widened }));
     }
   }
 

@@ -16,6 +16,7 @@ import { indexedCandidates } from './find-reuse.mjs';
 import { advise, lexicalVerdict, shownFor } from './reuse-verdict.mjs';
 import { checkClaudeAnswer } from './claude-decision.mjs';
 import { shimTarget } from './resolve-cli.mjs';
+import { distinctWordings, rankWordings, rewordJob, widenPool } from './reword-job.mjs';
 import { decisionSection, detectDeciders } from './setup-decision.mjs';
 import { buildRegistry, rankReuse, shortlist } from './reuse-registry.mjs';
 import {
@@ -750,4 +751,66 @@ test('shimTarget: reads npm and pnpm shims, and is not fooled by the bundled nod
   assert.match(shimTarget(npm, 'C:\\npm'), /^C:\\npm[\\/]+node_modules\\x\\cli\.js$/);
   assert.match(shimTarget('"%~dp0\\..\\claude.exe" %*', 'C:\\p'), /^C:\\p[\\/]+\.\.\\claude\.exe$/);
   assert.equal(shimTarget('@echo off', 'C:\\p'), null);
+});
+
+// --- other wordings of a job ------------------------------------------------------
+
+test('widenPool: keeps the pool whole, adds a bounded number, and prefers what several rankings agree on', () => {
+  const [a, b, c, d, e] = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id }));
+  const ids = (pool) => pool.map((entry) => entry.id).join('');
+  assert.equal(ids(widenPool([a, b], [[c, d], [a, d], [e]], 2)), 'abdc');
+  assert.equal(ids(widenPool([a, b], [])), 'ab');
+});
+
+test('rankWordings: an entry is ranked by the wording that fits it best', () => {
+  const entries = [
+    { id: 'x', kind: 'export', capability: 'closeToTray', name: 'closeToTray', summary: 'Keep running in the system tray.' },
+    { id: 'y', kind: 'export', capability: 'formatDate', name: 'formatDate', summary: 'Format a date.' },
+  ];
+  assert.equal(rankWordings(entries, ['format a date'], 5)[0].id, 'y');
+  const [best] = rankWordings(entries, ['hide the window', 'keep running in the tray'], 5);
+  assert.equal(best.id, 'x');
+});
+
+test('rewordJob: asks once, keeps the answer, and drops repeats, blanks and extras', async () => {
+  const cacheDir = mkdtempSync(path.join(tmpdir(), 'antislop-reword-'));
+  try {
+    let calls = 0;
+    const wordings = ['Hide the window', ' close to tray ', '', 'Close to tray', 'minimise', 'background mode', 'extra'];
+    const deps = {
+      cacheDir,
+      env: { ANTHROPIC_API_KEY: 'k' },
+      fetchImpl: async (url, { body }) => {
+        calls += 1;
+        assert.deepEqual(JSON.parse(body).output_config.format.schema.required, ['wordings']);
+        return { ok: true, status: 200, json: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ wordings }) }] }) };
+      },
+    };
+    const cfg = { decision: { provider: 'anthropic' } };
+    const expected = ['close to tray', 'minimise', 'background mode'];
+    assert.deepEqual(await rewordJob('hide the window', cfg, deps), expected);
+    assert.deepEqual(await rewordJob('hide the window', cfg, deps), expected);
+    assert.equal(calls, 1);
+    await assert.rejects(rewordJob('x', {}, deps), /--as/);
+    assert.deepEqual(distinctWordings('x', ['X', 3, 'y']), ['y']);
+  } finally {
+    rmSync(cacheDir, { recursive: true, force: true });
+  }
+});
+
+test('CLI: --as finds an entry the job shares no words with; --reword without Claude says why and carries on', () => {
+  const root = fixture();
+  try {
+    const run = (...args) => spawnSync(process.execPath, [GATE, ...args, '--json'], { cwd: root, encoding: 'utf8' });
+    const coverage = (result) => JSON.parse(result.stdout).candidates[0]?.coverage ?? 0;
+    assert.equal(coverage(run('begin talking')), 0);
+    const widened = run('begin talking', '--as', 'open a conversation');
+    assert.ok(coverage(widened) > 0);
+    assert.equal(JSON.parse(widened.stdout).job, 'begin talking');
+    const refused = run('begin talking', '--reword');
+    assert.equal(refused.status, 0);
+    assert.match(refused.stderr, /not reworded/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
