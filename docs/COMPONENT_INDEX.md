@@ -2,11 +2,11 @@
 
 <!-- generated: run `node scripts/anti-slop/generate-component-index.mjs` to regenerate -->
 
-Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 70 files, 335 exports.
+Inventory of shared layouts, components, hooks, services, and utilities under `scripts/`. 72 files, 342 exports.
 
 > Rule of use: before creating any new component, hook, or utility, check this file first (see the `reuse-before-create` skill). When you add a shared abstraction, rerun the generator and fill in the "When to use" column.
 
-## Modules (335)
+## Modules (342)
 
 | File | Export | When to use |
 |---|---|---|
@@ -23,10 +23,12 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/affordance-policy.mjs` | `ownerViolations` | Files implementing a control kind that disagree with its configured canonical owner. |
 | `anti-slop/affordance-policy.mjs` | `SIGNATURES` | Interaction implementations worth owning once. Patterns match source, not |
 | `anti-slop/arming.mjs` | `reportArming` | Print the one line the batch reads. `reason` is a short slug for an inert or |
+| `anti-slop/arming.mjs` | `judgedArming` | The arming state of a gate that scanned and judged: `--report-only` is the one flag that stops it failing. |
+| `anti-slop/arming.mjs` | `scanRootOrInert` | Absolute scan root for a gate; when it does not exist, reports inert with `message` and exits 0. |
 | `anti-slop/arming.mjs` | `parseArming` | The last arming line in a gate's output, or null. Only the last one counts: |
 | `anti-slop/arming.mjs` | `classifyGate` | Classify one finished gate. The arming line is authoritative; a gate that |
 | `anti-slop/arming.mjs` | `armingSummary` | `12 gates: 8 armed, 4 inert (a, b), 0 report-only, 0 skipped, 0 unknown` |
-| `anti-slop/arming.mjs` | `ARMING_STATES` | arming.mjs — how a gate says whether it could fail. |
+| `anti-slop/arming.mjs` | `ARMING_STATES` | Every state a gate can report; check a parsed or printed state against it. |
 | `anti-slop/baseline.mjs` | `loadBaseline` | Load a baseline snapshot; null when the file is absent, warn+null when unparsable. |
 | `anti-slop/baseline.mjs` | `saveBaseline` | Write a baseline snapshot with sorted keys so diffs stay stable. Merges with |
 | `anti-slop/baseline.mjs` | `compareCounts` | Compare per-file counts against a baseline { rel: count }. New = file unseen or count grew. |
@@ -97,8 +99,10 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/claude-decision.mjs` | `resolveClaude` | The local Claude Code, or null. CLAUDE_BIN names one that is not on PATH. |
 | `anti-slop/claude-decision.mjs` | `CLAUDE_PROVIDERS` | Who can run Claude Haiku for the reuse decision. |
 | `anti-slop/cli.mjs` | `parseFlags` | Parse CLI flags uniformly across gate scripts. |
+| `anti-slop/cli.mjs` | `isMainModule` | True when this module is the process entry point, not an imported library. |
 | `anti-slop/cli.mjs` | `bootstrapGate` | Common gate bootstrap: handle -h/--help with `usage`, parse flags per `spec`, |
 | `anti-slop/cli.mjs` | `collectPathFiles` | Resolve explicit path arguments (files or directories) into { full, rel } |
+| `anti-slop/cli.mjs` | `gateSource` | Text a gate must judge for a resolved file: its staged content when collected with `staged`, else the disk. |
 | `anti-slop/cli.mjs` | `toScanRelative` | Rewrite per-file `rel` to be relative to the scan root, matching what the |
 | `anti-slop/cli.mjs` | `resolveScanTarget` | Resolve the scan root given to a gate (--src): accepts a directory (walked) |
 | `anti-slop/cli.mjs` | `gateArgs` | bootstrapGate plus the standard positional validation most gates share. |
@@ -106,6 +110,8 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/cli.mjs` | `applyIgnorePaths` | Filter resolved files by a docs/duplicates-style ignore-path config: |
 | `anti-slop/cli.mjs` | `globToRegex` | Convert a glob (`**`, `*`, `?`) into a RegExp tested against '/'-separated |
 | `anti-slop/cli.mjs` | `matchesAnyGlob` | True when relPath matches any ignore glob. |
+| `anti-slop/cli.mjs` | `gateFiles` | Files a per-file gate judges: the given paths (staged content with |
+| `anti-slop/cli.mjs` | `RATCHET_FLAGS` | Flags every baseline-aware gate accepts; spread into `spec` beside the gate's own. `--force` comes from gateArgs. |
 | `anti-slop/config.mjs` | `scanExtensions` | The scan extension set for a gate run: `config.scan.extensions` (a preset |
 | `anti-slop/config.mjs` | `embeddingOptions` | Resolve `reuse.embedding`: `enabled` defaults to false, and `models` prefers |
 | `anti-slop/config.mjs` | `loadConfig` | Reads `anti-slop.config.json` from process.cwd() (repo root), returning the |
@@ -151,6 +157,7 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/gate-report.mjs` | `printHidden` | One line saying how many rows a summary hid; prints nothing when none were. |
 | `anti-slop/gate-report.mjs` | `firstPerKey` | Rows deduped by key, first occurrence kept, order preserved. For gates that |
 | `anti-slop/gate-report.mjs` | `HIDDEN_HINT` | The phrase every hidden tail ends with; one definition, so it cannot drift. |
+| `anti-slop/git-hooks.mjs` | `locateHooks` | Locate the hooks directory git uses for `root`: `{ dir, custom, shared }`. |
 | `anti-slop/lib.mjs` | `isGenerated` | True when relPath is a generated artifact (see GENERATED_FILE). |
 | `anti-slop/lib.mjs` | `walk` | Recursively list source files under `dir`, as { full, rel } with '/'-separated rel paths. |
 | `anti-slop/lib.mjs` | `stripNoise` | Remove comments and blank string contents so brace/regex analysis is |
@@ -261,7 +268,6 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/reword-job.mjs` | `rankWordings` | Lexical ranking over several wordings of one job: each entry keeps the coverage of the wording that fits it best. |
 | `anti-slop/rule-config.mjs` | `ruleGateArgs` | Shared CLI bootstrap for the rule-table gates: flags + baseline validation. |
 | `anti-slop/rule-config.mjs` | `printRuleList` | Print one `id<TAB>summary` row per rule for `--list`. |
-| `anti-slop/rule-config.mjs` | `isMainModule` | True when this module is the process entry point, not an imported library. |
 | `anti-slop/rule-config.mjs` | `ruleSeverity` | Severity for one rule; anything unrecognised falls back to warn. |
 | `anti-slop/rule-config.mjs` | `validateRuleConfig` | Find unknown rule ids and bad severities before a gate runs. |
 | `anti-slop/rule-config.mjs` | `applyRuleSeverity` | Apply config severities; `off` rules are skipped, default is warn. |
@@ -295,6 +301,7 @@ Inventory of shared layouts, components, hooks, services, and utilities under `s
 | `anti-slop/setup-embeddings.mjs` | `askProvider` | Ask which detected provider to use; resolves to a provider id, or null when nothing was chosen. |
 | `anti-slop/setup-embeddings.mjs` | `askAtTerminal` | `askProvider` at a real terminal; null without one, so CI and piped runs never block. `detect` runs only when there is someone to ask. |
 | `anti-slop/setup-embeddings.mjs` | `offerEmbeddings` | The installer's step. An explicit choice is applied as given; otherwise it |
+| `anti-slop/source-lexer.mjs` | `nonCodeSpans` | Locate comments, string-like literals and JSX text in JS/TS/JSX source; use |
 | `anti-slop/surface-candidates.mjs` | `findCandidates` | Candidates in one file. `declarations` comes from `scanDeclarations`, so the |
 | `anti-slop/surface-candidates.mjs` | `collectCandidates` | Every candidate under a scan root, with the number of files read and the |
 | `anti-slop/surface-candidates.mjs` | `printCandidates` | Print the candidate list; high confidence, then shell-reachable, then path. |
