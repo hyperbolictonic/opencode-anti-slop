@@ -453,6 +453,9 @@ kitTest('--target claude: every file has parseable frontmatter, and reviewers ha
     assert.equal(frontmatter(read('.claude/agents/code-reviewer.md')).model, 'claude-sonnet-5-6');
     assert.equal(frontmatter(read('.claude/agents/goat-code-reviewer.md')).model, undefined);
     assert.match(out, /cannot run openai\/gpt-6\.1-terra/);
+    assert.match(out, /via `\/anti-slop:review <base>`/);
+    assert.doesNotMatch(out, /[ `]\/(review|audit-ui)\b/);
+    assert.deepEqual(JSON.parse(read('.claude/settings.json')).permissions.allow, ['Edit(.anti-slop/**)']);
     for (const name of readdirSync(path.join(dir, '.claude/skills'))) {
       assert.equal(frontmatter(read(`.claude/skills/${name}/SKILL.md`)).name, name);
     }

@@ -1507,7 +1507,7 @@ npx opencode-anti-slop . --target claude   # Claude Code only
 ```
 
 What to do: nothing, unless you want it. Without `--target`, an existing install
-stays OpenCode only and gets the same files as before.
+stays OpenCode only.
 
 - Claude Code files go in `.claude/` and are tracked in `kit-files.json`, so local
   edits survive upgrades like any other kit file.
