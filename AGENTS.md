@@ -4,7 +4,9 @@
 
 The **source kit** for a reusable OpenCode anti-slop enforcement system, applied to
 your **React and Node** projects. This repo produces the enforcement artifacts;
-it is not itself an app. See `README.md` for the full picture and install flow.
+it is not itself an app. `.github/README.md` is the overview GitHub shows;
+`README.md` is the short one npm shows (npm cuts it at 64 KB). Depth lives in
+`docs/CONFIGURATION.md`, `docs/REUSE.md` and `docs/REFERENCE.md`.
 
 - **Skills** (`.opencode/skills/*/SKILL.md`): `reuse-before-create`,
   `layout-composition`, `react-composition-patterns`, `react-state-and-effects`,
